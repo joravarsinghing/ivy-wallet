@@ -24,6 +24,7 @@ class NavigationLayoutContractTest {
         "ImportScreen" to "feature/import-data/src/main/java/com/ivy/importdata/csvimport/ImportScreen.kt",
         "ReportScreen" to "feature/reports/src/main/java/com/ivy/reports/ReportScreen.kt",
         "BudgetScreen" to "feature/budgets/src/main/java/com/ivy/budgets/BudgetScreen.kt",
+        "SettlementsScreen" to "feature/main/src/main/java/com/ivy/main/settlements/SettlementsScreen.kt",
         "GoalsScreen" to "feature/goals/src/main/java/com/ivy/goals/GoalsScreen.kt",
         "SecurityScreen" to "feature/security/src/main/java/com/ivy/security/ui/SecurityScreens.kt",
         "NetWorthScreen" to "feature/networth/src/main/java/com/ivy/networth/NetWorthScreen.kt",

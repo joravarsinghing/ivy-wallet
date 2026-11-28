@@ -20,11 +20,12 @@ class HomeRangeActivityLoader @Inject constructor(
     private val categoryAmounts: LegacyCategoryIncomeWithAccountFiltersAct,
 ) {
     suspend fun load(window: HomeDateWindow, converter: TimeConverter, currency: String,
-                     accounts: List<Account>, categories: List<Category>, filterExcluded: Boolean = false): HomeRangeActivity {
+                     accounts: List<Account>, categories: List<Category>, filterExcluded: Boolean = false,
+                     nonPersonalCashflowIds: Set<java.util.UUID> = emptySet()): HomeRangeActivity {
         val items = history(HistoryWithDateDivsAct.Input(window.toUtcRange(converter), currency))
         val allowedAccounts = accounts.filter { !filterExcluded || it.includeInBalance }.map { it.id }.toSet()
         val transactions = items.filterIsInstance<Transaction>().filter {
-            !filterExcluded || (it.accountId in allowedAccounts && isHomeCashFlow(it))
+            it.id !in nonPersonalCashflowIds && (!filterExcluded || (it.accountId in allowedAccounts && isHomeCashFlow(it)))
         }
         val rows = (categories + listOf(null)).mapNotNull { category ->
             val amount = categoryAmounts(LegacyCategoryIncomeWithAccountFiltersAct.Input(

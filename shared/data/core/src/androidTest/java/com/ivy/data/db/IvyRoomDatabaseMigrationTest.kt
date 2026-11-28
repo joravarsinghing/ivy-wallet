@@ -34,6 +34,26 @@ class IvyRoomDatabaseMigrationTest {
         migrated.close()
     }
 
+    @Test
+    fun migrate134to135_preservesAccountsAndAddsSettlementStorage() {
+        helper.createDatabase("settlements-migration", 134).apply {
+            execSQL("INSERT INTO accounts (id, name, color, orderNum, includeInBalance, isSynced, isDeleted) VALUES ('bank', 'Bank', 0, 0, 1, 0, 0)")
+            close()
+        }
+        helper.runMigrationsAndValidate(
+            "settlements-migration", 135, true, com.ivy.data.db.migration.Migration134to135_Settlements()
+        ).use { migrated ->
+            migrated.query("SELECT name FROM accounts WHERE id = 'bank'").use {
+                it.moveToFirst() shouldBe true
+                it.getString(0) shouldBe "Bank"
+            }
+            migrated.query("SELECT COUNT(*) FROM settlements").use {
+                it.moveToFirst() shouldBe true
+                it.getInt(0) shouldBe 0
+            }
+        }
+    }
+
     @get:Rule
     val helper: MigrationTestHelper = MigrationTestHelper(
         InstrumentationRegistry.getInstrumentation(),

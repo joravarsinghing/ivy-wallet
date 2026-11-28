@@ -7,6 +7,7 @@ android {
 }
 
 dependencies {
+    testImplementation(projects.shared.ui.testing)
     implementation(projects.feature.accounts)
     implementation(projects.feature.home)
     implementation(projects.feature.networth)

@@ -158,3 +158,7 @@ Before merging a UI change, inspect a current-device screenshot for:
 8. Trend cards still make sense with one month, no history, and a selected metric hidden.
 9. Chart editors have a visible close action, preserve one visible series, and do not clip on the S22 Ultra.
 
+
+## Color roles across themes
+
+Use the [Jvy palette and contrast rules](../design/JVY-DESIGN-LANGUAGE.md#color-and-surfaces) for new features and legacy migrations. Check Light, Dark, and AMOLED with populated, empty, and error states.

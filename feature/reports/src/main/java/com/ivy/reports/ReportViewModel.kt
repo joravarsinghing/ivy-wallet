@@ -98,7 +98,8 @@ class ReportViewModel @Inject constructor(
     private val timeConverter: TimeConverter,
     private val features: Features,
     private val savedAnalyticsRepository: SavedAnalyticsRepository,
-    private val json: Json
+    private val json: Json,
+    private val settlements: com.ivy.data.settlements.SettlementRepository,
 ) : ComposeViewModel<ReportScreenState, ReportScreenEvent>() {
     private val unspecifiedCategoryId =
         UUID.nameUUIDFromBytes("ivy:reports:unspecified-category".toByteArray())
@@ -395,10 +396,17 @@ class ReportViewModel @Inject constructor(
                 )
             )
 
-            val tempIncome = calculatedIncomeExpense.income.toDouble() +
+            val repayments = settlements.nonPersonalCashflowIds()
+            val personalTotals = if (tempHistory.none { it.id.value in repayments }) calculatedIncomeExpense else
+                calcTrnsIncomeExpenseAct(CalcTrnsIncomeExpenseAct.Input(
+                    transactions = tempHistory.filterNot { it.id.value in repayments },
+                    accounts = tempAccounts,
+                    baseCurrency = baseCurrency,
+                ))
+            val tempIncome = personalTotals.income.toDouble() +
                     if (treatTransfersAsIncExp) calculatedIncomeExpense.transferIncome.toDouble() else 0.0
 
-            val tempExpenses = calculatedIncomeExpense.expense.toDouble() +
+            val tempExpenses = personalTotals.expense.toDouble() +
                     if (treatTransfersAsIncExp) calculatedIncomeExpense.transferExpense.toDouble() else 0.0
 
             val tempBalance = calculateBalance(calculatedIncomeExpense).toDouble()
@@ -406,6 +414,7 @@ class ReportViewModel @Inject constructor(
                 filter = effectiveFilter,
                 accounts = tempAccounts,
                 baseCurrency = baseCurrency,
+                nonPersonal = repayments,
             )
 
             val accountFilterIdList = scope.async { effectiveFilter.accounts.map { it.id } }
@@ -450,7 +459,7 @@ class ReportViewModel @Inject constructor(
             val transactionValues = transactionsList.map { it.toLegacy(transactionMapper) }.toImmutableList()
             uiThread {
             if (request != reportGeneration.get()) return@uiThread
-            historyIncomeExpense = calculatedIncomeExpense
+            historyIncomeExpense = personalTotals
             setReportValues(
                 income = tempIncome,
                 expense = tempExpenses,
@@ -514,6 +523,7 @@ class ReportViewModel @Inject constructor(
         filter: ReportFilter,
         accounts: List<Account>,
         baseCurrency: String,
+        nonPersonal: Set<UUID>,
     ): Pair<Double, Double>? {
         val currentRange = filter.period?.toRange(
             ivyContext.startDayOfMonth,
@@ -538,7 +548,7 @@ class ReportViewModel @Inject constructor(
         )
         val previousStats = calcTrnsIncomeExpenseAct(
             CalcTrnsIncomeExpenseAct.Input(
-                transactions = previousTransactions,
+                transactions = previousTransactions.filterNot { it.id.value in nonPersonal },
                 accounts = accounts,
                 baseCurrency = baseCurrency,
             )

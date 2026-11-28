@@ -10,23 +10,33 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.domain.usecase.cashflow.PlannedCashflowType
 import com.ivy.legacy.utils.formatDateOnly
-import com.ivy.wallet.ui.theme.Green
-import com.ivy.wallet.ui.theme.Red
+import com.ivy.design.system.JvyFinanceColors
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyTypography
 import com.ivy.wallet.ui.theme.wallet.AmountCurrencyB1
 import java.math.BigDecimal
 
@@ -37,28 +47,31 @@ internal fun MoneyComingUpCard(
     hideBalance: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .background(UI.colors.medium, UI.shapes.r3)
+            .padding(horizontal = JvySpacing.PageGutter)
+            .background(UI.colors.medium, JvyShapes.Card)
             .testTag("money_coming_up_card"),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = state.status == MoneyComingUpStatus.CONTENT) {
-                    expanded = !expanded
-                }
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .then(
+                    if (state.status == MoneyComingUpStatus.CONTENT) {
+                        Modifier.semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                            .clickable(role = Role.Button) { expanded = !expanded }
+                    } else Modifier
+                )
+                .padding(JvySpacing.Group),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Money coming up",
-                    style = UI.typo.b1.style(fontWeight = FontWeight.ExtraBold),
+                    style = JvyTypography.SectionTitle,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
@@ -70,9 +83,9 @@ internal fun MoneyComingUpCard(
                 )
             }
             if (state.status == MoneyComingUpStatus.CONTENT) {
-                Text(
-                    text = if (expanded) "⌃" else "⌄",
-                    style = UI.typo.b1.style(fontWeight = FontWeight.ExtraBold),
+                Icon(
+                    imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
                 )
             }
         }
@@ -95,14 +108,14 @@ internal fun MoneyComingUpCard(
                     amount = state.upcomingIncome,
                     currency = currency,
                     hideBalance = hideBalance,
-                    amountColor = Green,
+                    amountColor = JvyFinanceColors.asset(),
                 )
                 SummaryRow(
                     label = "Expenses",
                     amount = state.upcomingExpenses,
                     currency = currency,
                     hideBalance = hideBalance,
-                    amountColor = Red,
+                    amountColor = MaterialTheme.colorScheme.error,
                 )
                 SummaryRow(
                     label = "Lowest balance",
@@ -116,7 +129,7 @@ internal fun MoneyComingUpCard(
                         amount = state.shortfall,
                         currency = currency,
                         hideBalance = hideBalance,
-                        amountColor = Red,
+                        amountColor = MaterialTheme.colorScheme.error,
                     )
                 }
                 if (expanded) {
@@ -197,7 +210,7 @@ private fun EventRow(
             amount = event.amount,
             currency = currency,
             hideBalance = hideBalance,
-            color = if (event.type == PlannedCashflowType.INCOME) Green else Red,
+            color = if (event.type == PlannedCashflowType.INCOME) JvyFinanceColors.asset() else MaterialTheme.colorScheme.error,
         )
     }
 }

@@ -61,7 +61,7 @@ fun BoxWithConstraintsScope.BottomBar(
     val income by rememberUpdatedState(onAddIncome)
     val transfer by rememberUpdatedState(onAddTransfer)
     if (tab == MainTab.HOME || tab == MainTab.ACCOUNTS) {
-        FloatingActionButton(
+        ExtendedFloatingActionButton(
             onClick = { if (tab == MainTab.ACCOUNTS) showAddAccountModal() else expanded = true },
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 24.dp, bottom = if (rail == 0.dp) bottomHeight + 16.dp else 24.dp)
                 .testTag("fab_add").pointerInput(tab) {
@@ -78,7 +78,10 @@ fun BoxWithConstraintsScope.BottomBar(
                     }
                 },
             containerColor = MaterialTheme.colorScheme.primary,
-        ) { Icon(Icons.Outlined.Add, if (tab == MainTab.ACCOUNTS) "Add account" else "Add income, expense, transfer or planned payment") }
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+            text = { Text(if (tab == MainTab.ACCOUNTS) "Add account" else "Add transaction") },
+        )
     }
     if (expanded) ModalBottomSheet(onDismissRequest = { expanded = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

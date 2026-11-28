@@ -96,7 +96,7 @@ fun HomeCompactActivity(
                 action = {
                     com.ivy.design.system.JvyTextButton(onClick = {
                         nav.navigateTo(TransactionsScreen(allTransactions = true))
-                    }) { Text("View all") }
+                    }) { Text("View history") }
                 },
             )
             if (recent.isNotEmpty()) {
@@ -155,7 +155,8 @@ internal fun CompactActivityRow(
     val category = baseData.categories.firstOrNull { it.id.value == transaction.categoryId }
     val account = baseData.accounts.firstOrNull { it.id == transaction.accountId }
     val color = category?.color?.value?.toComposeColor() ?: UI.colors.gray
-    val amountColor = if (transaction.type == TransactionType.INCOME) UI.colors.primary else UI.colors.pureInverse
+    val amountColor = if (transaction.type == TransactionType.INCOME)
+        com.ivy.design.system.JvyFinanceColors.asset() else UI.colors.pureInverse
     val amount = if (hideBalance) "••••" else com.ivy.design.system.financialText(
         "${if (transaction.type == TransactionType.EXPENSE) "-" else "+"}${groupedCompactAmount(transaction.amount)} ${account?.currency ?: baseData.baseCurrency}")
     val stacked = LocalDensity.current.fontScale > 1.3f || actionLabel != null || amount.length > 20
@@ -191,11 +192,11 @@ internal fun CompactActivityRow(
                     style = UI.typo.c.style(UI.colors.gray, FontWeight.Medium),
                 )
             }
-            if (!stacked) Text(amount, style = UI.typo.c.style(amountColor, FontWeight.Bold))
+            if (!stacked) Text(amount, style = com.ivy.design.system.JvyTypography.AmountSmall, color = amountColor)
         }
         if (stacked) FlowRow(Modifier.fillMaxWidth().padding(start = 42.dp, top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(amount, style = UI.typo.c.style(amountColor, FontWeight.Bold))
+            Text(amount, style = com.ivy.design.system.JvyTypography.AmountSmall, color = amountColor)
             if (actionLabel != null && onAction != null) {
                 com.ivy.design.system.JvyTextButton(onAction) { Text(actionLabel) }
             }

@@ -31,4 +31,12 @@
     <string name="ai_import_currency_onboarding">Next, choose the base currency used for budgets, goal targets, reservations and unlinked loans in the conversion report. Linked loans use their account’s currency. Account currencies are stored separately.</string>
     <string name="ai_import_confirmation">I checked the conversion report, currencies and counts, and backed up any existing wallet data.</string>
     <string name="ai_import_confirm_import">Confirm and import</string>
+    <string name="backup_review_title">Review wallet backup</string>
+    <string name="backup_review_confirm">Restore backup</string>
+    <string name="backup_review_format">File format: %1$s</string>
+    <string name="backup_review_counts">%1$d transactions · %2$d accounts · %3$d categories</string>
+    <string name="backup_review_currency">Backup wallet currency: %1$s</string>
+    <string name="backup_review_no_currency">The backup has no wallet currency.</string>
+    <string name="backup_review_merge">Restore merges records into this wallet. It can update matching records and restore saved settings.</string>
+    <string name="backup_review_settlements">Saved splits and reimbursements: %1$d</string>
 </resources>

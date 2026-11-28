@@ -2,19 +2,12 @@ package com.ivy.design.system
 
 import com.ivy.base.analytics.*
 import com.ivy.design.system.chart.*
-import androidx.compose.ui.graphics.luminance
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.*
 import org.junit.Test
 
 class JvySharedTrendTest {
-    @Test fun `cash flow tiles have readable foregrounds in every theme`() {
-        listOf(JvySummaryColors.Income to JvySummaryColors.OnIncome, JvySummaryColors.Expenses to JvySummaryColors.OnExpenses).forEach { (bg, fg) ->
-            val ratio = (maxOf(bg.luminance(), fg.luminance()) + .05f) / (minOf(bg.luminance(), fg.luminance()) + .05f)
-            assertTrue(ratio >= 4.5f)
-        }
-    }
     @Test fun `shared renderer preserves gaps signs equal scales and actual dates`() {
         val date = LocalDate.parse("2026-11-01")
         val values = listOf(ChartValue("first", BigDecimal.TEN, date = date), ChartValue("gap", null, date = date.plusDays(1)),

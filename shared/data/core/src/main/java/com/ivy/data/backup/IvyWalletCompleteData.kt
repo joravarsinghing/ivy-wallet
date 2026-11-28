@@ -58,7 +58,9 @@ data class IvyWalletCompleteData(
     @SerialName("netWorthSettingsVersion")
     val netWorthSettingsVersion: Int = 0,
     @SerialName("wealth")
-    val wealth: com.ivy.data.model.wealth.WealthBackup? = null
+    val wealth: com.ivy.data.model.wealth.WealthBackup? = null,
+    @SerialName("settlements")
+    val settlements: List<com.ivy.data.settlements.Settlement> = emptyList(),
 )
 
 @Keep

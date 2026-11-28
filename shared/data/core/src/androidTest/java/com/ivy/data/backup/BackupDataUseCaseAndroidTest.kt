@@ -82,6 +82,7 @@ class BackupDataUseCaseAndroidTest {
             tagAssociationWriter = db.writeTagAssociationDao,
             savedAnalyticsReader = db.savedAnalyticsDao,
             savedAnalyticsWriter = db.writeSavedAnalyticsDao,
+            settlements = com.ivy.data.settlements.SettlementRepository(db, KotlinxSerializationModule.provideJson()),
             wealthRepository = com.ivy.data.repository.WealthRepository(db),
             goalsReader = db.goalDao,
             goalAllocationsReader = db.goalAllocationDao,
@@ -122,6 +123,45 @@ class BackupDataUseCaseAndroidTest {
         org.junit.Assert.assertEquals(listOf(goal), db.goalDao.findAll())
         org.junit.Assert.assertEquals(listOf(allocation), db.goalAllocationDao.findAll())
         org.junit.Assert.assertEquals(listOf(rule), db.categoryRuleDao.findAll())
+    }
+
+    @Test
+    fun previewReadsWithoutWritingAndRestoresTheReviewedPayload() = runBlocking {
+        val account = com.ivy.data.db.entity.AccountEntity("Savings", "USD", 0)
+        db.writeAccountDao.save(account)
+        val file = tempAndroidFile("review-backup", ".json").apply { writeText(useCase.generateJsonBackup()) }
+        closeDb()
+        createDb()
+        try {
+            val preview = useCase.prepareWalletBackup(file.toUri())
+            org.junit.Assert.assertEquals(1, preview.accounts)
+            org.junit.Assert.assertTrue(db.accountDao.findAll().isEmpty())
+            file.writeText("The original file changed after review.")
+            val result = useCase.importBackupPreview(preview, onProgress = {})
+            org.junit.Assert.assertNull(result.errorMessage)
+            org.junit.Assert.assertEquals(listOf(account), db.accountDao.findAll())
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun standaloneReimbursementRoundTripsWithoutLedgerRows() = runBlocking {
+        val record = com.ivy.data.settlements.Settlement(
+            java.util.UUID.randomUUID().toString(), com.ivy.data.settlements.SettlementKind.REIMBURSEMENT,
+            "Work supplies", "AED", 60_000L, "Dad", listOf(
+                com.ivy.data.settlements.SettlementBalance("Company", "Dad", 60_000L,
+                    listOf(com.ivy.data.settlements.SettlementPayment(30_000L))),
+            ), 1L, submitted = true,
+        )
+        val json = KotlinxSerializationModule.provideJson()
+        com.ivy.data.settlements.SettlementRepository(db, json).create(record)
+        val backup = useCase.generateJsonBackup()
+        closeDb()
+        createDb()
+        useCase.importJson(backup)
+        org.junit.Assert.assertEquals(listOf(record), com.ivy.data.settlements.SettlementRepository(db, json).read())
+        org.junit.Assert.assertTrue(db.transactionDao.findAll().isEmpty())
     }
 
     @Test

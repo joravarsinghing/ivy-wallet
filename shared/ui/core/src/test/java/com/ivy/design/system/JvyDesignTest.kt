@@ -62,7 +62,8 @@ class JvyDesignTest {
                 color.onSurfaceVariant to color.surfaceVariant, color.onSurface to color.surfaceVariant,
                 color.primary to color.surfaceVariant, color.secondary to color.surfaceVariant, color.error to color.surfaceVariant,
                 color.primary to color.surface,
-                color.onPrimary to color.primary, color.onSecondary to color.secondary,
+                color.onPrimary to color.primary, color.onPrimaryContainer to color.primaryContainer,
+                color.onError to color.error, color.onErrorContainer to color.errorContainer, color.onSecondary to color.secondary,
                 color.onSecondaryContainer to color.secondaryContainer, color.secondary to color.surface,
                 color.onTertiaryContainer to color.tertiaryContainer, color.tertiary to color.surface,
                 color.error to color.surface).forEach { (ink, paper) ->
@@ -71,6 +72,17 @@ class JvyDesignTest {
             assertTrue(contrast(color.outline, color.surface) >= 3.0)
         }
     }
+    @Test fun `red accent is shared across dark themes and AMOLED retains a black canvas`() {
+        val dark = ivyDarkColorScheme(false)
+        val amoled = ivyDarkColorScheme(true)
+        assertEquals(Color(0xFF9E343D), ivyLightColorScheme().primary)
+        assertEquals(Color(0xFFFFAAA9), dark.primary)
+        assertEquals(dark.primary, amoled.primary)
+        assertEquals(Color.Black, amoled.background)
+        assertNotEquals(dark.background, amoled.background)
+        assertNotEquals(amoled.background, amoled.surface)
+    }
+
     private fun contrast(a: Color, b: Color): Double {
         fun luminance(c: Color): Double {
             fun channel(v: Float) = if (v <= 0.04045f) v.toDouble() / 12.92 else ((v + 0.055) / 1.055).pow(2.4)

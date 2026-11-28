@@ -3,9 +3,12 @@ package com.ivy.importdata.csvimport
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.ivy.importdata.R
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ivy.importdata.csvimport.flow.ImportFrom
@@ -29,12 +32,14 @@ fun BoxWithConstraintsScope.ImportCSVScreen(screen: ImportScreen) {
     val importResult by viewModel.importResult.observeAsState()
     val isWalletBackup by viewModel.isWalletBackup.observeAsState(false)
     val aiPreview by viewModel.aiPreview.observeAsState()
+    val backupPreview by viewModel.backupPreview.observeAsState()
     val aiError by viewModel.aiError.observeAsState()
 
     val onboardingViewModel: OnboardingViewModel = viewModel()
 
-    com.ivy.legacy.utils.onScreenStart {
-        viewModel.start(screen)
+    DisposableEffect(screen, viewModel, onboardingViewModel) {
+        val unregister = viewModel.registerBackHandler(screen, onboardingViewModel)
+        onDispose { unregister() }
     }
     val context = LocalContext.current
 
@@ -46,6 +51,9 @@ fun BoxWithConstraintsScope.ImportCSVScreen(screen: ImportScreen) {
         importResult = importResult,
         isWalletBackup = isWalletBackup,
         aiPreview = aiPreview,
+        backupPreview = backupPreview,
+        onCancelBackup = viewModel::cancelBackupPreview,
+        onConfirmBackup = viewModel::confirmBackupRestore,
         aiError = aiError,
         onChooseBackupFile = viewModel::selectBackupFile,
         onAiGuide = viewModel::openAiGuide,
@@ -80,6 +88,9 @@ private fun BoxWithConstraintsScope.UI(
     importResult: ImportResult?,
     isWalletBackup: Boolean = false,
     aiPreview: com.ivy.data.backup.AiImportPreview? = null,
+    backupPreview: com.ivy.data.backup.WalletBackupPreview? = null,
+    onCancelBackup: () -> Unit = {},
+    onConfirmBackup: () -> Unit = {},
     aiError: String? = null,
     onChooseBackupFile: () -> Unit = {},
     onAiGuide: () -> Unit = {},
@@ -122,6 +133,36 @@ private fun BoxWithConstraintsScope.UI(
                 onChooseFile = onChooseAiFile,
                 onConfirm = onConfirmAiImport,
             )
+        }
+
+        ImportStep.BACKUP_REVIEW -> backupPreview?.let { preview ->
+            androidx.compose.ui.window.Dialog(onDismissRequest = onCancelBackup,
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+                com.ivy.design.system.JvyFormDialogFrame(
+                    title = stringResource(R.string.backup_review_title),
+                    onClose = onCancelBackup,
+                    footer = {
+                        com.ivy.design.system.JvyButton(onConfirmBackup) {
+                            androidx.compose.material3.Text(stringResource(R.string.backup_review_confirm))
+                        }
+                    },
+                ) {
+                    androidx.compose.material3.Text(stringResource(R.string.backup_review_format, preview.format.name))
+                    androidx.compose.material3.Text(
+                        stringResource(R.string.backup_review_counts, preview.transactions, preview.accounts, preview.categories)
+                    )
+                    if (preview.settlements > 0) androidx.compose.material3.Text(
+                        stringResource(R.string.backup_review_settlements, preview.settlements)
+                    )
+                    androidx.compose.material3.Text(
+                        preview.currency?.let { stringResource(R.string.backup_review_currency, it) }
+                            ?: stringResource(R.string.backup_review_no_currency)
+                    )
+                    androidx.compose.material3.Text(
+                        stringResource(R.string.backup_review_merge)
+                    )
+                }
+            }
         }
 
         ImportStep.LOADING -> {

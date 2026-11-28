@@ -50,6 +50,7 @@ class LogoutLogic @Inject constructor(
     private val writeGoalDao: WriteGoalDao,
     private val writeCategoryRuleDao: WriteCategoryRuleDao,
     private val writeSavedAnalyticsDao: WriteSavedAnalyticsDao,
+    private val settlements: com.ivy.data.settlements.SettlementRepository,
     private val wealthDao: WealthDao,
     private val atomicWrite: AtomicWriteRepository,
 ) {
@@ -73,6 +74,7 @@ class LogoutLogic @Inject constructor(
         writeCategoryRuleDao.deleteAll()
         writeSavedAnalyticsDao.deleteAll()
         wealthDao.deleteAll()
+        settlements.clear()
         accountRepository.deleteAll()
         transactionRepository.deleteAll()
         categoryRepository.deleteAll()

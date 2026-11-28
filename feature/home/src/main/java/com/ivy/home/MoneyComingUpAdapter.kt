@@ -3,6 +3,10 @@ package com.ivy.home
 import com.ivy.base.model.TransactionType
 import com.ivy.base.time.TimeProvider
 import com.ivy.data.repository.GoalRepository
+import com.ivy.data.db.dao.read.ExchangeRatesDao
+import com.ivy.data.settlements.SettlementRepository
+import com.ivy.data.settlements.scheduledPayments
+import com.ivy.data.settlements.settlementCurrencyScale
 import com.ivy.domain.usecase.cashflow.CashflowForecastRequest
 import com.ivy.domain.usecase.cashflow.ForecastReservation
 import com.ivy.domain.usecase.cashflow.PlannedCashflowEntry
@@ -23,7 +27,7 @@ import javax.inject.Inject
 /**
  * Read-only Home adapter for the Money Coming Up forecast.
  *
- * It deliberately reads existing rules and goal allocations only. It never generates,
+ * It reads existing rules, goal allocations, and tracked payments. It never generates,
  * settles, deletes, or saves transactions.
  */
 class MoneyComingUpAdapter @Inject constructor(
@@ -31,6 +35,8 @@ class MoneyComingUpAdapter @Inject constructor(
     private val goalRepository: GoalRepository,
     private val exchangeRatesLogic: ExchangeRatesLogic,
     private val timeProvider: TimeProvider,
+    private val settlements: SettlementRepository,
+    private val exchangeRatesDao: ExchangeRatesDao,
 ) {
     suspend fun load(
         openingBalance: BigDecimal,
@@ -67,12 +73,35 @@ class MoneyComingUpAdapter @Inject constructor(
                     total.add(BigDecimal.valueOf(allocation.reservedAmount))
                 }
 
+            val sharedRecords = settlements.read()
+            val includedAccounts = accounts.filter { it.includeInBalance && !it.isDeleted }.map { it.id }.toSet()
+            val committed = sharedRecords.associate { record ->
+                record.id to BigDecimal.valueOf(
+                    settlements.committedMinorUnits(record, includedAccounts), settlementCurrencyScale(record.currency)
+                )
+            }
+            val sharedReservations = sharedRecords.fold(BigDecimal.ZERO) { sum, record ->
+                sum + inBaseCurrency(committed.getValue(record.id), record.currency, baseCurrency)
+            }
+            val scheduled = sharedRecords.scheduledPayments()
+                .filter { it.date.isBefore(openingDate.plusDays(30)) }
+                .mapNotNull { payment ->
+                    val remaining = (payment.amount - committed.getValue(payment.recordId)).max(BigDecimal.ZERO)
+                    val amount = inBaseCurrency(remaining, payment.currency, baseCurrency)
+                    if (amount.signum() == 0) null else PlannedCashflowEntry(
+                        id = "shared:${payment.recordId}:${payment.balanceIndex}",
+                        date = maxOf(openingDate, payment.date),
+                        type = PlannedCashflowType.EXPENSE,
+                        amount = amount,
+                    )
+                }
+
             summarizeMoneyComingUp(
                 openingDate = openingDate,
                 openingBalance = openingBalance,
-                reservations = reservedAmount,
-                entries = entries,
-            )
+                reservations = reservedAmount + sharedReservations,
+                entries = entries + scheduled,
+            ).copy(sharedReservations = sharedReservations)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
@@ -81,6 +110,13 @@ class MoneyComingUpAdapter @Inject constructor(
                 errorMessage = error.message ?: "The forecast could not be loaded.",
             )
         }
+    }
+
+    private suspend fun inBaseCurrency(value: BigDecimal, currency: String, base: String): BigDecimal {
+        if (currency == base || value.signum() == 0) return value
+        val rate = exchangeRatesDao.findByBaseCurrencyAndCurrency(base, currency)?.rate
+            ?.takeIf { it.isFinite() && it > 0 } ?: return BigDecimal.ZERO
+        return value.divide(BigDecimal.valueOf(rate), java.math.MathContext.DECIMAL64)
     }
 }
 

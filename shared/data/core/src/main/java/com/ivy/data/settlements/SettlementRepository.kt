@@ -1,0 +1,127 @@
+package com.ivy.data.settlements
+
+import androidx.room.withTransaction
+import com.ivy.base.model.TransactionType
+import com.ivy.data.db.IvyRoomDatabase
+import com.ivy.data.db.entity.TransactionEntity
+import java.math.BigDecimal
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
+import javax.inject.Inject
+
+class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, private val json: Json) {
+    private val dao get() = db.settlementDao
+
+    fun observe() = dao.observe().map { rows -> rows.map(::decode).sortedByDescending { it.createdAt } }
+
+    suspend fun read() = dao.read().map(::decode)
+
+    /** These movements affect balances. They are neither earnings nor personal spending. */
+    suspend fun nonPersonalCashflowIds(): Set<UUID> = read().flatMap { record ->
+        record.balances.filter { balance ->
+            balance.to == null ||
+                (record.kind == SettlementKind.REIMBURSEMENT && balance.from == null)
+        }.flatMap { balance -> balance.payments.mapNotNull { it.transactionId }.map(UUID::fromString) }
+    }.toSet()
+
+    suspend fun restore(records: List<Settlement>) = db.withTransaction {
+        records.forEach(Settlement::validate)
+        val replaced = records.map { it.id }.toSet()
+        val links = (read().filterNot { it.id in replaced } + records).flatMap { it.transactionLinks }
+        require(links.size == links.toSet().size) { "A transaction is linked to more than one bill or claim." }
+        dao.save(records.map { SettlementRow(it.id, json.encodeToString(it)) })
+    }
+
+    suspend fun create(record: Settlement) = db.withTransaction {
+        check(dao.find(record.id) == null)
+        record.transactionId?.let { id ->
+            val transaction = checkNotNull(db.transactionDao.findById(UUID.fromString(id)))
+            val account = checkNotNull(db.accountDao.findById(transaction.accountId))
+            require(!transaction.isDeleted && transaction.dateTime != null && transaction.type == TransactionType.EXPENSE)
+            require(!account.isDeleted && accountCurrency(account.currency) == record.currency)
+            val original = settlementMinorUnits(BigDecimal.valueOf(transaction.amount), record.currency)
+            require(if (record.kind == SettlementKind.SHARED_BILL) original == record.total else original >= record.total)
+        }
+        restore(listOf(record))
+    }
+
+    suspend fun update(id: String, change: (Settlement) -> Settlement) = db.withTransaction {
+        val current = checkNotNull(dao.find(id))
+        val updated = change(decode(current))
+        check(updated.id == id)
+        restore(listOf(updated))
+    }
+
+    /** A settlement and any newly recorded ledger movement are committed together. */
+    suspend fun recordPayment(id: String, balanceIndex: Int, payment: SettlementPayment, accountId: UUID?) =
+        db.withTransaction {
+            val record = decode(checkNotNull(dao.find(id)))
+            val balance = record.balances[balanceIndex]
+            require(payment.amount in 1..balance.outstanding)
+            require(accountId == null || payment.transactionId == null)
+            val direction = when {
+                balance.from == null -> TransactionType.EXPENSE
+                balance.to == null -> TransactionType.INCOME
+                else -> null
+            }
+            val tracked = when {
+                accountId != null -> {
+                    val account = checkNotNull(db.accountDao.findById(accountId))
+                    require(!account.isDeleted && accountCurrency(account.currency) == record.currency)
+                    val transactionId = UUID.randomUUID()
+                    val prefix = when {
+                        record.kind == SettlementKind.REIMBURSEMENT && direction == TransactionType.INCOME -> "Reimbursement"
+                        else -> "Repayment"
+                    }
+                    val amount = BigDecimal.valueOf(payment.amount, settlementCurrencyScale(record.currency))
+                    val ledgerAmount = amount.toDouble()
+                    require(BigDecimal.valueOf(ledgerAmount).compareTo(amount) == 0)
+                    db.writeTransactionDao.save(TransactionEntity(
+                        accountId = accountId, type = requireNotNull(direction), amount = ledgerAmount,
+                        title = "$prefix · ${record.title}", dateTime = Instant.now(), id = transactionId,
+                    ))
+                    payment.copy(transactionId = transactionId.toString())
+                }
+                payment.transactionId != null -> {
+                    val transaction = checkNotNull(db.transactionDao.findById(UUID.fromString(payment.transactionId)))
+                    val account = checkNotNull(db.accountDao.findById(transaction.accountId))
+                    require(!transaction.isDeleted && transaction.dateTime != null && transaction.type == direction)
+                    require(!account.isDeleted && accountCurrency(account.currency) == record.currency)
+                    require(settlementMinorUnits(BigDecimal.valueOf(transaction.amount), record.currency) == payment.amount)
+                    payment
+                }
+                else -> payment
+            }
+            val balances = record.balances.toMutableList()
+            balances[balanceIndex] = balance.copy(payments = balance.payments + tracked)
+            restore(listOf(record.copy(balances = balances)))
+        }
+
+    private suspend fun accountCurrency(currency: String?) =
+        currency?.takeUnless { it.isBlank() } ?: db.settingsDao.findFirstOrNull()?.currency ?: "USD"
+
+    suspend fun delete(id: String) = dao.delete(id)
+
+    suspend fun clear() = dao.clear()
+
+    suspend fun committedMinorUnits(record: Settlement, includedAccounts: Set<java.util.UUID>): Long {
+        val linkedIds = record.balances.filter { it.to == null }
+            .flatMap { it.payments }.mapNotNull { it.transactionId }.map(java.util.UUID::fromString)
+        if (linkedIds.isEmpty() || includedAccounts.isEmpty()) return 0
+        val eligible = db.transactionDao.findByIds(linkedIds).filter {
+            !it.isDeleted && it.dateTime != null && it.type == com.ivy.base.model.TransactionType.INCOME &&
+                it.accountId in includedAccounts
+        }.associateBy { it.id.toString() }
+        return record.committedMinorUnits { payment ->
+            val transaction = eligible[payment.transactionId]
+            transaction != null && runCatching {
+                settlementMinorUnits(java.math.BigDecimal.valueOf(transaction.amount), record.currency)
+            }.getOrNull() == payment.amount
+        }
+    }
+
+    private fun decode(row: SettlementRow): Settlement = json.decodeFromString(row.payload)
+}

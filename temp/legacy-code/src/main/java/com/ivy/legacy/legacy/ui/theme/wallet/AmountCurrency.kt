@@ -85,19 +85,9 @@ fun AmountCurrencyB1(
     val text = if (shortAmount) shortenAmount(amount) else amount.format(currency)
     Text(
         modifier = Modifier.testTag("amount_currency_b1"),
-        text = com.ivy.design.system.financialText(text),
-        style = UI.typo.nB1.style(
-            fontWeight = amountFontWeight,
-            color = textColor
-        )
-    )
-    Spacer(modifier = Modifier.width(4.dp))
-    Text(
-        text = currency,
-        style = UI.typo.nB1.style(
-            fontWeight = FontWeight.Normal,
-            color = textColor
-        )
+        text = com.ivy.design.system.financialText("$text $currency"),
+        style = com.ivy.design.system.JvyTypography.AmountSmall.copy(fontWeight = amountFontWeight),
+        color = textColor,
     )
 }
 

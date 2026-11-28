@@ -60,9 +60,12 @@ class ImportViewModel @Inject constructor(
     private val _aiError = MutableLiveData<String?>(null)
     val aiError = _aiError.asLiveData()
     private var aiBusy = false
+    private val _backupPreview = MutableLiveData<com.ivy.data.backup.WalletBackupPreview?>(null)
+    val backupPreview = _backupPreview.asLiveData()
+    private var restoredCurrency: String? = null
 
-    fun start(screen: ImportScreen) {
-        nav.onBackPressed[screen] = {
+    fun registerBackHandler(screen: ImportScreen, onboardingViewModel: OnboardingViewModel): () -> Unit =
+        nav.registerScreenBackHandler(screen) {
             when (importStep.value) {
                 ImportStep.IMPORT_FROM -> false
                 ImportStep.INSTRUCTIONS -> {
@@ -83,20 +86,28 @@ class ImportViewModel @Inject constructor(
                     true
                 }
 
+                ImportStep.BACKUP_REVIEW -> {
+                    cancelBackupPreview()
+                    true
+                }
+
                 ImportStep.LOADING -> {
                     // do nothing, disable back
                     true
                 }
 
                 ImportStep.RESULT -> {
-                    _importStep.value = ImportStep.IMPORT_FROM
+                    if (screen.launchedFromOnboarding && restoredCurrency != null) {
+                        finish(screen, onboardingViewModel)
+                    } else {
+                        _importStep.value = ImportStep.IMPORT_FROM
+                    }
                     true
                 }
 
                 null -> false
             }
         }
-    }
 
     fun openAiGuide() {
         _isWalletBackup.value = false
@@ -179,10 +190,49 @@ class ImportViewModel @Inject constructor(
         }
     }
 
-    fun selectBackupFile() = selectImportFile(isWalletBackup = true, importFile = ::restoreBackup)
+    fun selectBackupFile() = ivyContext.openFile { uri ->
+        viewModelScope.launch {
+            if (_importStep.value == ImportStep.LOADING) return@launch
+            _isWalletBackup.value = true
+            restoredCurrency = null
+            _importProgressPercent.value = 0
+            _importStep.value = ImportStep.LOADING
+            try {
+                _backupPreview.value = backupDataUseCase.prepareWalletBackup(uri)
+                _importStep.value = ImportStep.BACKUP_REVIEW
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _importResult.value = failureResult(IllegalArgumentException(
+                    "Could not read this wallet backup. Choose a Jvy Wallet ZIP or JSON backup and try again."
+                ))
+                _importStep.value = ImportStep.RESULT
+            }
+        }
+    }
+
+    fun cancelBackupPreview() {
+        _backupPreview.value = null
+        _isWalletBackup.value = false
+        _importStep.value = ImportStep.IMPORT_FROM
+    }
+
+    fun confirmBackupRestore() {
+        val preview = _backupPreview.value ?: return
+        if (_importStep.value != ImportStep.BACKUP_REVIEW) return
+        _backupPreview.value = null
+        _importStep.value = ImportStep.LOADING
+        viewModelScope.launch {
+            val result: ImportResult = backupDataUseCase.importBackupPreview(preview) { progress ->
+                withContext(Dispatchers.Main) { _importProgressPercent.value = (progress * 100).roundToInt() }
+            }
+            _importResult.value = result
+            restoredCurrency = preview.currency.takeIf { result.errorMessage == null }
+            _importStep.value = ImportStep.RESULT
+        }
+    }
 
     private fun selectImportFile(
-        isWalletBackup: Boolean = false,
         importFile: suspend (Uri) -> ImportResult,
     ) {
         ivyContext.openFile { fileUri ->
@@ -190,7 +240,7 @@ class ImportViewModel @Inject constructor(
                 if (_importStep.value == ImportStep.LOADING) return@launch
                 TestIdlingResource.increment()
                 try {
-                    _isWalletBackup.value = isWalletBackup
+                    _isWalletBackup.value = false
                     _importProgressPercent.value = 0
                     _importStep.value = ImportStep.LOADING
                     _importResult.value = importFile(fileUri)
@@ -300,9 +350,13 @@ class ImportViewModel @Inject constructor(
                 result.errorMessage == null &&
                 (isWalletBackup.value == true || result.transactionsImported > 0 || result.accountsImported > 0 ||
                     result.categoriesImported > 0 || result.duplicatesSkipped > 0)
-            onboardingViewModel.importFinished(
-                success = importSuccess
-            )
+            val currency = restoredCurrency
+            if (importSuccess && currency != null) {
+                onboardingViewModel.importFinished(success = true, restoredCurrency = currency)
+                resetState()
+                return
+            }
+            onboardingViewModel.importFinished(success = importSuccess)
         }
 
         nav.back()
@@ -310,6 +364,8 @@ class ImportViewModel @Inject constructor(
     }
 
     private fun resetState() {
+        _backupPreview.value = null
+        restoredCurrency = null
         _isWalletBackup.value = false
         _aiPreview.value = null
         _aiError.value = null

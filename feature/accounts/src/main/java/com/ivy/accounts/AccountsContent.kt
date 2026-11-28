@@ -91,11 +91,11 @@ fun BoxWithConstraintsScope.AccountsContent(
                 }
             }
             if (!state.hideTotalBalance) item(key = "totals", contentType = "totals") {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Wallet balance", style = MaterialTheme.typography.titleSmall)
                         Text(com.ivy.design.system.financialText(accountMoney(state.totalBalanceWithoutExcluded.toBigDecimalOrNull(), state.baseCurrency, state.hideBalances)), style = JvyTypography.Amount)
-                        Text("Accounts included in your wallet total. This is not your net worth.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("Accounts included in your wallet total. This is not your net worth.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text("Including excluded accounts", style = MaterialTheme.typography.labelLarge)
                         Text(com.ivy.design.system.financialText(accountMoney(state.totalBalanceWithExcluded.toBigDecimalOrNull(), state.baseCurrency, state.hideBalances)), style = JvyTypography.AmountSmall)
@@ -106,7 +106,7 @@ fun BoxWithConstraintsScope.AccountsContent(
                 OutlinedCard {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("A home for your everyday money", style = MaterialTheme.typography.titleMedium)
-                        Text("Add a bank account, cash wallet or card using +. You can keep the balance up to date with your own entries.")
+                        Text("Add a bank account, cash wallet or card to track its balance and transactions.")
                     }
                 }
             }

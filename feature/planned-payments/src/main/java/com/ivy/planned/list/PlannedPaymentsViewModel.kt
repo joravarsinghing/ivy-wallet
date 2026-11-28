@@ -1,6 +1,8 @@
 package com.ivy.planned.list
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import com.ivy.data.settlements.scheduledPayments
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -33,6 +35,8 @@ class PlannedPaymentsViewModel @Inject constructor(
     private val categoriesRepository: CategoryRepository,
     private val accountsAct: AccountsAct,
     private val calcWalletBalanceAct: CalcWalletBalanceAct,
+    private val settlements: com.ivy.data.settlements.SettlementRepository,
+    private val preferences: com.ivy.base.legacy.SharedPrefs,
 ) : ComposeViewModel<PlannedPaymentsScreenState, PlannedPaymentsScreenEvent>() {
 
     private var currency by mutableStateOf("")
@@ -48,6 +52,7 @@ class PlannedPaymentsViewModel @Inject constructor(
     private var recurringExpenses by mutableDoubleStateOf(0.0)
     private var isOneTimePaymentsExpanded by mutableStateOf(true)
     private var isRecurringPaymentsExpanded by mutableStateOf(true)
+    private val sharedRecords = settlements.observe()
     private var forecast by mutableStateOf(CashFlowForecast())
 
     @Composable
@@ -56,6 +61,7 @@ class PlannedPaymentsViewModel @Inject constructor(
             start()
         }
 
+        val tracked by sharedRecords.collectAsState(initial = emptyList())
         return PlannedPaymentsScreenState(
             currency = getCurrency(),
             categories = getCategories(),
@@ -69,6 +75,8 @@ class PlannedPaymentsViewModel @Inject constructor(
             isOneTimePaymentsExpanded = getOneTimePaymentsExpanded(),
             isRecurringPaymentsExpanded = getRecurringPaymentsExpanded(),
             forecast = forecast,
+            scheduledSharedPayments = tracked.scheduledPayments(),
+            hideBalances = preferences.getBoolean(com.ivy.base.legacy.SharedPrefs.HIDE_CURRENT_BALANCE, false),
         )
     }
 

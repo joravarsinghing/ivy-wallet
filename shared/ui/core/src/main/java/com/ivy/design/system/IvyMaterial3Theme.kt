@@ -28,12 +28,12 @@ fun IvyMaterial3Theme(
     }
 }
 
-internal fun ivyLightColorScheme(): ColorScheme = ColorScheme(
-    primary = IvyColors.Purple.primary,
+fun ivyLightColorScheme(): ColorScheme = ColorScheme(
+    primary = Color(0xFF9E343D),
     onPrimary = IvyColors.White,
-    primaryContainer = Color(0xFFEEE9FE),
-    onPrimaryContainer = IvyColors.Purple.dark,
-    inversePrimary = IvyColors.Purple.dark,
+    primaryContainer = Color(0xFFFFE1DF),
+    onPrimaryContainer = Color(0xFF74232C),
+    inversePrimary = Color(0xFFFFAAA9),
     secondary = IvyColors.Green.dark,
     onSecondary = IvyColors.White,
     secondaryContainer = Color(0xFFE7F4ED),
@@ -63,12 +63,12 @@ internal fun ivyLightColorScheme(): ColorScheme = ColorScheme(
     scrim = IvyColors.ExtraDarkGray.copy(alpha = 0.8f)
 )
 
-internal fun ivyDarkColorScheme(isTrueBlack: Boolean): ColorScheme = ColorScheme(
-    primary = IvyColors.Purple.extraLight,
-    onPrimary = IvyColors.Purple.extraDark,
-    primaryContainer = IvyColors.Purple.dark,
-    onPrimaryContainer = Color(0xFFEEE9FE),
-    inversePrimary = IvyColors.Purple.dark,
+fun ivyDarkColorScheme(isTrueBlack: Boolean): ColorScheme = ColorScheme(
+    primary = Color(0xFFFFAAA9),
+    onPrimary = Color(0xFF491319),
+    primaryContainer = Color(0xFF65242C),
+    onPrimaryContainer = Color(0xFFFFE1DF),
+    inversePrimary = Color(0xFF9E343D),
     secondary = Color(0xFF8ADBBC),
     onSecondary = Color(0xFF10392A),
     secondaryContainer = Color(0xFF19372F),
@@ -85,7 +85,7 @@ internal fun ivyDarkColorScheme(isTrueBlack: Boolean): ColorScheme = ColorScheme
 
     background = if (isTrueBlack) IvyColors.TrueBlack else Color(0xFF141418),
     onBackground = IvyColors.White,
-    surface = if (isTrueBlack) IvyColors.TrueBlack else Color(0xFF1C1C21),
+    surface = if (isTrueBlack) Color(0xFF141418) else Color(0xFF1C1C21),
     onSurface = IvyColors.White,
     surfaceVariant = Color(0xFF28282F),
     onSurfaceVariant = Color(0xFFC5C5D0),

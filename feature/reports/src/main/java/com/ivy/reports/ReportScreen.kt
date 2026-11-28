@@ -182,6 +182,13 @@ internal fun BoxWithConstraintsScope.UI(
             ReportModeControls(explore = explore, onExplore = { explore = it })
         }
 
+        val singleTag = state.filter?.includedTags?.singleOrNull()
+        if (!explore && singleTag != null) item(key = "tagged-settlements") {
+            com.ivy.design.system.JvyTextButton({
+                nav.navigateTo(com.ivy.navigation.SettlementsScreen(tagId = singleTag.value))
+            }) { androidx.compose.material3.Text("View splits & reimbursements for this tag") }
+        }
+
         if (explore && analytics != null) {
             item(key = "explore-controls", contentType = "controls") {
                 ExploreControls(section, { exploreSection = it.name }, advanced, { advanced = it })

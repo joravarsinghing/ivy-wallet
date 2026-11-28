@@ -2,6 +2,7 @@ package com.ivy.planned.list
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -72,6 +73,28 @@ internal fun BoxWithConstraintsScope.UI(
     }) {
       PlannedPaymentsLazyColumn(
         Header = {
+          if (state.scheduledSharedPayments.isNotEmpty()) {
+            androidx.compose.foundation.layout.Column(
+                Modifier.padding(com.ivy.design.system.JvySpacing.PageGutter),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.ivy.design.system.JvySpacing.Related),
+            ) {
+                androidx.compose.material3.Text("From splits & reimbursements",
+                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+                state.scheduledSharedPayments.forEach { payment ->
+                    com.ivy.design.system.JvyOutlinedButton({
+                        nav.navigateTo(com.ivy.navigation.SettlementsScreen(recordId = UUID.fromString(payment.recordId)))
+                    }, Modifier.fillMaxWidth()) {
+                        androidx.compose.foundation.layout.Column {
+                            androidx.compose.material3.Text("Pay ${payment.payee} · ${payment.title}")
+                            val amount = if (state.hideBalances) "•••• ${payment.currency}" else
+                                com.ivy.ui.money.formatDecimalMoney(payment.amount, payment.currency, maxOf(2, payment.amount.scale()))
+                            val date = payment.date.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
+                            androidx.compose.material3.Text("$amount · $date", style = com.ivy.design.system.JvyTypography.AmountSmall)
+                        }
+                    }
+                }
+            }
+          }
           if (!empty) {
             Spacer(Modifier.height(12.dp))
             val chart = remember(state.forecast, state.currency) { ContextCharts.bridge("planned-forecast", "How scheduled payments change your balance",

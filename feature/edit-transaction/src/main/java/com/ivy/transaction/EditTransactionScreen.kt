@@ -305,6 +305,11 @@ internal fun BoxWithConstraintsScope.UI(
         scrollState.animateScrollTo(scrollInt)
     }
 
+    val transactionNavigation = navigation()
+    val trackSharedCost = screen.initialTransactionId?.takeIf {
+        transactionType == TransactionType.EXPENSE && dateTime != null && dueDate == null &&
+            !loanData.isLoanRecord && !hasChanges && !saving
+    }
     val editorHeader: @Composable () -> Unit = {
         Toolbar(
             type = transactionType,
@@ -318,7 +323,10 @@ internal fun BoxWithConstraintsScope.UI(
                 changeTransactionTypeModalVisible = true
             },
             showDuplicateButton = true,
-            onDuplicate = onDuplicate
+            onDuplicate = onDuplicate,
+            onTrackSharedCost = trackSharedCost?.let { id ->
+                { transactionNavigation.navigateTo(com.ivy.navigation.SettlementsScreen(purchaseId = id)) }
+            },
         )
     }
     val editorContent: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {

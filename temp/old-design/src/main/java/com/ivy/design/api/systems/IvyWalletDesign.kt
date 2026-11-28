@@ -97,14 +97,15 @@ abstract class IvyWalletDesign : IvyDesign {
     override fun colors(theme: Theme, isDarkModeEnabled: Boolean): IvyColors {
         return when (theme) {
             Theme.LIGHT -> object : IvyColors {
+                private val scheme = com.ivy.design.system.ivyLightColorScheme()
                 override val pure = White
                 override val pureInverse = Black
-                override val gray = Gray
+                override val gray = scheme.onSurfaceVariant
                 override val medium = MediumWhite
                 override val mediumInverse = MediumBlack
 
-                override val primary = Purple
-                override val primary1 = IvyDark
+                override val primary = scheme.primary
+                override val primary1 = scheme.primary
 
                 override val green = Green
                 override val green1 = GreenLight
@@ -120,14 +121,15 @@ abstract class IvyWalletDesign : IvyDesign {
             }
 
             Theme.DARK -> object : IvyColors {
+                private val scheme = com.ivy.design.system.ivyDarkColorScheme(false)
                 override val pure = Black
                 override val pureInverse = White
-                override val gray = Gray
+                override val gray = scheme.onSurfaceVariant
                 override val medium = MediumBlack
                 override val mediumInverse = MediumWhite
 
-                override val primary = Purple
-                override val primary1 = IvyLight
+                override val primary = scheme.primary
+                override val primary1 = scheme.primary
 
                 override val green = Green
                 override val green1 = GreenDark
@@ -143,14 +145,15 @@ abstract class IvyWalletDesign : IvyDesign {
             }
 
             Theme.AMOLED_DARK -> object : IvyColors {
+                private val scheme = com.ivy.design.system.ivyDarkColorScheme(true)
                 override val pure = TrueBlack
                 override val pureInverse = White
-                override val gray = Gray
+                override val gray = scheme.onSurfaceVariant
                 override val medium = MediumBlack
                 override val mediumInverse = MediumWhite
 
-                override val primary = Purple
-                override val primary1 = IvyLight
+                override val primary = scheme.primary
+                override val primary1 = scheme.primary
 
                 override val green = Green
                 override val green1 = GreenDark

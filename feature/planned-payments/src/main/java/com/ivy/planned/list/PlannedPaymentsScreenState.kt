@@ -20,4 +20,6 @@ data class PlannedPaymentsScreenState(
     val isOneTimePaymentsExpanded: Boolean,
     val isRecurringPaymentsExpanded: Boolean,
     val forecast: CashFlowForecast = CashFlowForecast(),
+    val scheduledSharedPayments: List<com.ivy.data.settlements.ScheduledSettlement> = emptyList(),
+    val hideBalances: Boolean = false,
 )

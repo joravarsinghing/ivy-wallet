@@ -44,26 +44,39 @@ Money uses zero letter spacing and tabular figures (`tnum`). Keep an amount and 
 
 ## Color and surfaces
 
-Use theme roles, not raw hex values in features. Purple is the brand/action accent, not the background of every panel. Cards are neutral, with subtle borders/dividers and no default shadow stack. Support light, dark and AMOLED.
+Use theme roles, not raw hex values in features. Muted logo red is the brand accent for selection, focus and primary actions. Cards are neutral, with subtle borders/dividers and no default shadow stack. Support light, dark and AMOLED.
 
 | Meaning | Light | Dark | Use |
 | --- | --- | --- | --- |
-| Brand action | `primary` #5C3DF5 | #B8ABF5 | Navigation, general actions, focus |
+| Brand action | `primary` #9E343D on Light | #FFAAA9 on Dark and AMOLED | Pair filled actions with `onPrimary` #FAFAFC in Light or #491319 in Dark and AMOLED |
+| Selection container | `primaryContainer` #FFE1DF | #65242C | Pair with `onPrimaryContainer` #74232C in Light or #FFE1DF in Dark and AMOLED |
+| Error | `error` #B3262D | #FFB4AD | Error message and icon, paired with `onError` on filled surfaces |
 | What I own / money coming in | `secondary` #0C7A56 | #8ADBBC | Ownership and inflow accents |
 | Ownership container | `secondaryContainer` #E7F4ED | #19372F | Small supporting surfaces |
 | What I owe / money going out | `tertiary` #8F4724 | #F0BC92 | Debt/outflow accents, not a warning by itself |
 | Debt container | `tertiaryContainer` #FBEEE4 | #3E2B23 | Small supporting surfaces |
-| Background | `background` #FAFAFC | #141418 | Page canvas; AMOLED is black |
-| Card | `surface` #FAFAFC | #1C1C21 | Card canvas; AMOLED is black |
+| Background | `background` #FAFAFC | #141418 | Page canvas; AMOLED is #000000 |
+| Card | `surface` #FAFAFC | #1C1C21 | Card canvas; AMOLED is #141418 |
 | Inset panel | `surfaceVariant` #F0F0F4 | #28282F | Wallet summaries, grouped values |
 
 Always pair a container with its matching `on…` role. Text contrast must be at least 4.5:1 and meaningful control outlines at least 3:1. Theme tests enforce shared palette pairs. Preserve user-assigned account/category colors; they are identifiers, not replacements for readable text. Account glyphs adjust only their rendered tint toward white/black when needed for 3:1 visibility; the saved color is unchanged. Labels and icons must explain meaning without relying on color alone. Home charts retain their documented income/expense/balance series meanings.
 
-Home's income/expense tiles are a deliberate brand exception to neutral cards:
-`JvySummaryColors` pairs vivid green #14CC9E with #09241E and silver #E4E1EB
-with #201D29. Both keep AA text contrast in light/dark/AMOLED. Do not turn these
-tiles into bare outlined boxes. Accounts' wallet total uses primaryContainer
-and onPrimaryContainer; user-assigned identifiers retain their own colors.
+For new features, use neutral Material surfaces for page and card backgrounds. Use
+`primary` for a filled button, active navigation and focus, and `secondary` for
+income amounts. Reserve amber for debt or warnings with a visible label that
+distinguishes them. Use `error` with a message and icon for validation or failed
+operations. Keep custom account and category colors in identifier badges where
+possible. Use the dedicated chart palette for the established series and neutral
+text roles for exact values. Check every new state in Light, Dark and AMOLED.
+
+Dark uses charcoal behind the content. AMOLED uses a true-black canvas and a
+charcoal surface so cards remain distinguishable. Retain the separate option
+pending a side-by-side low-light review on the S22 Ultra.
+
+Home cash-flow summaries and the Accounts wallet total use `surfaceVariant`
+with `onSurface`. Use `secondary` for the income amount and the neutral
+foreground for the expense amount. Retain labels so color is optional to
+understanding the figures.
 
 Home date controls use one compact chooser, one horizontally scrollable row of
 short, fully visible quick-choice labels, and an effective-date caption. The

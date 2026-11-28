@@ -570,4 +570,5 @@
     <string name="jvy_home_today_upcoming">Today &amp; upcoming</string>
     <string name="home_chart_range_loading">Loading period…</string>
     <string name="home_spending_range_empty">No spending in this chart range.</string>
+    <string name="jvy_track_shared_cost">Split or track reimbursement</string>
 </resources>

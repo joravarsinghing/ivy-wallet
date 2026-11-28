@@ -11,6 +11,8 @@ import java.util.UUID
 @VisibleForTesting
 class FakeTransactionDao : TransactionDao, WriteTransactionDao {
     private val items = mutableListOf<TransactionEntity>()
+    override suspend fun findForSettlement(type: TransactionType, title: String): List<TransactionEntity> =
+        findAllByType(type).filter { it.dateTime != null && it.title.orEmpty().contains(title, ignoreCase = true) }.take(40)
 
     override suspend fun findAll(): List<TransactionEntity> {
         return items

@@ -9,8 +9,13 @@ import java.math.RoundingMode
 import java.text.DecimalFormat
 
 /** Shared exact formatter; display rounding never changes the underlying value. */
-fun formatDecimalMoney(value: BigDecimal, currency: String): String =
-    DecimalFormat("#,##0.00").format(value.setScale(2, RoundingMode.HALF_UP)) + " " + currency
+fun formatDecimalMoney(value: BigDecimal, currency: String): String = formatDecimalMoney(value, currency, 2)
+
+fun formatDecimalMoney(value: BigDecimal, currency: String, precision: Int): String =
+    DecimalFormat("#,##0").apply {
+        minimumFractionDigits = precision
+        maximumFractionDigits = precision
+    }.format(value.setScale(precision, RoundingMode.HALF_UP)) + " " + currency
 
 object GroupedDecimalInput : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {

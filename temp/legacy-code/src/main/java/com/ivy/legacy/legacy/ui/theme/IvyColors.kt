@@ -95,7 +95,9 @@ val GradientGreen = Gradient(Green, Color(0xFF49F2C8))
 val GradientOrangeRevert = Gradient(Color(0xFFF2CD9E), Orange)
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
-val GradientIvy = Gradient(Ivy, Color(0xFFAA99FF))
+// Legacy gradient consumers use light text. Keep their fill consistent with the light brand action.
+private val legacyAction = com.ivy.design.system.ivyLightColorScheme().primary
+val GradientIvy = Gradient(legacyAction, legacyAction)
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
 fun Modifier.gradientCutBackgroundTop(

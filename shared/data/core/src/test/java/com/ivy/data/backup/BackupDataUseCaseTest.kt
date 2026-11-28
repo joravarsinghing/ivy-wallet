@@ -224,6 +224,7 @@ class BackupDataUseCaseTest {
             tagAssociationWriter = tagAssociationDao,
             savedAnalyticsReader = mockk<SavedAnalyticsDao>(relaxed = true),
             savedAnalyticsWriter = mockk<WriteSavedAnalyticsDao>(relaxed = true),
+            settlements = mockk(relaxed = true),
             wealthRepository = wealthStore ?: mockk<com.ivy.data.repository.WealthRepository>(relaxed = true).also {
                 io.mockk.coEvery { it.read() } returns com.ivy.data.model.wealth.WealthBackup()
             },

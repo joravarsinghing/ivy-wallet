@@ -129,6 +129,12 @@ data object SecurityScreen : Screen
 
 data object NetWorthScreen : Screen
 
+data class SettlementsScreen(
+    val purchaseId: UUID? = null,
+    val tagId: UUID? = null,
+    val recordId: UUID? = null,
+) : Screen
+
 data object LoansScreen : Screen {
     override val isLegacy: Boolean
         get() = true

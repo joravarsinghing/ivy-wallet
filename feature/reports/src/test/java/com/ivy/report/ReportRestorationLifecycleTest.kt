@@ -54,7 +54,7 @@ class ReportRestorationLifecycleTest {
     }
     @After fun teardown() { unmockkStatic(::stringRes); Dispatchers.resetMain() }
     private fun vm() = ReportViewModel(mockk(), transactions, context, mockk(), accounts, categories, history, totals, base,
-        mockk(), tags, mockk(), mockk(), TestTimeConverter(), mockk(), saved, Json)
+        mockk(), tags, mockk(), mockk(), TestTimeConverter(), mockk(), saved, Json, mockk(relaxed = true))
 
     @Test fun `restored report retains applied query overlay and all available account choices`() = runTest(dispatcher) {
         val entry = UUID.randomUUID()

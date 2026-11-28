@@ -26,6 +26,7 @@ data class HomeTimelineRequest(
     val accounts: List<Account>,
     val categories: List<Category>,
     val firstActivity: LocalDate?,
+    val nonPersonalCashflowIds: Set<java.util.UUID> = emptySet(),
 )
 
 data class HomeTimelineResult(val points: List<HomeTrendPoint>, val activity: HomeRangeActivity) {
@@ -50,7 +51,9 @@ class HomeTimelineLoader @Inject constructor(
             if (!isCurrent()) throw kotlinx.coroutines.CancellationException("Superseded Home period")
             val range = bucket.toUtcRange(converter)
             val transactions = history(HistoryWithDateDivsAct.Input(range, request.currency))
-                .filterIsInstance<Transaction>().filter { it.accountId in allowedAccounts && isHomeCashFlow(it) }
+                .filterIsInstance<Transaction>().filter {
+                    it.accountId in allowedAccounts && isHomeCashFlow(it) && it.id !in request.nonPersonalCashflowIds
+                }
             val totals = cashFlow(LegacyCalcTrnsIncomeExpenseAct.Input(transactions, request.currency, request.accounts))
             val closing = balance(CalcWalletBalanceAct.Input(baseCurrency = request.currency, range = ClosedTimeRange.to(range.to)))
             HomeTrendPoint(bucket.displayLabel(), totals.income, totals.expense, closing,
@@ -59,7 +62,7 @@ class HomeTimelineLoader @Inject constructor(
         }
         if (!isCurrent()) throw kotlinx.coroutines.CancellationException("Superseded Home period")
         return HomeTimelineResult(coverHomeTrendSamples(points, request.firstActivity),
-            activity.load(window, converter, request.currency, request.accounts, request.categories, filterExcluded = true))
+            activity.load(window, converter, request.currency, request.accounts, request.categories, filterExcluded = true, nonPersonalCashflowIds = request.nonPersonalCashflowIds))
     }
 }
 

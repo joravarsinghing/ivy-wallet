@@ -123,7 +123,7 @@ fun BoxWithConstraintsScope.HomeUi(
                 onEvent(HomeEvent.SetExpanded(it))
             },
             balance = uiState.balance,
-            protectedBuffer = uiState.buffer.amount,
+            protectedBuffer = uiState.buffer.amount + uiState.moneyComingUp.sharedReservations,
             visibleDashboardCards = uiState.visibleDashboardCards,
             dashboardOrder = uiState.dashboardOrder,
             spendingBreakdown = uiState.spendingBreakdown,
@@ -361,6 +361,7 @@ fun HomeLazyColumn(
         }
         item(key = "journey", contentType = "journey") { CustomerJourney(customerJourneyCards = customerJourneyCards, onDismiss = onDismiss) }
         if (upcoming.trns.isNotEmpty() || overdue.trns.isNotEmpty()) item(key = "planned-actions", contentType = "outlook") {
+            Spacer(Modifier.height(com.ivy.design.system.JvySpacing.Group))
             HomeCompactActivity(baseData, upcoming, overdue, emptyList(), hideBalance, onPayOrGet,
                 onSkipTransaction, onSkipAllTransactions, showRecent = false)
         }

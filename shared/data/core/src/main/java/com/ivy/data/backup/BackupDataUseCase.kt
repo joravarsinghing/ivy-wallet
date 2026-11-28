@@ -84,6 +84,7 @@ class BackupDataUseCase @Inject constructor(
     private val categoryRulesReader: com.ivy.data.db.dao.read.CategoryRuleDao,
     private val goalsWriter: com.ivy.data.db.dao.write.WriteGoalDao,
     private val goalAllocationsWriter: com.ivy.data.db.dao.write.WriteGoalAllocationDao,
+    private val settlements: com.ivy.data.settlements.SettlementRepository,
     private val categoryRulesWriter: com.ivy.data.db.dao.write.WriteCategoryRuleDao,
 ) {
     suspend fun exportToFile(
@@ -151,6 +152,7 @@ class BackupDataUseCase @Inject constructor(
                 netWorthHistory = netWorthHistory.await(),
                 netWorthSettingsVersion = 1,
                 wealth = wealthRepository.read(),
+                settlements = settlements.read(),
                 goals = goalsReader.findAll(),
                 goalAllocations = goalAllocationsReader.findAll(),
                 categoryRules = categoryRulesReader.findAll(),
@@ -177,16 +179,39 @@ class BackupDataUseCase @Inject constructor(
         return hashmap
     }
 
+    /** Read and validate a backup without changing the wallet. The confirmation imports these same bytes. */
+    suspend fun prepareWalletBackup(uri: Uri): WalletBackupPreview = withContext(dispatchersProvider.io) {
+        val (payload, format) = readBackupPayload(uri) {}
+            ?: error("The selected file is not a readable wallet backup.")
+        val data = json.decodeFromString<IvyWalletCompleteData>(payload)
+        require(data.hasImportableData()) { "The backup contains no accounts, transactions, or settings to import." }
+        data.wealth?.let(wealthRepository::validate)
+        validatePlanningData(data)
+        val currencies = data.settings.map { it.currency.uppercase(java.util.Locale.ROOT) }.distinct()
+        require(currencies.size <= 1) { "The backup has conflicting wallet currencies." }
+        WalletBackupPreview(payload, format, data.transactions.size, data.accounts.size, data.categories.size, currencies.singleOrNull(), data.settlements.size)
+    }
+
     suspend fun importBackupFile(
         backupFileUri: Uri,
         onProgress: suspend (progressPercent: Double) -> Unit
+    ): ImportResult = importBackup(onProgress) { progress ->
+        readBackupPayload(backupFileUri, progress)?.first
+            ?: error("The selected file is not a readable wallet backup.")
+    }
+
+    suspend fun importBackupPreview(
+        preview: WalletBackupPreview,
+        onProgress: suspend (Double) -> Unit,
+    ): ImportResult = importBackup(onProgress) { preview.payload }
+
+    private suspend fun importBackup(
+        onProgress: suspend (Double) -> Unit,
+        payload: suspend (suspend (Double) -> Unit) -> String,
     ): ImportResult = withContext(dispatchersProvider.io) {
         var imported = false
         return@withContext try {
-            val jsonString = readBackupPayload(backupFileUri, onProgress)
-                ?: error("The selected file is not a readable wallet backup.")
-
-            importJson(jsonString, onProgress).also {
+            importJson(payload(onProgress), onProgress).also {
                 imported = it.errorMessage == null
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -211,7 +236,7 @@ class BackupDataUseCase @Inject constructor(
     private suspend fun readBackupPayload(
         backupFileUri: Uri,
         onProgress: suspend (progressPercent: Double) -> Unit,
-    ): String? {
+    ): Pair<String, WalletBackupFormat>? {
         val zipped = try {
             extractAndReadBackupZip(backupFileUri, onProgress)
         } catch (error: com.ivy.base.legacy.UnsafeArchiveException) {
@@ -219,9 +244,11 @@ class BackupDataUseCase @Inject constructor(
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
         } catch (_: Exception) { null }
-        if (!zipped.isNullOrBlank()) return zipped
+        if (!zipped.isNullOrBlank()) return zipped to WalletBackupFormat.ZIP
 
-        return fileSystem.readAutoBounded(backupFileUri).fold({ throw it.e }, { it.takeIf(String::isNotBlank) })
+        return fileSystem.readAutoBounded(backupFileUri).fold({ throw it.e }, { payload ->
+            payload.takeIf(String::isNotBlank)?.let { it to WalletBackupFormat.JSON }
+        })
     }
 
     private suspend fun extractAndReadBackupZip(
@@ -367,11 +394,17 @@ class BackupDataUseCase @Inject constructor(
             budgets.isNotEmpty() ||
             loans.isNotEmpty() ||
             plannedPaymentRules.isNotEmpty()
-            || savedAnalytics.isNotEmpty()
+            || savedAnalytics.isNotEmpty() || settlements.isNotEmpty()
             || goals.isNotEmpty() || goalAllocations.isNotEmpty() || categoryRules.isNotEmpty()
             || wealth?.items?.isNotEmpty() == true
 
     private fun validatePlanningData(data: IvyWalletCompleteData) {
+        require(data.settlements.distinctBy { it.id }.size == data.settlements.size)
+        data.settlements.forEach { it.validate() }
+        val settlementLinks = data.settlements.flatMap { it.transactionLinks }
+        require(settlementLinks.size == settlementLinks.toSet().size) {
+            "A transaction is linked to more than one bill or claim."
+        }
         // Keep historical/orphaned metadata too: older builds allowed deleting referenced
         // accounts/categories without cleaning these tables. Do not make their backups
         // impossible to restore, or invent replacement ledger records for missing parents.
@@ -465,6 +498,7 @@ class BackupDataUseCase @Inject constructor(
             tagAssociations.await()
             savedAnalytics.await()
 
+            if (completeData.settlements.isNotEmpty()) settlements.restore(completeData.settlements)
             onProgress(0.9)
         }
     }

@@ -238,9 +238,15 @@ class OnboardingRouter(
         state.value = OnboardingState.CATEGORIES
     }
 
-    private suspend fun completeOnboarding(
-        baseCurrency: IvyCurrency?
-    ) {
+    suspend fun finishWalletRestore(currency: String) {
+        finishOnboarding(currency)
+    }
+
+    private suspend fun completeOnboarding(baseCurrency: IvyCurrency?) {
+        finishOnboarding(baseCurrency?.code ?: IvyCurrency.getDefault().code)
+    }
+
+    private suspend fun finishOnboarding(currency: String) {
         sharedPrefs.putBoolean(SharedPrefs.ONBOARDING_COMPLETED, true)
 
         navigateOutOfOnboarding()
@@ -249,7 +255,7 @@ class OnboardingRouter(
         withContext(dispatchers.io) {
             transactionReminderLogic.scheduleReminder()
 
-            AssetCode.from(baseCurrency?.code ?: IvyCurrency.getDefault().code)
+            AssetCode.from(currency)
                 .onRight {
                     syncExchangeRatesUseCase.sync(baseCurrency = it)
                 }

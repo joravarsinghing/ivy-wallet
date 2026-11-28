@@ -128,6 +128,7 @@ object AiImportContract {
     }
 
     private fun validate(data: IvyWalletCompleteData) {
+        require(data.settlements.isEmpty()) { "Use the wallet backup import for splits and reimbursements." }
         fun <T> unique(values: List<T>, label: String) = require(values.distinct().size == values.size) { "$label contains repeated IDs." }
         val root = json.parseToJsonElement(json.encodeToString(IvyWalletCompleteData.serializer(), data)).jsonObject
         root.forEach { (key, value) -> if (value is JsonArray) {

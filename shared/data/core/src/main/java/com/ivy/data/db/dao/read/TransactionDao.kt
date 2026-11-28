@@ -9,6 +9,14 @@ import java.util.UUID
 
 @Dao
 interface TransactionDao {
+    @Query("""
+        SELECT * FROM transactions
+        WHERE isDeleted = 0 AND dateTime IS NOT NULL AND type = :type
+        AND (:title = '' OR INSTR(LOWER(COALESCE(title, '')), LOWER(:title)) > 0)
+        ORDER BY dateTime DESC LIMIT 40
+    """)
+    suspend fun findForSettlement(type: TransactionType, title: String): List<TransactionEntity>
+
     @Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY dateTime DESC, dueDate ASC")
     suspend fun findAll(): List<TransactionEntity>
 

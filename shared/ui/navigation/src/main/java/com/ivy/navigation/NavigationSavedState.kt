@@ -59,6 +59,7 @@ internal object NavigationSavedState {
         SecurityScreen -> listOf("security"); NetWorthScreen -> listOf("wealth"); LoansScreen -> listOf("loans")
         SearchScreen -> listOf("search"); ExchangeRatesScreen -> listOf("rates"); FeaturesScreen -> listOf("features")
         ReleasesScreen -> listOf("releases"); DisclaimerScreen -> listOf("disclaimer"); PollScreen -> listOf("retired-poll")
+        is SettlementsScreen -> listOf("settlements", screen.purchaseId?.toString(), screen.tagId?.toString(), screen.recordId?.toString())
         is CSVScreen -> listOf("csv", screen.launchedFromOnboarding.toString())
         is ImportScreen -> listOf("import", screen.launchedFromOnboarding.toString())
         is LoanDetailsScreen -> listOf("loan", screen.loanId.toString())
@@ -84,7 +85,7 @@ internal object NavigationSavedState {
         fun type(index: Int) = TransactionType.valueOf(required(index))
         val route = required(0)
         val count = when (route) {
-            "csv", "import", "loan" -> 2; "transaction" -> 5; "planned-editor", "history" -> 8; "pie" -> 6
+            "settlements" -> 4; "csv", "import", "loan" -> 2; "transaction" -> 5; "planned-editor", "history" -> 8; "pie" -> 6
             else -> 1
         }
         require(fields.size == count || route == "pie" && fields.size in 8..9)
@@ -95,6 +96,7 @@ internal object NavigationSavedState {
             "wealth" -> NetWorthScreen; "loans" -> LoansScreen; "search" -> SearchScreen; "rates" -> ExchangeRatesScreen
             "features" -> FeaturesScreen; "attributions" -> SettingsScreen; "contributors" -> SettingsScreen
             "releases" -> ReleasesScreen; "disclaimer" -> DisclaimerScreen; "retired-poll" -> PollScreen
+            "settlements" -> SettlementsScreen(id(1), id(2), id(3))
             "csv" -> CSVScreen(bool(1)); "import" -> ImportScreen(bool(1)); "loan" -> LoanDetailsScreen(requireNotNull(id(1)))
             "transaction" -> EditTransactionScreen(id(1), type(2), id(3), id(4))
             "planned-editor" -> EditPlannedScreen(id(1), type(2), field(3)?.toDouble()?.also { require(it.isFinite()) }, id(4), id(5), field(6), field(7))

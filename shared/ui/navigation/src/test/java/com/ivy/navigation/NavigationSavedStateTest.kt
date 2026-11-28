@@ -48,7 +48,8 @@ class NavigationSavedStateTest {
             ReportScreen, BudgetScreen, GoalsScreen, SecurityScreen, NetWorthScreen, LoansScreen, SearchScreen,
             ExchangeRatesScreen, FeaturesScreen, ReleasesScreen,
             DisclaimerScreen, PollScreen, CSVScreen(true), CSVScreen(false), ImportScreen(true), ImportScreen(false),
-            LoanDetailsScreen(UUID.randomUUID())).forEach { assertEquals(it, roundTrip(it)) }
+            LoanDetailsScreen(UUID.randomUUID()), SettlementsScreen(),
+            SettlementsScreen(purchaseId = account, tagId = category, recordId = UUID.randomUUID())).forEach { assertEquals(it, roundTrip(it)) }
     }
     @Test fun `transaction and planned editor route fields preserve nulls and free text`() {
         listOf(EditTransactionScreen(null, TransactionType.EXPENSE, account, category),

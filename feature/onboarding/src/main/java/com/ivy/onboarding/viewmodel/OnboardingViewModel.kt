@@ -216,8 +216,12 @@ class OnboardingViewModel @Inject constructor(
         router.importSkip()
     }
 
-    fun importFinished(success: Boolean) {
-        router.importFinished(success)
+    fun importFinished(success: Boolean, restoredCurrency: String? = null) {
+        if (success && restoredCurrency != null) {
+            viewModelScope.launch { router.finishWalletRestore(restoredCurrency) }
+        } else {
+            router.importFinished(success)
+        }
     }
 
     private fun startFresh() {

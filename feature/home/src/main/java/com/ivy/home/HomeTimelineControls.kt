@@ -126,11 +126,15 @@ internal fun HomePeriodSummary(stats: IncomeExpensePair, currency: String, hidde
                 dateRange = it.navigationRange(converter), cashFlowOnly = true)) } }, enabled = window != null,
                 modifier = Modifier.widthIn(min = minWidth).weight(1f).testTag(if (type == TransactionType.INCOME) "home_card_income" else "home_card_expense"),
                 shape = JvyShapes.Card, colors = CardDefaults.cardColors(
-                    containerColor = if (incoming) JvySummaryColors.Income else JvySummaryColors.Expenses,
-                    contentColor = if (incoming) JvySummaryColors.OnIncome else JvySummaryColors.OnExpenses)) {
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(if (type == TransactionType.INCOME) R.string.income else R.string.expenses), style = MaterialTheme.typography.titleSmall)
-                    Text(if (hidden) "••••" else financialText(formatDecimalMoney(amount, currency)), style = JvyTypography.AmountSmall)
+                    Text(
+                        if (hidden) "••••" else financialText(formatDecimalMoney(amount, currency)),
+                        style = JvyTypography.AmountSmall,
+                        color = if (incoming) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
         }

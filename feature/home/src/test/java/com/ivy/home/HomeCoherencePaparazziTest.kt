@@ -35,6 +35,16 @@ class HomeCoherencePaparazziTest(@TestParameter window: JvyPreviewWindow) : JvyA
             appliedPeriodSelection = HomePeriodSelection.Rolling(30, com.ivy.data.model.IntervalType.DAY),
             trend = HomeTrendState(points = points.toImmutableList(), window = HomeDateWindow(from, from.plusDays(29))))
     }
+    @Test fun phoneDarkThemeComparison() {
+        org.junit.Assume.assumeTrue(window == JvyPreviewWindow.Phone)
+        paparazzi.snapshot(name = "dark") {
+            IvyWalletPreview(Theme.DARK) { HomeUi(state(), {}) }
+        }
+        paparazzi.snapshot(name = "amoled") {
+            IvyWalletPreview(Theme.AMOLED_DARK) { HomeUi(state(), {}) }
+        }
+    }
+
     @Test fun compactHomeAndColoredSummary() = render {
         IvyWalletPreview(if (window.amoled) Theme.AMOLED_DARK else if (window.dark) Theme.DARK else Theme.LIGHT) { HomeUi(state(), {}) }
     }

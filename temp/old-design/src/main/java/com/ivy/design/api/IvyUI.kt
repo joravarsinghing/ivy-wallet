@@ -1,9 +1,11 @@
 package com.ivy.design.api
 
 import android.annotation.SuppressLint
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -54,7 +56,7 @@ fun IvyUI(
             design = design
         ) {
             WrapWithSurface(includeSurface = includeSurface) {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     ivyContext.screenWidth = with(LocalDensity.current) {
                         maxWidth.roundToPx()
                     }
@@ -75,7 +77,7 @@ private fun WrapWithSurface(
     content: @Composable () -> Unit,
 ) {
     if (includeSurface) {
-        Surface {
+        Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
             content()
         }
     } else {

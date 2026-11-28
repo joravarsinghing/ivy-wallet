@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,7 +28,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -75,7 +78,6 @@ import com.ivy.legacy.utils.lerp
 import com.ivy.legacy.utils.navigationBarInsets
 import com.ivy.legacy.utils.onScreenStart
 import com.ivy.legacy.utils.springBounce
-import com.ivy.design.utils.thenIf
 import com.ivy.legacy.utils.verticalSwipeListener
 import com.ivy.base.model.TransactionType
 import com.ivy.legacy.utils.rememberInteractionSource
@@ -239,32 +241,29 @@ private fun Account(
     onClick: () -> Unit
 ) {
     val accountColor = account.color.toComposeColor()
-    val textColor =
-        if (selected) findContrastTextColor(accountColor) else UI.colors.pureInverse
-
-    val medium = androidx.compose.material3.MaterialTheme.colorScheme.outline
-    val rFull = com.ivy.design.system.JvyShapes.Control
+    val colors = androidx.compose.material3.MaterialTheme.colorScheme
+    val shape = com.ivy.design.system.JvyShapes.Control
 
     Row(
         modifier = Modifier
             .widthIn(max = 272.dp)
-            .clip(com.ivy.design.system.JvyShapes.Control)
-            .border(2.dp, if (selected) textColor else medium, rFull)
-            .thenIf(selected) {
-                background(accountColor, rFull)
-            }
+            .heightIn(min = com.ivy.design.system.JvySpacing.TouchTarget)
+            .clip(shape)
+            .border(1.dp, if (selected) colors.primary else colors.outline, shape)
+            .background(if (selected) colors.primaryContainer else colors.surface, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .testTag(testTag)
-            .padding(8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.width(12.dp))
-
-        ItemIconSDefaultIcon(
-            iconName = account.icon,
-            defaultIcon = R.drawable.ic_custom_account_s,
-            tint = textColor
-        )
+        Box(Modifier.size(24.dp).background(accountColor, CircleShape), contentAlignment = Alignment.Center) {
+            ItemIconSDefaultIcon(
+                modifier = Modifier.size(16.dp),
+                iconName = account.icon,
+                defaultIcon = R.drawable.ic_custom_account_s,
+                tint = findContrastTextColor(accountColor),
+            )
+        }
 
         Spacer(Modifier.width(4.dp))
 
@@ -273,10 +272,8 @@ private fun Account(
             text = account.name,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = UI.typo.b2.style(
-                color = textColor,
-                fontWeight = FontWeight.ExtraBold
-            )
+            style = com.ivy.design.system.JvyTypography.Supporting,
+            color = if (selected) colors.onPrimaryContainer else colors.onSurface,
         )
 
         Spacer(Modifier.width(24.dp))

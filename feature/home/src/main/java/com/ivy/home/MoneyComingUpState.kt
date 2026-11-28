@@ -32,4 +32,5 @@ data class MoneyComingUpState(
     val safeToSpend: BigDecimal = BigDecimal.ZERO,
     val events: ImmutableList<MoneyComingUpEvent> = persistentListOf(),
     val errorMessage: String? = null,
+    val sharedReservations: BigDecimal = BigDecimal.ZERO,
 )

@@ -42,6 +42,7 @@ class LogoutLogicTest {
         }
         val navigation = Navigation()
         val logout = LogoutLogic(
+            settlements = io.mockk.mockk(relaxed = true),
             sharedPrefs = mockk(relaxed = true),
             navigation = navigation,
             dataObserver = DataObserver(),

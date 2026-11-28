@@ -13,7 +13,7 @@ class MainDestinationTest {
         assertEquals("Net worth", mainDestinations.single { it.tab == MainTab.NET_WORTH }.label)
     }
     @Test fun `planning and more retain existing destinations`() {
-        assertEquals(setOf(BudgetScreen, PlannedPaymentsScreen, GoalsScreen, LoansScreen), planningDestinations.map { it.screen }.toSet())
+        assertEquals(setOf(BudgetScreen, PlannedPaymentsScreen, GoalsScreen, LoansScreen, SettlementsScreen()), planningDestinations.map { it.screen }.toSet())
         assertFalse(moreDestinations.any { it.screen == NetWorthScreen })
         assertTrue(planningDestinations.map { it.screen }.intersect(moreDestinations.map { it.screen }.toSet()).isEmpty())
         assertTrue(moreDestinations.any { it.screen == SecurityScreen })

@@ -76,6 +76,7 @@ fun BoxWithConstraintsScope.IvyNavGraph(screen: Screen?) {
         is ImportScreen -> ImportCSVScreen(screen = screen)
         is ReportScreen -> ReportScreen(screen = screen)
         is BudgetScreen -> BudgetScreen(screen = screen)
+        is com.ivy.navigation.SettlementsScreen -> com.ivy.main.settlements.SettlementsScreen(screen)
         is GoalsScreen -> GoalsScreen(screen = screen)
         com.ivy.navigation.SecurityScreen -> com.ivy.security.ui.SecuritySettingsScreen()
         com.ivy.navigation.NetWorthScreen -> com.ivy.networth.NetWorthScreen()

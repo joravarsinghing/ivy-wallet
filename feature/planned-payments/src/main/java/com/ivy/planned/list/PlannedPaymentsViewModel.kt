@@ -53,6 +53,8 @@ class PlannedPaymentsViewModel @Inject constructor(
     private var isOneTimePaymentsExpanded by mutableStateOf(true)
     private var isRecurringPaymentsExpanded by mutableStateOf(true)
     private val sharedRecords = settlements.observe()
+    private var oneTimeOccurrenceIds by mutableStateOf(emptyMap<java.util.UUID, java.util.UUID>())
+    private var scheduledTransfers by mutableStateOf(emptyList<com.ivy.base.legacy.Transaction>())
     private var forecast by mutableStateOf(CashFlowForecast())
 
     @Composable
@@ -75,6 +77,8 @@ class PlannedPaymentsViewModel @Inject constructor(
             isOneTimePaymentsExpanded = getOneTimePaymentsExpanded(),
             isRecurringPaymentsExpanded = getRecurringPaymentsExpanded(),
             forecast = forecast,
+            scheduledTransfers = scheduledTransfers,
+            oneTimeOccurrenceIds = oneTimeOccurrenceIds,
             scheduledSharedPayments = tracked.scheduledPayments(),
             hideBalances = preferences.getBoolean(com.ivy.base.legacy.SharedPrefs.HIDE_CURRENT_BALANCE, false),
         )
@@ -150,6 +154,8 @@ class PlannedPaymentsViewModel @Inject constructor(
         viewModelScope.launch {
             val settings = ioThread { settingsDao.findFirst() }
             currency = settings.currency
+            scheduledTransfers = plannedPaymentsLogic.scheduledTransfers()
+            oneTimeOccurrenceIds = plannedPaymentsLogic.oneTimeOccurrenceIds()
             val currentBalance = ioThread {
                 calcWalletBalanceAct(CalcWalletBalanceAct.Input(baseCurrency = currency))
             }.toDouble()

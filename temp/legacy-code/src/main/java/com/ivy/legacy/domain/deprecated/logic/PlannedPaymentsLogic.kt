@@ -9,15 +9,12 @@ import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.read.TransactionDao
 import com.ivy.data.db.dao.write.WritePlannedPaymentRuleDao
 import com.ivy.data.model.IntervalType
-import com.ivy.data.model.TransactionId
-import com.ivy.data.repository.TransactionRepository
+import com.ivy.data.db.dao.write.WriteTransactionDao
+import com.ivy.data.db.entity.TransactionEntity
 import com.ivy.data.repository.mapper.TransactionMapper
-import com.ivy.data.temp.migration.settleNow
 import com.ivy.legacy.datamodel.Account
 import com.ivy.legacy.datamodel.PlannedPaymentRule
-import com.ivy.legacy.datamodel.temp.toDomain
 import com.ivy.legacy.datamodel.temp.toLegacyDomain
-import com.ivy.legacy.utils.ioThread
 import com.ivy.wallet.domain.deprecated.logic.currency.ExchangeRatesLogic
 import com.ivy.wallet.domain.deprecated.logic.currency.sumByDoublePlannedInBaseCurrency
 import javax.inject.Inject
@@ -31,8 +28,9 @@ class PlannedPaymentsLogic @Inject constructor(
     private val accountDao: AccountDao,
     private val transactionMapper: TransactionMapper,
     private val plannedPaymentRuleWriter: WritePlannedPaymentRuleDao,
-    private val transactionRepository: TransactionRepository,
+    private val transactionWriter: WriteTransactionDao,
     private val timeProvider: TimeProvider,
+    private val atomicWrites: com.ivy.data.repository.AtomicWriteRepository,
 ) {
     companion object {
         private const val AVG_DAYS_IN_MONTH = 30.436875
@@ -59,6 +57,17 @@ class PlannedPaymentsLogic @Inject constructor(
             }
         }
     }
+
+    suspend fun oneTimeOccurrenceIds(): Map<java.util.UUID, java.util.UUID> {
+        val oneTimeIds = plannedPaymentRuleDao.findAllByOneTime(true).map { it.id }.toSet()
+        return (transactionDao.findScheduledByType(TransactionType.EXPENSE) +
+            transactionDao.findScheduledByType(TransactionType.INCOME)).mapNotNull { transaction ->
+            transaction.recurringRuleId?.takeIf { it in oneTimeIds }?.let { it to transaction.id }
+        }.toMap()
+    }
+
+    suspend fun scheduledTransfers(): List<Transaction> =
+        transactionDao.findScheduledByType(TransactionType.TRANSFER).map { it.toLegacyDomain() }
 
     suspend fun oneTime(): List<PlannedPaymentRule> {
         return plannedPaymentRuleDao.findAllByOneTime(oneTime = true).map { it.toLegacyDomain() }
@@ -157,6 +166,51 @@ class PlannedPaymentsLogic @Inject constructor(
         }
     }
 
+    /** Reverse a completed occurrence in place, retaining its transaction ID and tag associations. */
+    suspend fun returnToUpcoming(id: java.util.UUID): Transaction? = atomicWrites.run {
+        val stored = transactionDao.findById(id)?.takeUnless { it.isDeleted } ?: return@run null
+        val restored = stored.toLegacyDomain().returnToScheduled(timeProvider.utcNow()) ?: return@run null
+        val scheduled = ensureSchedule(restored)
+        transactionWriter.save(stored.copy(dateTime = null, dueDate = scheduled.dueDate,
+            paidForDateTime = null, recurringRuleId = scheduled.recurringRuleId, isSynced = false))
+        scheduled
+    }
+
+    /** The caller saves the returned occurrence in the same database transaction. */
+    suspend fun ensureSchedule(transaction: Transaction): Transaction {
+        val due = transaction.dueDate ?: return transaction
+        if (transaction.dateTime != null || transaction.loanId != null) return transaction
+        val existing = transaction.recurringRuleId?.let { plannedPaymentRuleDao.findById(it) }
+        if (transaction.type == TransactionType.TRANSFER) {
+            if (existing?.oneTime == true) plannedPaymentRuleWriter.deleteById(existing.id)
+            return if (existing?.oneTime != false) transaction.copy(recurringRuleId = null) else transaction
+        }
+        val ruleId = transaction.recurringRuleId ?: java.util.UUID.randomUUID()
+        if (existing == null || existing.oneTime) {
+            plannedPaymentRuleWriter.save(com.ivy.data.db.entity.PlannedPaymentRuleEntity(
+                startDate = due, intervalN = null, intervalType = null, oneTime = true,
+                type = transaction.type, accountId = transaction.accountId, amount = transaction.amount.toDouble(),
+                categoryId = transaction.categoryId, title = transaction.title, description = transaction.description,
+                id = ruleId,
+            ))
+        }
+        return transaction.copy(recurringRuleId = ruleId)
+    }
+
+    private suspend fun settle(ids: List<java.util.UUID>, skip: Boolean): List<TransactionEntity> = atomicWrites.run {
+        ids.distinct().mapNotNull { id ->
+            val pending = transactionDao.findById(id)?.takeUnless { it.isDeleted || it.dateTime != null }
+                ?: return@mapNotNull null
+            val due = pending.dueDate ?: return@mapNotNull null
+            val posted = pending.copy(dateTime = timeProvider.utcNow(), dueDate = null,
+                paidForDateTime = due, isSynced = false)
+            if (skip) transactionWriter.deleteById(id) else transactionWriter.save(posted)
+            val rule = pending.recurringRuleId?.let { plannedPaymentRuleDao.findById(it) }
+            if (rule?.oneTime == true) plannedPaymentRuleWriter.deleteById(rule.id)
+            posted
+        }
+    }
+
     @Deprecated("Uses legacy Transaction")
     suspend fun payOrGetLegacy(
         transaction: Transaction,
@@ -164,37 +218,7 @@ class PlannedPaymentsLogic @Inject constructor(
         skipTransaction: Boolean = false,
         onUpdateUI: suspend (paidTransaction: Transaction) -> Unit
     ) {
-        if (transaction.dueDate == null || transaction.dateTime != null) return
-
-        val paidTransaction = transaction.copy(
-            paidFor = transaction.dueDate,
-            dueDate = null,
-            dateTime = timeProvider.utcNow(),
-            isSynced = false,
-        )
-
-        val plannedPaymentRule = ioThread {
-            paidTransaction.recurringRuleId?.let {
-                plannedPaymentRuleDao.findById(it)
-            }
-        }
-
-        ioThread {
-            if (skipTransaction) {
-                transactionRepository.deleteById(TransactionId(paidTransaction.id))
-            } else {
-                paidTransaction.toDomain(transactionMapper)?.let {
-                    transactionRepository.save(it)
-                }
-            }
-
-            if (plannedPaymentRule != null && plannedPaymentRule.oneTime) {
-                // delete paid oneTime planned payment rules
-                plannedPaymentRuleWriter.deleteById(plannedPaymentRule.id)
-            }
-        }
-
-        onUpdateUI(paidTransaction)
+        settle(listOf(transaction.id), skipTransaction).singleOrNull()?.let { onUpdateUI(it.toLegacyDomain()) }
     }
 
     suspend fun payOrGet(
@@ -203,30 +227,8 @@ class PlannedPaymentsLogic @Inject constructor(
         skipTransaction: Boolean = false,
         onUpdateUI: suspend (paidTransaction: com.ivy.data.model.Transaction) -> Unit
     ) {
-        if (transaction.settled) return
-
-        val paidTransaction = transaction.settleNow()
-
-        val plannedPaymentRule = ioThread {
-            paidTransaction.metadata.recurringRuleId?.let {
-                plannedPaymentRuleDao.findById(it)
-            }
-        }
-
-        ioThread {
-            if (skipTransaction) {
-                transactionRepository.deleteById(paidTransaction.id)
-            } else {
-                transactionRepository.save(paidTransaction)
-            }
-
-            if (plannedPaymentRule != null && plannedPaymentRule.oneTime) {
-                // delete paid oneTime planned payment rules
-                plannedPaymentRuleWriter.deleteById(plannedPaymentRule.id)
-            }
-        }
-
-        onUpdateUI(paidTransaction)
+        val result = settle(listOf(transaction.id.value), skipTransaction).singleOrNull() ?: return
+        with(transactionMapper) { result.toDomain(transaction.tags).getOrNull() }?.let { onUpdateUI(it) }
     }
 
     suspend fun payOrGet(
@@ -235,43 +237,11 @@ class PlannedPaymentsLogic @Inject constructor(
         skipTransaction: Boolean = false,
         onUpdateUI: suspend (paidTransactions: List<com.ivy.data.model.Transaction>) -> Unit
     ) {
-        val paidTransactions: List<com.ivy.data.model.Transaction> =
-            transactions.filter { it.settled }
-
-        if (paidTransactions.isEmpty()) return
-
-        paidTransactions.map {
-            it.settleNow()
+        val tags = transactions.associate { it.id.value to it.tags }
+        val results = settle(transactions.map { it.id.value }, skipTransaction).mapNotNull {
+            with(transactionMapper) { it.toDomain(tags[it.id].orEmpty()).getOrNull() }
         }
-
-        val plannedPaymentRules = ioThread {
-            paidTransactions.map { transaction ->
-                transaction.metadata.recurringRuleId?.let {
-                    plannedPaymentRuleDao.findById(it)
-                }
-            }
-        }
-
-        ioThread {
-            if (skipTransaction) {
-                paidTransactions.forEach { paidTransaction ->
-                    transactionRepository.deleteById(paidTransaction.id)
-                }
-            } else {
-                paidTransactions.forEach { paidTransaction ->
-                    transactionRepository.save(paidTransaction)
-                }
-            }
-
-            plannedPaymentRules.forEach { plannedPaymentRule ->
-                if (plannedPaymentRule != null && plannedPaymentRule.oneTime) {
-                    // delete paid oneTime planned payment rules
-                    plannedPaymentRuleWriter.deleteById(plannedPaymentRule.id)
-                }
-            }
-        }
-
-        onUpdateUI(paidTransactions)
+        if (results.isNotEmpty()) onUpdateUI(results)
     }
 
     @Deprecated("Uses legacy Transaction")
@@ -281,48 +251,15 @@ class PlannedPaymentsLogic @Inject constructor(
         skipTransaction: Boolean = false,
         onUpdateUI: suspend (paidTransactions: List<Transaction>) -> Unit
     ) {
-        val paidTransactions =
-            transactions.filter { (it.dueDate == null || it.dateTime != null).not() }
-
-        if (paidTransactions.count() == 0) return
-
-        paidTransactions.map {
-            it.copy(
-                dueDate = null,
-                dateTime = timeProvider.utcNow(),
-                isSynced = false
-            )
-        }
-
-        val plannedPaymentRules = ioThread {
-            paidTransactions.map { transaction ->
-                transaction.recurringRuleId?.let {
-                    plannedPaymentRuleDao.findById(it)
-                }
-            }
-        }
-
-        ioThread {
-            if (skipTransaction) {
-                paidTransactions.forEach { paidTransaction ->
-                    transactionRepository.deleteById(TransactionId(paidTransaction.id))
-                }
-            } else {
-                paidTransactions.forEach { paidTransaction ->
-                    paidTransaction.toDomain(transactionMapper)?.let {
-                        transactionRepository.save(it)
-                    }
-                }
-            }
-
-            plannedPaymentRules.forEach { plannedPaymentRule ->
-                if (plannedPaymentRule != null && plannedPaymentRule.oneTime) {
-                    // delete paid oneTime planned payment rules
-                    plannedPaymentRuleWriter.deleteById(plannedPaymentRule.id)
-                }
-            }
-        }
-
-        onUpdateUI(paidTransactions)
+        val results = settle(transactions.map { it.id }, skipTransaction).map { it.toLegacyDomain() }
+        if (results.isNotEmpty()) onUpdateUI(results)
     }
+}
+
+/** The original due date takes precedence over a posted date changed as a workaround. */
+internal fun Transaction.returnToScheduled(now: java.time.Instant): Transaction? {
+    val posted = dateTime ?: return null
+    if (loanId != null) return null
+    val due = paidFor ?: posted.takeIf { it.isAfter(now) } ?: return null
+    return copy(dateTime = null, dueDate = due, paidFor = null, isSynced = false)
 }

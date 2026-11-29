@@ -21,5 +21,7 @@ data class PlannedPaymentsScreenState(
     val isRecurringPaymentsExpanded: Boolean,
     val forecast: CashFlowForecast = CashFlowForecast(),
     val scheduledSharedPayments: List<com.ivy.data.settlements.ScheduledSettlement> = emptyList(),
+    val oneTimeOccurrenceIds: Map<java.util.UUID, java.util.UUID> = emptyMap(),
+    val scheduledTransfers: List<com.ivy.base.legacy.Transaction> = emptyList(),
     val hideBalances: Boolean = false,
 )

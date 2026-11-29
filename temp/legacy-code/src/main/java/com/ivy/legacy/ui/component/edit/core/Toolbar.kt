@@ -37,6 +37,7 @@ fun Toolbar(
     allowTypeChange: Boolean = true,
     enabled: Boolean = true,
     onTrackSharedCost: (() -> Unit)? = null,
+    onReturnToUpcoming: (() -> Unit)? = null,
 ) {
     val nav = navigation()
     var menuOpen by remember { mutableStateOf(false) }
@@ -57,6 +58,10 @@ fun Toolbar(
                     if (canChangeType) DropdownMenuItem(
                         text = { Text(stringResource(R.string.jvy_change_transaction_type)) },
                         onClick = { menuOpen = false; onChangeTransactionTypeModal() },
+                    )
+                    if (onReturnToUpcoming != null) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.jvy_return_to_upcoming)) },
+                        onClick = { menuOpen = false; onReturnToUpcoming() },
                     )
                     if (onTrackSharedCost != null) DropdownMenuItem(
                         text = { Text(stringResource(R.string.jvy_track_shared_cost)) },

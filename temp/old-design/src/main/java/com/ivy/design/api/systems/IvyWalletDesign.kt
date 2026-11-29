@@ -1,6 +1,7 @@
 package com.ivy.design.api.systems
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
@@ -94,10 +95,10 @@ abstract class IvyWalletDesign : IvyDesign {
     }
 
     @Deprecated("Old design system. Use `:ivy-design` and Material3")
-    override fun colors(theme: Theme, isDarkModeEnabled: Boolean): IvyColors {
+    override fun colors(theme: Theme, isDarkModeEnabled: Boolean, accent: Color?): IvyColors {
         return when (theme) {
             Theme.LIGHT -> object : IvyColors {
-                private val scheme = com.ivy.design.system.ivyLightColorScheme()
+                private val scheme = com.ivy.design.system.ivyLightColorScheme(accent)
                 override val pure = White
                 override val pureInverse = Black
                 override val gray = scheme.onSurfaceVariant
@@ -121,7 +122,7 @@ abstract class IvyWalletDesign : IvyDesign {
             }
 
             Theme.DARK -> object : IvyColors {
-                private val scheme = com.ivy.design.system.ivyDarkColorScheme(false)
+                private val scheme = com.ivy.design.system.ivyDarkColorScheme(false, accent)
                 override val pure = Black
                 override val pureInverse = White
                 override val gray = scheme.onSurfaceVariant
@@ -145,7 +146,7 @@ abstract class IvyWalletDesign : IvyDesign {
             }
 
             Theme.AMOLED_DARK -> object : IvyColors {
-                private val scheme = com.ivy.design.system.ivyDarkColorScheme(true)
+                private val scheme = com.ivy.design.system.ivyDarkColorScheme(true, accent)
                 override val pure = TrueBlack
                 override val pureInverse = White
                 override val gray = scheme.onSurfaceVariant
@@ -169,11 +170,11 @@ abstract class IvyWalletDesign : IvyDesign {
             }
 
             Theme.AUTO -> if (isDarkModeEnabled) {
-                colors(Theme.DARK, true)
+                colors(Theme.DARK, true, accent)
             } else {
                 colors(
                     Theme.LIGHT,
-                    false
+                    false, accent
                 )
             }
         }

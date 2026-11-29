@@ -107,6 +107,14 @@ fun LazyItemScope.PlannedPaymentCard(
             intervalType = plannedPayment.intervalType
         )
 
+        val clock = com.ivy.design.api.LocalTimeProvider.current
+        if (plannedPayment.oneTime && plannedPayment.startDate?.atZone(clock.getZoneId())
+                ?.toLocalDate()?.isBefore(clock.localDateNow()) == true) {
+            Text(stringResource(R.string.overdue), Modifier.padding(horizontal = 24.dp),
+                style = com.ivy.design.system.JvyTypography.Supporting,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
         if (plannedPayment.title.isNotNullOrBlank()) {
             Spacer(Modifier.height(8.dp))
 

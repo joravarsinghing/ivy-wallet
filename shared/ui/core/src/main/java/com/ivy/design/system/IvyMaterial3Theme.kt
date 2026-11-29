@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import com.ivy.design.system.colors.IvyColors
 
@@ -15,8 +16,12 @@ fun IvyMaterial3Theme(
     dark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    val accent = LocalJvyAccent.current
+    val scheme = remember(dark, isTrueBlack, accent) {
+        if (dark) ivyDarkColorScheme(isTrueBlack, accent) else ivyLightColorScheme(accent)
+    }
     MaterialTheme(
-        colorScheme = if (dark) ivyDarkColorScheme(isTrueBlack) else ivyLightColorScheme(),
+        colorScheme = scheme,
         typography = JvyTypography.Material,
         shapes = JvyShapes.Material,
     ) {
@@ -28,7 +33,7 @@ fun IvyMaterial3Theme(
     }
 }
 
-fun ivyLightColorScheme(): ColorScheme = ColorScheme(
+fun ivyLightColorScheme(accent: Color? = null): ColorScheme = ColorScheme(
     primary = Color(0xFF9E343D),
     onPrimary = IvyColors.White,
     primaryContainer = Color(0xFFFFE1DF),
@@ -61,9 +66,9 @@ fun ivyLightColorScheme(): ColorScheme = ColorScheme(
     outline = Color(0xFF83838E),
     outlineVariant = Color(0xFFDBDBE3),
     scrim = IvyColors.ExtraDarkGray.copy(alpha = 0.8f)
-)
+).let { scheme -> accent?.let { scheme.withJvyAccent(it, dark = false) } ?: scheme }
 
-fun ivyDarkColorScheme(isTrueBlack: Boolean): ColorScheme = ColorScheme(
+fun ivyDarkColorScheme(isTrueBlack: Boolean, accent: Color? = null): ColorScheme = ColorScheme(
     primary = Color(0xFFFFAAA9),
     onPrimary = Color(0xFF491319),
     primaryContainer = Color(0xFF65242C),
@@ -96,4 +101,4 @@ fun ivyDarkColorScheme(isTrueBlack: Boolean): ColorScheme = ColorScheme(
     outline = Color(0xFF9696A2),
     outlineVariant = Color(0xFF44444F),
     scrim = IvyColors.ExtraLightGray.copy(alpha = 0.8f)
-)
+).let { scheme -> accent?.let { scheme.withJvyAccent(it, dark = true) } ?: scheme }

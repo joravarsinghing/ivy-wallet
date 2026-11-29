@@ -148,7 +148,7 @@ class EditTransactionViewModel @Inject constructor(
     private var customExchangeRateState by mutableStateOf(CustomExchangeRateState())
 
     private var loadedTransaction: Transaction? = null
-    private var committedTransaction: Transaction? = null
+    private var committedTransaction by mutableStateOf<Transaction?>(null)
     var ready by mutableStateOf(false)
         private set
     var loadError by mutableStateOf(false)
@@ -485,6 +485,7 @@ class EditTransactionViewModel @Inject constructor(
     }
 
     private suspend fun display(transaction: Transaction) {
+        canUndoPayment = false
         this.title = transaction.title
 
         transactionType = transaction.type
@@ -652,9 +653,9 @@ class EditTransactionViewModel @Inject constructor(
 
     private fun handleChangeDate() {
         dateTimePicker.pickDate(
-            initialDate = loadedTransaction?.dateTime,
+            initialDate = dateTime ?: dueDate,
         ) { localDate ->
-            val localTime = loadedTransaction().dateTime?.let {
+            val localTime = (dateTime ?: dueDate)?.let {
                 with(timeConverter) { it.toLocalTime() }
             } ?: timeProvider.localTimeNow()
             loadedTransaction = loadedTransaction().copy(
@@ -666,13 +667,13 @@ class EditTransactionViewModel @Inject constructor(
 
     private fun handleChangeTime() {
         dateTimePicker.pickTime(
-            initialTime = loadedTransaction?.dateTime?.let {
+            initialTime = (dateTime ?: dueDate)?.let {
                 with(timeConverter) {
                     it.toLocalDateTime()
                 }
             }?.toLocalTime()
         ) { localTime ->
-            val localDate = loadedTransaction().dateTime?.let {
+            val localDate = (dateTime ?: dueDate)?.let {
                 with(timeConverter) { it.toLocalDate() }
             } ?: timeProvider.localDateNow()
             loadedTransaction = loadedTransaction().copy(
@@ -683,13 +684,17 @@ class EditTransactionViewModel @Inject constructor(
     }
 
     private fun updateDateTime(newDateTime: LocalDateTime) {
+        if (dueDate != null && dateTime == null) {
+            onDueDateChanged(newDateTime)
+            return
+        }
         val newDateTimeUtc = with(timeConverter) { newDateTime.toUTC() }
         loadedTransaction = loadedTransaction().copy(
             dateTime = newDateTimeUtc,
         )
         dateTime = newDateTimeUtc
 
-        saveIfEditMode()
+        if (shouldSchedule) hasChanges = true else saveIfEditMode()
     }
 
     private fun onSetTransactionType(newTransactionType: TransactionType) {
@@ -700,29 +705,81 @@ class EditTransactionViewModel @Inject constructor(
         saveIfEditMode()
     }
 
-    private fun onPayPlannedPayment() {
-        viewModelScope.launch {
-            plannedPaymentsLogic.payOrGetLegacy(
-                transaction = loadedTransaction(),
-                syncTransaction = false
-            ) { paidTransaction ->
-                loadedTransaction = paidTransaction
-                paidHistory = paidTransaction.paidFor
-                dueDate = paidTransaction.dueDate
-                dateTime = paidTransaction.dateTime
+    var canUndoPayment by mutableStateOf(false)
+        private set
+    val canReturnToUpcoming: Boolean
+        get() = editMode && committedTransaction?.let { transaction ->
+            transaction.loanId == null && transaction.dateTime?.let {
+                transaction.paidFor != null || it.isAfter(timeProvider.utcNow())
+            } == true
+        } == true
 
-                saveIfEditMode(
-                    closeScreen = true
-                )
+    val shouldSchedule: Boolean
+        get() = dueDate == null && loadedTransaction?.loanId == null &&
+            dateTime?.isAfter(timeProvider.utcNow()) == true
+
+    fun returnToUpcoming() {
+        if (!canReturnToUpcoming || explicitSavePending) return
+        val id = loadedTransaction().id
+        changePaymentState { publish ->
+            plannedPaymentsLogic.returnToUpcoming(id)?.let { publish(it, false) }
+        }
+    }
+
+    private fun onPayPlannedPayment() {
+        if (explicitSavePending) return
+        val pending = loadedTransaction()
+        changePaymentState { publish ->
+            plannedPaymentsLogic.payOrGetLegacy(transaction = pending, syncTransaction = false) { publish(it, true) }
+        }
+    }
+
+    private fun changePaymentState(change: suspend ((Transaction, Boolean) -> Unit) -> Unit) {
+        val owner = startedEntryId
+        explicitSavePending = true
+        saveError = null
+        viewModelScope.launch {
+            try {
+                saveMutex.lock()
+                try {
+                    if (startedEntryId == owner) {
+                        change { transaction, undo ->
+                            if (startedEntryId == owner && nav.currentEntryId == owner) {
+                                applyPaymentState(transaction)
+                                canUndoPayment = undo
+                            }
+                        }
+                        try { refreshWidget(WalletBalanceWidgetReceiver::class.java) }
+                        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                        catch (_: Exception) { /* The wallet change has already committed. */ }
+                    }
+                } finally { saveMutex.unlock() }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (startedEntryId == owner) saveError = "Could not update this payment. Try again."
+            } finally {
+                if (startedEntryId == owner) explicitSavePending = false
             }
         }
+    }
+
+    private fun applyPaymentState(transaction: Transaction) {
+        loadedTransaction = transaction
+        committedTransaction = transaction
+        paidHistory = transaction.paidFor
+        dueDate = transaction.dueDate
+        dateTime = transaction.dateTime
+        hasChanges = false
     }
 
     private fun delete() {
         viewModelScope.launch {
             ioThread {
                 loadedTransaction?.let {
-                    transactionRepo.deleteById(TransactionId(it.id))
+                    if (it.dateTime == null && it.dueDate != null) {
+                        plannedPaymentsLogic.payOrGetLegacy(transaction = it, skipTransaction = true) {}
+                    } else transactionRepo.deleteById(TransactionId(it.id))
                 }
                 closeScreen()
             }
@@ -737,6 +794,9 @@ class EditTransactionViewModel @Inject constructor(
                     .copy(
                         id = id,
                         dateTime = timeProvider.utcNow(),
+                        dueDate = null,
+                        recurringRuleId = null,
+                        paidFor = null,
                     )
                     .toDomain(transactionMapper)
                     ?.let {
@@ -864,15 +924,18 @@ class EditTransactionViewModel @Inject constructor(
             return
         }
 
-        val draft = try {
+        var draft = try {
             transactionWriteSnapshot(loadedTransaction(), account?.id, toAccount?.id, category?.id?.value,
                 transactionType, amount, customExchangeRateState.convertedAmount, title, description,
                 dueDate, paidHistory, timeProvider.utcNow())
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
         } catch (_: Exception) { saveError = "Could not save. Your changes are still here. Try again."; return }
+        val scheduled = draft.asFutureSchedule(timeProvider.utcNow())
+        if (scheduled != null && !acknowledgeChanges) return
+        if (scheduled != null) draft = scheduled
         val saveRule = rememberCategoryRule && draft.categoryId != null
         val changedAccounts = accountsChanged
-        loadedTransaction = draft
+        if (scheduled == null) loadedTransaction = draft
         val revision = ++writeRevision
         if (acknowledgeChanges) explicitSavePending = true
         saveError = null
@@ -891,7 +954,7 @@ class EditTransactionViewModel @Inject constructor(
     private suspend fun saveInternal(draft: Transaction, saveRule: Boolean, changedAccounts: Boolean,
         closeScreen: Boolean, acknowledgeChanges: Boolean, ownerEntryId: UUID?, revision: Long) {
         try {
-            atomicWrites.run {
+            val saved = atomicWrites.run {
                 if (draft.loanId != null) {
                     loanTransactionsLogic.updateAssociatedLoanData(
                         draft,
@@ -906,7 +969,8 @@ class EditTransactionViewModel @Inject constructor(
 
                 }
 
-                transactionRepo.save(requireNotNull(draft.toDomain(transactionMapper)))
+                val scheduled = plannedPaymentsLogic.ensureSchedule(draft)
+                transactionRepo.save(requireNotNull(scheduled.toDomain(transactionMapper)))
 
                 if (saveRule) {
                     categoryRuleRepository.saveFromTransaction(
@@ -915,10 +979,13 @@ class EditTransactionViewModel @Inject constructor(
                         categoryId = requireNotNull(draft.categoryId).toString(),
                     )
                 }
-
+                scheduled
             }
 
-            if (startedEntryId == ownerEntryId) committedTransaction = draft
+            if (startedEntryId == ownerEntryId) committedTransaction = saved
+            if (isCurrentTransactionWrite(ownerEntryId, revision, startedEntryId, writeRevision) &&
+                (saved.dueDate != dueDate || saved.recurringRuleId != draft.recurringRuleId)
+            ) applyPaymentState(saved)
 
             // These are acknowledgements/side effects of the committed write, not staged state.
             if (isCurrentTransactionWrite(ownerEntryId, revision, startedEntryId, writeRevision)) {

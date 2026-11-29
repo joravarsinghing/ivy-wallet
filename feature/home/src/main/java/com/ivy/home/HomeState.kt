@@ -48,4 +48,5 @@ data class HomeState(
     val appliedPeriodSelection: HomePeriodSelection = HomePeriodSelection.CurrentCycle,
     val periodError: String? = null,
     val periodCapped: Boolean = false,
+    val undoPaymentId: java.util.UUID? = null,
 )

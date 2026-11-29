@@ -126,6 +126,11 @@ class SettingsViewModel @Inject constructor(
         currentTheme.value = settingsAct(Unit).theme
     }
 
+    fun setAccentColor(value: String?) {
+        if (value == null) sharedPrefs.remove(SharedPrefs.ACCENT_COLOR)
+        else sharedPrefs.putString(SharedPrefs.ACCENT_COLOR, value)
+    }
+
     private fun initializeLockApp() {
         lockApp.value = sharedPrefs.getBoolean(SharedPrefs.APP_LOCK_ENABLED, false)
     }

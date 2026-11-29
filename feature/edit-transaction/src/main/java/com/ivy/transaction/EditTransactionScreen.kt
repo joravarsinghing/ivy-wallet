@@ -184,6 +184,10 @@ fun BoxWithConstraintsScope.EditTransactionScreen(screen: EditTransactionScreen)
         onEditCategory = { category, complete ->
             viewModel.onEvent(EditTransactionViewEvent.EditCategory(category, complete))
         },
+        shouldSchedule = viewModel.shouldSchedule,
+        canReturnToUpcoming = viewModel.canReturnToUpcoming,
+        canUndoPayment = viewModel.canUndoPayment,
+        onReturnToUpcoming = viewModel::returnToUpcoming,
         onPayPlannedPayment = {
             viewModel.onEvent(EditTransactionViewEvent.OnPayPlannedPayment)
         },
@@ -263,6 +267,10 @@ internal fun BoxWithConstraintsScope.UI(
     backgroundProcessing: Boolean = false,
     saveError: String? = null,
     saving: Boolean = false,
+    shouldSchedule: Boolean = false,
+    canReturnToUpcoming: Boolean = false,
+    canUndoPayment: Boolean = false,
+    onReturnToUpcoming: () -> Unit = {},
     hasChanges: Boolean = false,
     editorModals: com.ivy.legacy.ui.EditorModalHost = remember { com.ivy.legacy.ui.EditorModalHost() },
 
@@ -324,12 +332,21 @@ internal fun BoxWithConstraintsScope.UI(
             },
             showDuplicateButton = true,
             onDuplicate = onDuplicate,
+            onReturnToUpcoming = onReturnToUpcoming.takeIf { canReturnToUpcoming },
             onTrackSharedCost = trackSharedCost?.let { id ->
                 { transactionNavigation.navigateTo(com.ivy.navigation.SettlementsScreen(purchaseId = id)) }
             },
         )
     }
     val editorContent: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        if (canUndoPayment) {
+            androidx.compose.material3.Snackbar(
+                modifier = Modifier.padding(horizontal = com.ivy.design.system.JvySpacing.PageGutter),
+                action = { com.ivy.design.system.JvyTextButton(onReturnToUpcoming, enabled = !saving) {
+                    androidx.compose.material3.Text("Undo")
+                } },
+            ) { androidx.compose.material3.Text("Payment recorded") }
+        }
         Title(
             type = transactionType,
             titleFocus = titleFocus,
@@ -514,6 +531,12 @@ internal fun BoxWithConstraintsScope.UI(
         ActionButton = {
             val payOrGet = screen.initialTransactionId != null && dueDate != null && !hasChanges
             val label = when {
+                shouldSchedule -> when (transactionType) {
+                    TransactionType.INCOME -> R.string.jvy_schedule_income
+                    TransactionType.EXPENSE -> R.string.jvy_schedule_payment
+                    TransactionType.TRANSFER -> R.string.jvy_schedule_transfer
+                }
+                payOrGet && transactionType == TransactionType.TRANSFER -> R.string.transfer
                 payOrGet -> if (transactionType == TransactionType.EXPENSE) R.string.pay else R.string.get
                 screen.initialTransactionId == null -> R.string.add
                 else -> R.string.save

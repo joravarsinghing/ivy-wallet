@@ -67,8 +67,13 @@ fun HomeCompactActivity(
                 Spacer(Modifier.size(12.dp))
                 planned.take(3).forEach { transaction ->
                     CompactActivityRow(transaction = transaction, baseData = baseData, hideBalance = hideBalance,
-                        actionLabel = if (transaction.type == TransactionType.INCOME) "Get" else "Pay",
-                        onClick = { onPayOrGet(transaction) }, onAction = { onPayOrGet(transaction) },
+                        actionLabel = when (transaction.type) {
+                            TransactionType.INCOME -> "Get"
+                            TransactionType.EXPENSE -> "Pay"
+                            TransactionType.TRANSFER -> "Transfer"
+                        },
+                        onClick = { nav.navigateTo(EditTransactionScreen(transaction.id, transaction.type)) },
+                        onAction = { onPayOrGet(transaction) },
                         onSkip = { onSkipTransaction(transaction) })
                 }
                 if (overdue.trns.isNotEmpty()) Text("Skip all overdue",
@@ -157,8 +162,16 @@ internal fun CompactActivityRow(
     val color = category?.color?.value?.toComposeColor() ?: UI.colors.gray
     val amountColor = if (transaction.type == TransactionType.INCOME)
         com.ivy.design.system.JvyFinanceColors.asset() else UI.colors.pureInverse
+    val sign = when (transaction.type) {
+        TransactionType.EXPENSE -> "-"
+        TransactionType.INCOME -> "+"
+        TransactionType.TRANSFER -> ""
+    }
     val amount = if (hideBalance) "••••" else com.ivy.design.system.financialText(
-        "${if (transaction.type == TransactionType.EXPENSE) "-" else "+"}${groupedCompactAmount(transaction.amount)} ${account?.currency ?: baseData.baseCurrency}")
+        "$sign${groupedCompactAmount(transaction.amount)} ${account?.currency ?: baseData.baseCurrency}")
+    val time = com.ivy.design.api.LocalTimeProvider.current
+    val isOverdue = transaction.dueDate?.atZone(time.getZoneId())?.toLocalDate()
+        ?.isBefore(time.localDateNow()) == true
     val stacked = LocalDensity.current.fontScale > 1.3f || actionLabel != null || amount.length > 20
     Column(
         modifier = Modifier
@@ -191,6 +204,9 @@ internal fun CompactActivityRow(
                     overflow = TextOverflow.Ellipsis,
                     style = UI.typo.c.style(UI.colors.gray, FontWeight.Medium),
                 )
+                if (isOverdue) Text(stringResource(R.string.overdue),
+                    style = com.ivy.design.system.JvyTypography.Supporting,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!stacked) Text(amount, style = com.ivy.design.system.JvyTypography.AmountSmall, color = amountColor)
         }

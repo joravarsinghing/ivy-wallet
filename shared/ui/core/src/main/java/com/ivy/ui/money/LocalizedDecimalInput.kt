@@ -47,7 +47,9 @@ class GroupedLocalizedDecimalInput(locale: Locale) : VisualTransformation {
     private val symbols = DecimalFormatSymbols.getInstance(locale)
     override fun filter(text: AnnotatedString): TransformedText {
         val parts = text.text.split(symbols.decimalSeparator, limit = 2)
-        val integer = parts[0].reversed().chunked(3).joinToString(symbols.groupingSeparator.toString()).reversed()
+        val sign = if (parts[0].startsWith('-')) "-" else ""
+        val integer = sign + parts[0].removePrefix(sign).reversed().chunked(3)
+            .joinToString(symbols.groupingSeparator.toString()).reversed()
         val display = integer + if (parts.size > 1) "${symbols.decimalSeparator}${parts[1]}" else ""
         return TransformedText(AnnotatedString(display), object : OffsetMapping {
             override fun originalToTransformed(offset: Int): Int {

@@ -107,6 +107,7 @@ fun TransactionCard(
     onPayOrGet: (Transaction) -> Unit,
     modifier: Modifier = Modifier,
     onSkipTransaction: (Transaction) -> Unit = {},
+    showScheduledActions: Boolean = true,
     onClick: (Transaction) -> Unit,
 ) {
     Column(
@@ -141,6 +142,12 @@ fun TransactionCard(
             shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions
         )
 
+        val now = LocalTimeProvider.current.utcNow()
+        if (transaction.dateTime?.isAfter(now) == true) {
+            Text(stringResource(R.string.jvy_future_dated),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                style = com.ivy.design.system.JvyTypography.Supporting)
+        }
         if (transaction.dueDate != null) {
             Spacer(Modifier.height(12.dp))
             val timeFormatter = LocalTimeFormatter.current
@@ -233,7 +240,7 @@ fun TransactionCard(
             )
         }
 
-        if (transaction.dueDate != null && transaction.dateTime == null) {
+        if (showScheduledActions && transaction.dueDate != null && transaction.dateTime == null) {
             // Pay/Get button
             Spacer(Modifier.height(16.dp))
             val isExpense = transaction.type == TransactionType.EXPENSE
@@ -259,7 +266,11 @@ fun TransactionCard(
                     modifier = Modifier
                         .weight(1f)
                         .padding(end = 24.dp),
-                    text = if (isExpense) stringResource(R.string.pay) else stringResource(R.string.get),
+                    text = stringResource(when (transaction.type) {
+                        TransactionType.EXPENSE -> R.string.pay
+                        TransactionType.INCOME -> R.string.get
+                        TransactionType.TRANSFER -> R.string.transfer
+                    }),
                     wrapContentMode = false,
                     backgroundGradient = if (isExpense) gradientExpenses() else GradientGreen,
                     textStyle = UI.typo.b2.style(

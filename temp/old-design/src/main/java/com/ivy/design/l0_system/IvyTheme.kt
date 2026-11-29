@@ -50,7 +50,10 @@ fun IvyTheme(
     isDarkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colors = design.colors(theme, isDarkTheme)
+    val accent = com.ivy.design.system.LocalJvyAccent.current
+    val colors = androidx.compose.runtime.remember(design, theme, isDarkTheme, accent) {
+        design.colors(theme, isDarkTheme, accent)
+    }
     val typography = design.typography()
     val shapes = design.shapes()
 

@@ -44,7 +44,7 @@ Money uses zero letter spacing and tabular figures (`tnum`). Keep an amount and 
 
 ## Color and surfaces
 
-Use theme roles, not raw hex values in features. Muted logo red is the brand accent for selection, focus and primary actions. Cards are neutral, with subtle borders/dividers and no default shadow stack. Support light, dark and AMOLED.
+Use theme roles, not raw hex values in features. Muted logo red is the default accent for selection, focus and primary actions. Settings can supply an opaque sRGB accent. Resolve it through the shared color scheme for the current theme, and use the corresponding foreground role for every filled control. Darken or lighten the chosen shade against its actual surface and retain at least 4.5:1 for normal text. Cards are neutral, with subtle borders/dividers and no default shadow stack. Support light, dark and AMOLED.
 
 | Meaning | Light | Dark | Use |
 | --- | --- | --- | --- |

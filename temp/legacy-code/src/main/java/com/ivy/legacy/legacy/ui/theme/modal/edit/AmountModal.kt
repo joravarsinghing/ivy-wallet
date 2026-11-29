@@ -2,16 +2,32 @@ package com.ivy.wallet.ui.theme.modal.edit
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalTextInputService
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.ivy.ui.money.GroupedLocalizedDecimalInput
+import com.ivy.legacy.utils.normalizeAmount
+import com.ivy.wallet.domain.data.IvyCurrency
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,8 +36,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,11 +59,6 @@ import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.domain.di.FeaturesEntryPoint
 import com.ivy.legacy.IvyWalletPreview
-import com.ivy.legacy.utils.amountToDouble
-import com.ivy.legacy.utils.amountToDoubleOrNull
-import com.ivy.legacy.utils.format
-import com.ivy.legacy.utils.formatInputAmount
-import com.ivy.legacy.utils.formatInt
 import com.ivy.legacy.utils.hideKeyboard
 import com.ivy.legacy.utils.localDecimalSeparator
 import com.ivy.legacy.utils.onScreenStart
@@ -59,7 +70,6 @@ import com.ivy.wallet.ui.theme.modal.ModalPositiveButton
 import com.ivy.wallet.ui.theme.modal.modalPreviewActionRowHeight
 import dagger.hilt.android.EntryPointAccessors
 import java.util.UUID
-import kotlin.math.truncate
 
 @SuppressLint("ComposeModifierMissing")
 @Suppress("ParameterNaming")
@@ -77,16 +87,22 @@ fun BoxWithConstraintsScope.AmountModal(
     amountSpacerTop: Dp = 64.dp,
     onAmountChanged: (Double) -> Unit,
 ) {
-    var amount by rememberSaveable(id.toString()) {
-        mutableStateOf(
-            if (currency.isNotEmpty()) {
-                initialAmount?.takeIf { it != 0.0 }?.format(currency)
-                    ?: ""
-            } else {
-                initialAmount?.takeIf { it != 0.0 }?.format(decimalCountMax)
-                    ?: ""
-            }
-        )
+    val isCrypto = IvyCurrency.fromCode(currency)?.isCrypto == true
+    val precision = if (isCrypto) maxOf(IvyCurrency.getDecimalPlaces(currency), decimalCountMax)
+        else decimalCountMax
+    val minDecimals = when {
+        isCrypto -> 0
+        currency.isBlank() -> precision
+        else -> minOf(2, precision)
+    }
+    var draft by rememberSaveable(id.toString(), stateSaver = TextFieldValue.Saver) {
+        val text = initialAmount?.takeIf { it != 0.0 && it.isFinite() }
+            ?.let { formatAmountDraft(it, precision, minDecimals) }.orEmpty()
+        mutableStateOf(TextFieldValue(text, TextRange(0, text.length)))
+    }
+    val amount = draft.text
+    fun replaceAmount(text: String) {
+        draft = TextFieldValue(text, TextRange(0, text.length))
     }
 
     var calculatorModalVisible by rememberSaveable(id.toString()) {
@@ -117,11 +133,10 @@ fun BoxWithConstraintsScope.AmountModal(
                 text = stringResource(R.string.enter),
                 iconStart = R.drawable.ic_check
             ) {
-                try {
-                    onAmountChanged(amount.amountToDouble())
+                val value = parseAmountDraft(amount)
+                if (value != null && value.isFinite()) {
+                    onAmountChanged(value)
                     dismiss()
-                } catch (e: Exception) {
-                    e.printStackTrace()
                 }
             }
         },
@@ -137,11 +152,11 @@ fun BoxWithConstraintsScope.AmountModal(
                         onClick = {
                             when {
                                 amount.firstOrNull() == '-' -> {
-                                    amount = amount.drop(1)
+                                    replaceAmount(amount.drop(1))
                                 }
 
                                 amount.isNotEmpty() -> {
-                                    amount = "-$amount"
+                                    replaceAmount("-$amount")
                                 }
                             }
                         }
@@ -159,146 +174,103 @@ fun BoxWithConstraintsScope.AmountModal(
             hideKeyboard(rootView)
         }
 
-        AmountCurrency(
-            amount = amount,
-            currency = currency
-        )
+        EditableAmountValue(draft, currency) {
+            if (isAmountDraft(it.text, localDecimalSeparator().single(), precision,
+                    showPlusMinus || amount.startsWith('-'))) draft = it
+        }
 
         Spacer(Modifier.height(10.dp))
 
-        AmountInput(
-            currency = currency,
-            decimalCountMax = decimalCountMax,
-            amount = amount
-        ) {
-            amount = it
+        val separator = localDecimalSeparator().single()
+        fun applyKey(key: String?) {
+            draft = editAmountDraft(draft, key, separator, precision, showPlusMinus || amount.startsWith('-'))
         }
+        AmountKeyboard(horizontalPadding = 40.dp, forCalculator = false,
+            onNumberPressed = { applyKey(it) },
+            onDecimalPoint = { applyKey(separator.toString()) },
+            onBackspace = { applyKey(null) })
 
         Spacer(Modifier.height(24.dp))
     }
 
     CalculatorModal(
         visible = calculatorModalVisible,
-        initialAmount = amount.amountToDoubleOrNull(),
+        initialAmount = parseAmountDraft(amount),
         currency = currency,
         dismiss = {
             calculatorModalVisible = false
         },
         onCalculation = {
-            amount = if (currency.isNotEmpty()) it.format(currency) else it.format(decimalCountMax)
+            if (it.isFinite()) {
+                replaceAmount(formatAmountDraft(it, precision, minDecimals))
+            }
         }
     )
 }
 
-@SuppressLint("ComposeModifierMissing")
 @Composable
-fun AmountCurrency(
-    amount: String,
-    currency: String,
-) {
+internal fun EditableAmountValue(value: TextFieldValue, currency: String, onChange: (TextFieldValue) -> Unit) {
+    val label = stringResource(R.string.jvy_editable_amount)
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.weight(1f))
-
-        Text(
-            text = amount.ifBlank { "0" },
-            style = UI.typo.nH2.style(
-                fontWeight = FontWeight.Bold,
-                color = UI.colors.pureInverse
+        CompositionLocalProvider(LocalTextInputService provides null) {
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp)
+                    .testTag("editable_amount").semantics { contentDescription = label },
+                singleLine = true,
+                textStyle = UI.typo.nH2.style(fontWeight = FontWeight.Bold, color = UI.colors.pureInverse)
+                    .copy(textAlign = TextAlign.End),
+                cursorBrush = SolidColor(UI.colors.pureInverse),
+                visualTransformation = GroupedLocalizedDecimalInput(Locale.getDefault()),
+                decorationBox = { inner -> Box(contentAlignment = Alignment.CenterEnd) { inner() } },
             )
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = currency,
-            style = UI.typo.nH2.style(
-                fontWeight = FontWeight.Normal,
-                color = UI.colors.pureInverse
-            )
-        )
-
-        Spacer(Modifier.weight(1f))
+        }
+        Text(currency, Modifier.padding(start = 4.dp),
+            style = UI.typo.nH2.style(color = UI.colors.pureInverse))
     }
 }
 
-@Composable
-fun AmountInput(
-    currency: String,
-    amount: String,
-    decimalCountMax: Int = 2,
-    setAmount: (String) -> Unit,
-) {
-    var firstInput by remember { mutableStateOf(true) }
+internal fun formatAmountDraft(amount: Double, precision: Int, minDecimals: Int, locale: Locale = Locale.getDefault()): String =
+    DecimalFormat("0", DecimalFormatSymbols.getInstance(locale)).apply {
+        isGroupingUsed = false
+        maximumFractionDigits = precision
+        minimumFractionDigits = minDecimals
+    }.format(amount)
 
-    AmountKeyboard(
-        horizontalPadding = 40.dp,
-        forCalculator = false,
-        onNumberPressed = {
-            if (firstInput) {
-                setAmount(it)
-                firstInput = false
-            } else {
-                val formattedAmount = formatInputAmount(
-                    currency = currency,
-                    amount = amount,
-                    newSymbol = it,
-                    decimalCountMax = decimalCountMax
-                )
-                if (formattedAmount != null) {
-                    setAmount(formattedAmount)
-                }
-            }
-        },
-        onDecimalPoint = {
-            if (firstInput) {
-                setAmount("0${localDecimalSeparator()}")
-                firstInput = false
-            } else {
-                val newlyEnteredString = if (amount.isEmpty()) {
-                    "0${localDecimalSeparator()}"
-                } else {
-                    "$amount${localDecimalSeparator()}"
-                }
-                if (newlyEnteredString.amountToDoubleOrNull() != null) {
-                    setAmount(newlyEnteredString)
-                }
-            }
-        },
-        onBackspace = {
-            if (firstInput) {
-                setAmount("")
-                firstInput = false
-            } else {
-                if (amount.isNotEmpty()) {
-                    val formattedNumber = formatNumber(amount.dropLast(1))
-                    setAmount(formattedNumber ?: "")
-                }
-            }
-        }
-    )
+private fun parseAmountDraft(amount: String): Double? = amount.normalizeAmount().map { char ->
+    if (char.isDigit()) char.digitToInt().digitToChar() else char
+}.joinToString("").toDoubleOrNull()?.takeIf { it.isFinite() }
+
+internal fun isAmountDraft(text: String, separator: Char, precision: Int, allowNegative: Boolean): Boolean {
+    val unsigned = if (allowNegative) text.removePrefix("-") else text
+    val parts = unsigned.split(separator)
+    return parts.size <= 2 && parts.all { part -> part.all(Char::isDigit) } &&
+        (parts.getOrNull(1)?.length ?: 0) <= precision
 }
 
-private fun formatNumber(number: String): String? {
-    val decimalPartString = number
-        .split(localDecimalSeparator())
-        .getOrNull(1)
-    val newDecimalCount = decimalPartString?.length ?: 0
-
-    val amountDouble = number.amountToDoubleOrNull()
-
-    if (newDecimalCount <= 2 && amountDouble != null) {
-        val intPart = truncate(amountDouble).toInt()
-        val decimalFormatted = if (decimalPartString != null) {
-            "${localDecimalSeparator()}$decimalPartString"
-        } else {
-            ""
-        }
-
-        return formatInt(intPart) + decimalFormatted
+internal fun editAmountDraft(value: TextFieldValue, key: String?, separator: Char,
+    precision: Int, allowNegative: Boolean): TextFieldValue {
+    val start = value.selection.min
+    val end = value.selection.max
+    val from = if (key == null && start == end) (start - 1).coerceAtLeast(0) else start
+    val replacement = key.orEmpty()
+    var text = value.text.replaceRange(from, end, replacement)
+    var cursor = from + replacement.length
+    if (text.startsWith(separator)) {
+        text = "0$text"
+        cursor++
     }
-
-    return null
+    if (text.startsWith("-$separator")) {
+        text = "-0" + text.drop(1)
+        if (cursor > 0) cursor++
+    }
+    if (!isAmountDraft(text, separator, precision, allowNegative)) return value
+    return TextFieldValue(text, TextRange(cursor))
 }
 
 @SuppressLint(

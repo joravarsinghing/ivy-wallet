@@ -153,6 +153,12 @@ class RootActivity : AppCompatActivity(), RootScreen {
                     }
                 }
             }
+            val accentKey = com.ivy.base.legacy.SharedPrefs.ACCENT_COLOR
+            val accent by remember(sharedPrefs) { sharedPrefs.observeString(accentKey) }
+                .collectAsState(initial = sharedPrefs.getString(accentKey, null))
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.ivy.design.system.LocalJvyAccent provides com.ivy.design.system.parseJvyAccent(accent)
+            ) {
             com.ivy.design.system.FinancialVisibilityProvider(sharedPrefs) {
             NavigationRoot(navigation = navigation) { screen ->
             when (appLocked) {
@@ -239,6 +245,7 @@ class RootActivity : AppCompatActivity(), RootScreen {
                         )
                     }
                 }
+            }
             }
             }
         }

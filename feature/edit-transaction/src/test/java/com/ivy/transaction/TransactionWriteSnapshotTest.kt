@@ -56,6 +56,21 @@ class TransactionWriteSnapshotTest {
         assertEquals(due, draft.dueDate)
         assertEquals(now.minusSeconds(60), draft.paidFor)
     }
+    @Test fun `new future transfers keep both accounts and amounts and stay unpaid`() {
+        val future = now.plusSeconds(90)
+        val draft = capture(source.copy(loanId = null, dateTime = future), converted = 3.5)
+        val planned = requireNotNull(draft.asFutureSchedule(now))
+        assertEquals(draft.copy(dateTime = null, dueDate = future, paidFor = null), planned)
+        assertEquals(destination, planned.toAccountId)
+        assertEquals(BigDecimal("3.5"), planned.toAmount)
+        assertNull(planned.asFutureSchedule(now))
+    }
+
+    @Test fun `past present and loan postings retain normal posting behavior`() {
+        assertNull(capture(source.copy(loanId = null)).asFutureSchedule(now))
+        assertNull(capture(source.copy(loanId = null, dateTime = now.minusSeconds(1))).asFutureSchedule(now))
+        assertNull(capture(source.copy(dateTime = now.plusSeconds(1))).asFutureSchedule(now))
+    }
     @Test fun `malformed nonfinite amounts cannot enter a queued write`() {
         for (amount in listOf(Double.NaN, Double.POSITIVE_INFINITY)) {
             try { capture(amount = amount); fail() } catch (_: IllegalArgumentException) { }

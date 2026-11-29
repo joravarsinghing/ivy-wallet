@@ -15,7 +15,7 @@ interface IvyDesign {
     fun typography(): IvyTypography
 
     @Deprecated("Old design system. Use `:ivy-design` and Material3")
-    fun colors(theme: Theme, isDarkModeEnabled: Boolean): IvyColors
+    fun colors(theme: Theme, isDarkModeEnabled: Boolean, accent: androidx.compose.ui.graphics.Color? = null): IvyColors
 
     @Deprecated("Old design system. Use `:ivy-design` and Material3")
     fun shapes(): IvyShapes

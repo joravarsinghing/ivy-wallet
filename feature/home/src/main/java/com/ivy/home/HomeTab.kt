@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +85,15 @@ fun BoxWithConstraintsScope.HomeUi(
         mutableStateOf(null)
     }
     var skipAllModalVisible by rememberSaveable { mutableStateOf(false) }
+
+    val paymentFeedback = remember { androidx.compose.material3.SnackbarHostState() }
+    LaunchedEffect(uiState.undoPaymentId) {
+        val id = uiState.undoPaymentId ?: return@LaunchedEffect
+        val result = paymentFeedback.showSnackbar("Payment recorded", actionLabel = "Undo",
+            withDismissAction = true)
+        onEvent(if (result == androidx.compose.material3.SnackbarResult.ActionPerformed)
+            HomeEvent.UndoPayment(id) else HomeEvent.DismissPaymentFeedback(id))
+    }
 
     val baseCurrency = uiState.baseData.baseCurrency
     val homeTimeProvider = LocalTimeProvider.current
@@ -180,6 +190,9 @@ fun BoxWithConstraintsScope.HomeUi(
             }
         )
     }
+
+    androidx.compose.material3.SnackbarHost(paymentFeedback,
+        Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp))
 
     ChoosePeriodModal(
         modal = choosePeriodModal,

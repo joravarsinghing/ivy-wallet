@@ -92,6 +92,7 @@ fun BoxWithConstraintsScope.SettingsScreen() {
     UI(
         currencyCode = uiState.currencyCode,
         theme = uiState.currentTheme,
+        onSetAccent = viewModel::setAccentColor,
         onSwitchTheme = {
             viewModel.onEvent(SettingsEvent.SwitchTheme)
         },
@@ -174,7 +175,8 @@ private fun BoxWithConstraintsScope.UI(
     onSetStartDateOfMonth: (Int) -> Unit = {},
     onDeleteAllUserData: () -> Unit = {},
     onDeleteCloudUserData: () -> Unit = {},
-    onSwitchLanguage: () -> Unit = {}
+    onSwitchLanguage: () -> Unit = {},
+    onSetAccent: (String?) -> Unit = {}
 ) {
     var currencyModalVisible by remember { mutableStateOf(false) }
     var nameModalVisible by remember { mutableStateOf(false) }
@@ -287,6 +289,10 @@ private fun BoxWithConstraintsScope.UI(
             ) {
                 onSwitchTheme()
             }
+
+            Spacer(Modifier.height(12.dp))
+
+            AccentColorSetting(onSetAccent)
 
             Spacer(Modifier.height(12.dp))
 

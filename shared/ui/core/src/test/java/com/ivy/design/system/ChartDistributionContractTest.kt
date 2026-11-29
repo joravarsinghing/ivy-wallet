@@ -16,6 +16,7 @@ class ChartDistributionContractTest {
         "CategoriesScreen" to "Category management; category activity opens Transactions",
         "SettingsScreen" to "Preferences", "ImportScreen" to "Import preview and confirmation",
         "SecurityScreen" to "Protected credentials, no financial visualization",
+        "SettlementsScreen" to "Record-by-record settlement workflow with exact outstanding amounts",
         "ExchangeRatesScreen" to "Quote management; no stored comparable rate history",
         "FeaturesScreen" to "Feature information",
         "ReleasesScreen" to "Release notes", "DisclaimerScreen" to "Legal information", "PollScreen" to "Legacy compatibility route"

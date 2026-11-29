@@ -60,6 +60,8 @@ fun PlannedPaymentsLazyColumn(
     listState: LazyListState = rememberLazyListState(),
     onAdd: () -> Unit = {},
     Footer: (@Composable () -> Unit)? = null,
+    oneTimeOccurrenceIds: Map<java.util.UUID, java.util.UUID> = emptyMap(),
+    hasAdditionalPayments: Boolean = false,
 ) {
     val nav = navigation()
 
@@ -81,6 +83,8 @@ fun PlannedPaymentsLazyColumn(
             listState = listState,
 
             oneTime = oneTime,
+            oneTimeOccurrenceIds = oneTimeOccurrenceIds,
+            hasAdditionalPayments = hasAdditionalPayments,
             oneTimeIncome = oneTimeIncome,
             oneTimeExpenses = oneTimeExpenses,
             oneTimeExpanded = oneTimeExpanded,
@@ -116,6 +120,8 @@ private fun LazyListScope.plannedPaymentItems(
     recurringExpanded: Boolean,
     setRecurringExpanded: (Boolean) -> Unit,
     onAdd: () -> Unit,
+    oneTimeOccurrenceIds: Map<java.util.UUID, java.util.UUID>,
+    hasAdditionalPayments: Boolean,
 ) {
     if (oneTime.isNotEmpty()) {
         item {
@@ -138,11 +144,9 @@ private fun LazyListScope.plannedPaymentItems(
                     accounts = accounts,
                     plannedPayment = item,
                 ) { plannedPaymentRule ->
-                    onPlannedPaymentClick(
-                        nav = nav,
-                        listState = listState,
-                        rule = plannedPaymentRule
-                    )
+                    val occurrence = oneTimeOccurrenceIds[plannedPaymentRule.id]
+                    if (occurrence == null) onPlannedPaymentClick(nav, listState, plannedPaymentRule)
+                    else nav.navigateTo(com.ivy.navigation.EditTransactionScreen(occurrence, plannedPaymentRule.type))
                 }
             }
         }
@@ -179,7 +183,7 @@ private fun LazyListScope.plannedPaymentItems(
         }
     }
 
-    if (oneTime.isEmpty() && recurring.isEmpty()) {
+    if (oneTime.isEmpty() && recurring.isEmpty() && !hasAdditionalPayments) {
         item {
             JvyEmptyState(stringResource(R.string.no_planned_payments),
                 stringResource(R.string.jvy_planned_empty_description), Icons.Outlined.EventRepeat,

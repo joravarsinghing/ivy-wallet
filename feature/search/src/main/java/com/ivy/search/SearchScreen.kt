@@ -142,6 +142,7 @@ internal fun SearchUi(
                 setOverdueExpanded = { },
                 history = uiState.transactions,
                 onPayOrGet = { },
+                showHistoryScheduledActions = false,
                 emptyStateTitle = emptyStateTitle,
                 emptyStateText = emptyStateText,
                 dateDividerMarginTop = 16.dp,

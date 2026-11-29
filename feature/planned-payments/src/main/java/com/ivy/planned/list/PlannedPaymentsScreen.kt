@@ -67,12 +67,38 @@ internal fun BoxWithConstraintsScope.UI(
         nav.navigateTo(EditPlannedScreen(type = TransactionType.EXPENSE, plannedPaymentRuleId = null))
     }
     val empty = state.oneTimePlannedPayment.isEmpty() && state.recurringPlannedPayment.isEmpty()
+    val hasAdditionalPayments = state.scheduledTransfers.isNotEmpty() || state.scheduledSharedPayments.isNotEmpty()
     var showForecastDetails by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     JvySubsectionScaffold(stringResource(R.string.planned_payments_inline), { nav.back() }, footer = {
-        if (!empty) JvyPrimaryAction(stringResource(R.string.add_payment), add)
+        if (!empty || hasAdditionalPayments) JvyPrimaryAction(stringResource(R.string.add_payment), add)
     }) {
       PlannedPaymentsLazyColumn(
         Header = {
+          if (state.scheduledTransfers.isNotEmpty()) {
+            val timeProvider = com.ivy.design.api.LocalTimeProvider.current
+            val formatter = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+            val today = timeProvider.localDateNow()
+            androidx.compose.foundation.layout.Column(Modifier.padding(com.ivy.design.system.JvySpacing.PageGutter)) {
+                androidx.compose.material3.Text("Scheduled transfers",
+                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+                state.scheduledTransfers.forEach { transfer ->
+                    val date = requireNotNull(transfer.dueDate).atZone(timeProvider.getZoneId()).toLocalDate()
+                    val source = state.accounts.firstOrNull { it.id == transfer.accountId }?.name
+                    val destination = state.accounts.firstOrNull { it.id == transfer.toAccountId }?.name
+                    com.ivy.design.system.JvyOutlinedButton({
+                        nav.navigateTo(com.ivy.navigation.EditTransactionScreen(transfer.id, TransactionType.TRANSFER))
+                    }, Modifier.fillMaxWidth()) {
+                        androidx.compose.foundation.layout.Column {
+                            androidx.compose.material3.Text(transfer.title?.takeIf { it.isNotBlank() }
+                                ?: listOfNotNull(source, destination).joinToString(" → ").ifBlank { "Transfer" })
+                            androidx.compose.material3.Text(
+                                if (date.isBefore(today)) "Overdue · ${date.format(formatter)}" else date.format(formatter)
+                            )
+                        }
+                    }
+                }
+            }
+          }
           if (state.scheduledSharedPayments.isNotEmpty()) {
             androidx.compose.foundation.layout.Column(
                 Modifier.padding(com.ivy.design.system.JvySpacing.PageGutter),
@@ -118,6 +144,8 @@ internal fun BoxWithConstraintsScope.UI(
         categories = state.categories,
         accounts = state.accounts,
         oneTime = state.oneTimePlannedPayment,
+        oneTimeOccurrenceIds = state.oneTimeOccurrenceIds,
+        hasAdditionalPayments = hasAdditionalPayments,
         oneTimeIncome = state.oneTimeIncome,
         oneTimeExpenses = state.oneTimeExpenses,
         recurring = state.recurringPlannedPayment,

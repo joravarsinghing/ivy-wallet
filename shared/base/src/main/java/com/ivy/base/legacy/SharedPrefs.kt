@@ -25,6 +25,7 @@ class SharedPrefs @Inject constructor(
         // ----------------------------- App Settings -----------------------------------------------
         const val APP_LOCK_ENABLED = "lock_app"
         const val START_DATE_OF_MONTH = "start_date_of_month"
+        const val ACCENT_COLOR = "appearance_accent_rgb"
         const val SHOW_NOTIFICATIONS = "show_notifications"
         const val HIDE_CURRENT_BALANCE = "hide_current_balance"
         const val HIDE_INCOME = "hide_income"
@@ -55,6 +56,15 @@ class SharedPrefs @Inject constructor(
         }
         preferences.registerOnSharedPreferenceChangeListener(listener)
         trySend(preferences.getBoolean(key, default))
+        awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
+    fun observeString(key: String) = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+            if (changed == key || changed == null) trySend(preferences.getString(key, null))
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        trySend(preferences.getString(key, null))
         awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }.distinctUntilChanged()
 

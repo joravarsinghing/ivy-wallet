@@ -571,4 +571,10 @@
     <string name="home_chart_range_loading">Loading period…</string>
     <string name="home_spending_range_empty">No spending in this chart range.</string>
     <string name="jvy_track_shared_cost">Split or track reimbursement</string>
+    <string name="jvy_editable_amount">Amount</string>
+    <string name="jvy_return_to_upcoming">Return to Upcoming</string>
+    <string name="jvy_schedule_payment">Schedule payment</string>
+    <string name="jvy_schedule_income">Schedule income</string>
+    <string name="jvy_schedule_transfer">Schedule transfer</string>
+    <string name="jvy_future_dated">Future-dated</string>
 </resources>

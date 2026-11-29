@@ -23,6 +23,9 @@ class FakeTransactionDao : TransactionDao, WriteTransactionDao {
             )
     }
 
+    override suspend fun findScheduledByType(type: TransactionType): List<TransactionEntity> =
+        findAllByType(type).filter { it.dateTime == null && it.dueDate != null }.sortedBy { it.dueDate }
+
     override suspend fun findAll_LIMIT_1(): List<TransactionEntity> {
         return findAll().take(1)
     }

@@ -24,3 +24,9 @@ internal fun transactionWriteSnapshot(
         dateTime = if (source.dateTime == null && dueDate == null) now else source.dateTime,
         isSynced = false)
 }
+
+internal fun Transaction.asFutureSchedule(now: Instant): Transaction? {
+    val requested = dateTime ?: return null
+    if (dueDate != null || loanId != null || !requested.isAfter(now)) return null
+    return copy(dateTime = null, dueDate = requested, paidFor = null, isSynced = false)
+}

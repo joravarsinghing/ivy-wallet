@@ -9,6 +9,9 @@ import java.util.UUID
 
 @Dao
 interface TransactionDao {
+    @Query("SELECT * FROM transactions WHERE isDeleted = 0 AND dateTime IS NULL AND dueDate IS NOT NULL AND type = :type ORDER BY dueDate")
+    suspend fun findScheduledByType(type: TransactionType): List<TransactionEntity>
+
     @Query("""
         SELECT * FROM transactions
         WHERE isDeleted = 0 AND dateTime IS NOT NULL AND type = :type

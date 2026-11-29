@@ -103,6 +103,10 @@ fun BoxWithConstraintsScope.BottomBar(
 
 @Composable
 internal fun MainNavigation(tab: MainTab, selectTab: (MainTab) -> Unit, railWidth: Dp, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val customAccent = com.ivy.design.system.LocalJvyAccent.current != null
+    val selectedBackground = if (customAccent) scheme.primaryContainer else scheme.primary.copy(alpha = 0.12f)
+    val selectedForeground = if (customAccent) scheme.onPrimaryContainer else scheme.primary
     val largeText = LocalDensity.current.fontScale > 1.3f
     if (railWidth == 0.dp) {
         if (largeText) {
@@ -128,7 +132,7 @@ internal fun MainNavigation(tab: MainTab, selectTab: (MainTab) -> Unit, railWidt
                     // Material's inner padding otherwise breaks "Accounts" into letters
                     // on 320dp phones. Labels can use the whole destination slot.
                     icon = { Icon(item.icon, null) }, label = { Text(item.label, Modifier.wrapContentWidth(unbounded = true), textAlign = TextAlign.Center) }, modifier = Modifier.testTag("nav_${item.tab.name.lowercase()}"),
-                    colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.onSurface))
+                    colors = NavigationBarItemDefaults.colors(indicatorColor = selectedBackground, selectedIconColor = selectedForeground, selectedTextColor = MaterialTheme.colorScheme.onSurface))
             }
         }
     } else {
@@ -139,11 +143,11 @@ internal fun MainNavigation(tab: MainTab, selectTab: (MainTab) -> Unit, railWidt
                 if (railWidth >= 200.dp) Text("Jvy Wallet", style = MaterialTheme.typography.titleMedium)
                 mainDestinations.forEach { item ->
                     Surface(onClick = { selectTab(item.tab) }, shape = MaterialTheme.shapes.large,
-                        color = if (tab == item.tab) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
-                        contentColor = if (tab == item.tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        color = if (tab == item.tab) selectedBackground else scheme.surface,
+                        contentColor = if (tab == item.tab) selectedForeground else scheme.onSurface,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("nav_${item.tab.name.lowercase()}").semantics { role = Role.Tab; selected = tab == item.tab }) {
                         if (railWidth >= 200.dp && !largeText) Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(item.icon, null); Text(item.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                            Icon(item.icon, null); Text(item.label, style = MaterialTheme.typography.labelLarge, color = if (tab == item.tab && customAccent) selectedForeground else scheme.onSurface)
                         } else Column(Modifier.padding(vertical = 8.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(item.icon, null); Text(item.label, style = if (largeText) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)
                         }

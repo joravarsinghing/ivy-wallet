@@ -96,8 +96,13 @@ val GradientOrangeRevert = Gradient(Color(0xFFF2CD9E), Orange)
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
 // Legacy gradient consumers use light text. Keep their fill consistent with the light brand action.
-private val legacyAction = com.ivy.design.system.ivyLightColorScheme().primary
-val GradientIvy = Gradient(legacyAction, legacyAction)
+val GradientIvy: Gradient
+    @androidx.compose.runtime.Composable get() {
+        val accent = com.ivy.design.system.LocalJvyAccent.current
+        return androidx.compose.runtime.remember(accent) {
+            Gradient.solid(com.ivy.design.system.ivyLightColorScheme(accent).primary)
+        }
+    }
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
 fun Modifier.gradientCutBackgroundTop(

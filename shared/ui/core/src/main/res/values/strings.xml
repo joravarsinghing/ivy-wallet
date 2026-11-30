@@ -3,7 +3,7 @@
     <string name="jvy_export_failed">Export did not finish. Do not use the incomplete file; try exporting again.</string>
     <string name="jvy_export_private_title">Export private financial data?</string>
     <string name="jvy_export_private_message">Exports contain real amounts even when balances are hidden. Backup and CSV files are not automatically encrypted. Choose private storage and share only with people you trust.</string>
-    <string name="jvy_export_continue">Choose where to save</string>
+    <string name="jvy_export_continue">Save</string>
     <string name="jvy_file_request_expired">This file request expired after the app restarted. Unlock Jvy and choose the file or export again.</string>
     <string name="jvy_discard_title">Discard changes?</string>
     <string name="jvy_discard_message">Your changes have not been saved.</string>

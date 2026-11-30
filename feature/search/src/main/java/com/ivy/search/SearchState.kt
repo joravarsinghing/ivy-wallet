@@ -15,4 +15,6 @@ data class SearchState(
     val loading: Boolean = false,
     val failed: Boolean = false,
     val resultsMatchQuery: Boolean = true,
+    val filters: TransactionFilters = TransactionFilters(),
+    val tags: List<com.ivy.data.model.Tag> = emptyList(),
 )

@@ -428,6 +428,10 @@ private fun Toolbar(
     val nav = navigation()
     var actions by rememberSaveable { mutableStateOf(false) }
     com.ivy.design.system.JvyScreenHeader(stringResource(R.string.reports), { nav.back() }) {
+        com.ivy.design.system.JvySectionHelp("reports",
+                    "Reports summarize the transactions that match your filters.",
+                    "Choose last month and a category to find what you spent on it.",
+                    "Review the dates and filters before comparing totals.")
         if (transactionActions) {
             androidx.compose.material3.IconButton(onFilter) {
                 androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_filter_xs), stringResource(R.string.filter))

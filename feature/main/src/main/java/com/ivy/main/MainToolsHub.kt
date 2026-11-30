@@ -24,7 +24,7 @@ internal val planningDestinations = listOf(
 )
 internal val moreDestinations = listOf(
     ToolDestination("Reports & insights", "Explore your income and spending", Icons.Outlined.BarChart, ReportScreen),
-    ToolDestination("Search transactions", "Find a payment by name, amount or category", Icons.Outlined.Search, SearchScreen),
+    ToolDestination("Search transactions", "Find a payment by name, amount or category", Icons.Outlined.Search, TransactionsScreen(allTransactions = true, focusSearch = true)),
     ToolDestination("Categories", "Organise the way you earn and spend", Icons.Outlined.Category, CategoriesScreen),
     ToolDestination("Security & screen capture", "PIN, fingerprint, recovery and marketing captures", Icons.Outlined.Security, SecurityScreen),
     ToolDestination("Settings & backups", "Appearance, currency, exports and restoring your data", Icons.Outlined.Settings, SettingsScreen),

@@ -38,6 +38,7 @@ fun SearchInput(
     focus: Boolean = true,
     showClearIcon: Boolean = true,
     horizontalPadding: Dp = 16.dp,
+    onInitialFocus: () -> Unit = {},
     onSetSearchQueryTextField: (TextFieldValue) -> Unit
 ) {
     Row(
@@ -69,6 +70,7 @@ fun SearchInput(
         if (focus) {
             onScreenStart {
                 searchFocus.requestFocus()
+                onInitialFocus()
             }
         }
 

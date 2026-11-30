@@ -42,6 +42,7 @@ internal data class SettlementContext(
     val purchaseTags: Set<String>,
     val hideAmounts: Boolean,
     val accounts: List<PaymentAccount>,
+    val deposit: LedgerChoice? = null,
 )
 
 @HiltViewModel
@@ -63,16 +64,19 @@ internal class SettlementsViewModel @Inject constructor(
 
     fun load(purchaseId: UUID?) = run("Couldn’t open shared bills and reimbursements.") {
         val base = settings.findFirstOrNull()?.currency ?: "USD"
-        val purchase = purchaseId?.let { transactions.findById(it) }
-            ?.takeIf { !it.isDeleted && it.type == TransactionType.EXPENSE }?.let { choice(it, base) }
+        val selected = purchaseId?.let { transactions.findById(it) }?.takeUnless { it.isDeleted }
+        val purchase = selected?.takeIf { it.type == TransactionType.EXPENSE }?.let { choice(it, base) }
+        val deposit = selected?.takeIf { it.type == TransactionType.INCOME &&
+            it.dateTime?.isAfter(java.time.Instant.now()) == false }?.let { choice(it, base) }
         context = SettlementContext(
             base,
             tags.findAll(),
             purchase,
-            if (purchase == null || purchaseId == null) emptySet()
+            if ((purchase == null && deposit == null) || purchaseId == null) emptySet()
             else tags.findTagsByAssociatedId(purchaseId).map { it.id.toString() }.toSet(),
             preferences.getBoolean(SharedPrefs.HIDE_CURRENT_BALANCE, false),
             accounts.findAll().map { PaymentAccount(it.id, it.name, it.currency?.ifBlank { base } ?: base) },
+            deposit = deposit,
         )
     }
 
@@ -94,6 +98,11 @@ internal class SettlementsViewModel @Inject constructor(
 
     fun save(record: Settlement, done: () -> Unit) = run("Couldn’t save this record. Try again.") {
         repository.create(record)
+        done()
+    }
+
+    fun saveDeposit(record: Settlement, done: () -> Unit) = run("Couldn’t save the breakdown. Check that this deposit is still available.") {
+        repository.createDepositBreakdown(record)
         done()
     }
 

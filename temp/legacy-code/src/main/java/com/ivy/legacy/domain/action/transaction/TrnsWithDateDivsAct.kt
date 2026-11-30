@@ -29,13 +29,15 @@ class TrnsWithDateDivsAct @Inject constructor(
             getTags = { tagIds -> tagRepository.findByIds(tagIds) },
             getAccount = accountDao::findById then { it?.toLegacyDomain() },
             accountRepository = accountRepository,
+            postedThrough = postedThrough,
             exchange = ::actInput then exchangeAct
         )
     }
 
     data class Input(
         val baseCurrency: String,
-        val transactions: List<com.ivy.data.model.Transaction>
+        val transactions: List<com.ivy.data.model.Transaction>,
+        val postedThrough: java.time.Instant? = null,
     )
 }
 

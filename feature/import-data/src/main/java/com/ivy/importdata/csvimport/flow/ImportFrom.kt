@@ -29,12 +29,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
-import com.ivy.design.system.JvyPrimaryAction
-import com.ivy.importdata.R as ImportDataR
 import com.ivy.legacy.domain.deprecated.logic.csv.model.ImportType
 import com.ivy.navigation.CSVScreen
 import com.ivy.navigation.navigation
-import com.ivy.onboarding.components.OnboardingToolbar
 import com.ivy.ui.R
 import com.ivy.wallet.ui.theme.components.GradientCutBottom
 import com.ivy.wallet.ui.theme.components.IvyIcon
@@ -60,20 +57,25 @@ fun BoxWithConstraintsScope.ImportFrom(
     ) {
         stickyHeader {
             val nav = navigation()
-            OnboardingToolbar(
-                title = stringResource(R.string.import_from),
-                hasSkip = hasSkip,
-                onBack = { nav.onBackPressed() },
-                onSkip = onSkip
-            )
-            // onboarding toolbar include paddingBottom 16.dp
+            com.ivy.design.system.JvyScreenHeader(stringResource(R.string.import_from), { nav.onBackPressed() }) {
+                com.ivy.design.system.JvySectionHelp("import and restore",
+                    "Choose the app that created your file.",
+                    "To bring back a Jvy backup, tap Jvy Wallet and pick the ZIP or JSON file.",
+                    "Check what Jvy found on the review screen before you restore.")
+                if (hasSkip) com.ivy.design.system.JvyTextButton(onSkip) { Text(stringResource(R.string.skip)) }
+            }
         }
 
         item(key = "jvy-wallet-backup") {
-            JvyPrimaryAction(
-                label = stringResource(ImportDataR.string.import_jvy_wallet_backup),
-                onClick = onChooseBackupFile,
-            )
+            ImportOption("Jvy Wallet", onChooseBackupFile) {
+                com.ivy.design.system.JvyLogo(Modifier.size(32.dp))
+            }
+        }
+        items(importTypes) { type ->
+            ImportOption(type.listName(), { onImportFrom(type) }) {
+                IvyIcon(Modifier.size(32.dp).clip(com.ivy.design.system.JvyShapes.Logo),
+                    icon = type.logo(), tint = Color.Unspecified)
+            }
         }
 
         item(key = "ai-conversion") {
@@ -96,25 +98,11 @@ fun BoxWithConstraintsScope.ImportFrom(
                     text = stringResource(id = R.string.manual_csv_import),
                     style = UI.typo.b2.style(
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
                     )
                 )
             }
             Spacer(Modifier.height(16.dp))
-        }
-
-        item {
-            Spacer(Modifier.height(8.dp))
-
-
-            Spacer(Modifier.height(24.dp))
-        }
-
-        items(importTypes) {
-            ImportOption(
-                importType = it,
-                onImportFrom = onImportFrom
-            )
         }
 
         item {
@@ -130,8 +118,9 @@ fun BoxWithConstraintsScope.ImportFrom(
 
 @Composable
 private fun ImportOption(
-    importType: ImportType,
-    onImportFrom: (ImportType) -> Unit,
+    label: String,
+    onClick: () -> Unit,
+    logo: @Composable () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -139,23 +128,17 @@ private fun ImportOption(
             .padding(horizontal = 16.dp)
             .clip(UI.shapes.r3)
             .background(UI.colors.medium, UI.shapes.r3)
-            .clickable {
-                onImportFrom(importType)
-            }
+            .clickable(onClick = onClick)
             .padding(vertical = 24.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(Modifier.width(20.dp))
 
-        IvyIcon(
-            modifier = Modifier.size(32.dp),
-            icon = importType.logo(),
-            tint = Color.Unspecified
-        )
+        logo()
 
         Text(
             modifier = Modifier.padding(start = 16.dp, end = 32.dp),
-            text = importType.listName(),
+            text = label,
             style = UI.typo.b2.style(
                 fontWeight = FontWeight.Bold,
                 color = UI.colors.pureInverse

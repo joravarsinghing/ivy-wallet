@@ -440,7 +440,7 @@ class HomeViewModel @Inject constructor(
             }?.let { with(timeConverter) { it.toLocalDate() } }
             val resolved = selection.resolve(today, ivyContext.startDayOfMonth, first)
             val request = HomeTimelineRequest(selection, resolved.window, baseCurrency,
-                accounts.toList(), baseData.categories.toList(), first, settlements.nonPersonalCashflowIds())
+                accounts.toList(), baseData.categories.toList(), first, settlements.nonPersonalCashflowIds(), settlements.depositAllocations())
             val result = withContext(Dispatchers.Default) { timelineLoader.load(request) { timelineGeneration.owns(generation) } }
             if (!timelineGeneration.owns(generation) || selection != periodSelection || baseCurrency != baseData.baseCurrency) return
             androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {

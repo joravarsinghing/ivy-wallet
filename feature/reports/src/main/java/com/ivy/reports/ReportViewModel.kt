@@ -41,7 +41,7 @@ import com.ivy.frp.filterSuspend
 import com.ivy.legacy.IvyWalletCtx
 import com.ivy.legacy.datamodel.Account
 import com.ivy.legacy.datamodel.temp.toLegacy
-import com.ivy.legacy.utils.getISOFormattedDateTime
+import com.ivy.base.file.WalletExportName
 import com.ivy.legacy.utils.scopedIOThread
 import com.ivy.legacy.utils.timeNowUTC
 import com.ivy.legacy.utils.toLowerCaseLocal
@@ -397,9 +397,10 @@ class ReportViewModel @Inject constructor(
             )
 
             val repayments = settlements.nonPersonalCashflowIds()
-            val personalTotals = if (tempHistory.none { it.id.value in repayments }) calculatedIncomeExpense else
+            val allocations = settlements.depositAllocations()
+            val personalTotals = if (tempHistory.none { it.id.value in repayments || it.id.value in allocations }) calculatedIncomeExpense else
                 calcTrnsIncomeExpenseAct(CalcTrnsIncomeExpenseAct.Input(
-                    transactions = tempHistory.filterNot { it.id.value in repayments },
+                    transactions = personalReportTransactions(tempHistory, repayments, allocations),
                     accounts = tempAccounts,
                     baseCurrency = baseCurrency,
                 ))
@@ -415,6 +416,7 @@ class ReportViewModel @Inject constructor(
                 accounts = tempAccounts,
                 baseCurrency = baseCurrency,
                 nonPersonal = repayments,
+                allocations = allocations,
             )
 
             val accountFilterIdList = scope.async { effectiveFilter.accounts.map { it.id } }
@@ -524,6 +526,7 @@ class ReportViewModel @Inject constructor(
         accounts: List<Account>,
         baseCurrency: String,
         nonPersonal: Set<UUID>,
+        allocations: Map<UUID, BigDecimal>,
     ): Pair<Double, Double>? {
         val currentRange = filter.period?.toRange(
             ivyContext.startDayOfMonth,
@@ -548,7 +551,7 @@ class ReportViewModel @Inject constructor(
         )
         val previousStats = calcTrnsIncomeExpenseAct(
             CalcTrnsIncomeExpenseAct.Input(
-                transactions = previousTransactions.filterNot { it.id.value in nonPersonal },
+                transactions = personalReportTransactions(previousTransactions, nonPersonal, allocations),
                 accounts = accounts,
                 baseCurrency = baseCurrency,
             )
@@ -718,9 +721,7 @@ class ReportViewModel @Inject constructor(
         if (!filter.validate()) return
 
         ivyContext.createNewFile(
-            "JvyWalletReport-${
-                timeNowUTC().getISOFormattedDateTime()
-            }.csv"
+            WalletExportName.REPORT.forTime(timeProvider.utcNow().atZone(timeProvider.getZoneId()).toLocalDateTime())
         ) { fileUri ->
             viewModelScope.launch {
                 loading = true
@@ -836,3 +837,15 @@ class ReportViewModel @Inject constructor(
         }
     }
 }
+
+private fun personalReportTransactions(rows: List<Transaction>, excluded: Set<UUID>, allocations: Map<UUID, BigDecimal>): List<Transaction> =
+    rows.mapNotNull { row ->
+        if (row.id.value in excluded) return@mapNotNull null
+        val reduction = allocations[row.id.value]
+        if (row !is Income || reduction == null) return@mapNotNull row
+        val gross = BigDecimal.valueOf(row.value.amount.value)
+        if (reduction > gross) return@mapNotNull row
+        val remainder = (gross - reduction).toDouble()
+        com.ivy.data.model.primitive.PositiveDouble.from(remainder).getOrNull()
+            ?.let { row.copy(value = row.value.copy(amount = it)) }
+    }

@@ -38,7 +38,12 @@ class SearchLifecycleTest {
         coEvery { currency(Unit) } returns "AED"
     }
     @After fun teardown() { Dispatchers.resetMain() }
-    private fun vm() = SearchViewModel(history, accounts, categories, currency, all, mockk(), dispatchers)
+    private fun vm() = SearchViewModel(history, accounts, categories, currency, all, mockk(), dispatchers,
+        mockk { coEvery { findAll() } returns emptyList() },
+        mockk {
+            every { getZoneId() } returns java.time.ZoneOffset.UTC
+            every { utcNow() } returns java.time.Instant.parse("2026-11-29T10:00:00Z")
+        })
 
     @Test fun `new process restores its query and returning refreshes without resetting it`() = runTest(dispatcher) {
         val entry = UUID.randomUUID()
@@ -52,6 +57,40 @@ class SearchLifecycleTest {
         vm.start(UUID.randomUUID(), null); advanceUntilIdle()
         assertEquals("", vm.currentState().searchQuery)
     }
+    @Test fun `home period applies and changed filters survive restoring the entry`() = runTest(dispatcher) {
+        val vm = vm()
+        val from = java.time.Instant.parse("2026-11-01T00:00:00Z")
+        val through = java.time.Instant.parse("2026-11-29T23:59:59Z")
+        vm.start(UUID.randomUUID(), null, com.ivy.navigation.TransactionDateRange(from, through))
+        advanceUntilIdle()
+        assertEquals("2026-11-01", vm.currentState().filters.from.toString())
+        val applied = TransactionFilters(status = TransactionStatus.SCHEDULED)
+        vm.onEvent(SearchEvent.Filter(applied))
+        advanceUntilIdle()
+        val restored = vm()
+        restored.start(UUID.randomUUID(), vm.saveQuery(), com.ivy.navigation.TransactionDateRange(from, through))
+        advanceUntilIdle()
+        assertEquals(applied, restored.currentState().filters)
+    }
+
+    @Test fun `query and filters reuse the catalog but returning from the editor refreshes it`() = runTest(dispatcher) {
+        val entry = UUID.randomUUID()
+        val vm = vm()
+        vm.start(entry, null)
+        advanceUntilIdle()
+        vm.onEvent(SearchEvent.Search("lunch"))
+        advanceUntilIdle()
+        vm.onEvent(SearchEvent.Filter(TransactionFilters(status = TransactionStatus.POSTED)))
+        advanceUntilIdle()
+        coVerify(exactly = 1) { all(Unit) }
+        vm.start(entry, null)
+        assertTrue(vm.currentState().loading)
+        assertTrue(vm.currentState().resultsMatchQuery)
+        advanceUntilIdle()
+        coVerify(exactly = 2) { all(Unit) }
+        assertEquals("lunch", vm.currentState().searchQuery)
+    }
+
     @Test fun `slower old request cannot replace newer results even after cancellation insensitive work`() = runTest(dispatcher) {
         val oldResult = mockk<TransactionHistoryItem>()
         val latestResult = mockk<TransactionHistoryItem>()

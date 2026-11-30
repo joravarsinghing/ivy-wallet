@@ -135,6 +135,10 @@ fun LoanPlanningContent(state: LoanScreenState, modifier: Modifier = Modifier, o
             )
     ) {
         JvyScreenHeader(stringResource(R.string.loans), onBack) {
+            com.ivy.design.system.JvySectionHelp("loans",
+                    "Loans track the total money owed. Upcoming payments track individual payments you expect.",
+                    "You lend AED 500 and receive AED 100. Record the repayment on the loan to see AED 400 remaining.",
+                    "Open a loan to review its payments and remaining balance.")
             if (loans.isNotEmpty()) IconButton(onClick = { onEvent(LoanScreenEvent.OnReOrderModalShow(true)) }) {
                 Icon(Icons.Outlined.Sort, stringResource(R.string.reorder))
             }

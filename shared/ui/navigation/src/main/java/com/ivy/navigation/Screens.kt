@@ -49,6 +49,8 @@ data class TransactionsScreen(
     val accountIdFilterList: List<UUID> = persistentListOf(),
     val transactions: List<Transaction> = persistentListOf(),
     val restoredTransactionIds: List<UUID>? = null,
+    val browserRange: TransactionDateRange? = null,
+    val focusSearch: Boolean = false,
 ) : Screen {
     override val isLegacy: Boolean
         get() = true

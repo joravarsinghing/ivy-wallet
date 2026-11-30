@@ -198,6 +198,10 @@ private fun BoxWithConstraintsScope.UI(
             com.ivy.design.system.JvyScreenHeader(stringResource(R.string.settings),
                 onBack = { nav.onBackPressed() },
             ) {
+            com.ivy.design.system.JvySectionHelp("backups",
+                    "A backup is a copy of your wallet data.",
+                    "Save a ZIP backup. To bring it back, choose Jvy Wallet from Import from and select the file.",
+                    "Review the records Jvy found before confirming the restore.")
                 val rootScreen = rootScreen()
                 Text(
                     modifier = Modifier.clickable {

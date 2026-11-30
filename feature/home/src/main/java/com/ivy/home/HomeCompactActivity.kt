@@ -56,6 +56,7 @@ fun HomeCompactActivity(
     showRecent: Boolean = true,
 ) {
     val nav = navigation()
+    val converter = com.ivy.design.api.LocalTimeConverter.current
     val recent = compactHistory(history, 7)
     val planned = overdue.trns + upcoming.trns
     Column(modifier = modifier.fillMaxWidth()) {
@@ -100,7 +101,7 @@ fun HomeCompactActivity(
                 },
                 action = {
                     com.ivy.design.system.JvyTextButton(onClick = {
-                        nav.navigateTo(TransactionsScreen(allTransactions = true))
+                        nav.navigateTo(TransactionsScreen(allTransactions = true, browserRange = dateWindow?.navigationRange(converter)))
                     }) { Text("View history") }
                 },
             )

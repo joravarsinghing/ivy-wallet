@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.core.net.toUri
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.unzip
-import com.ivy.base.legacy.zip
 import com.ivy.base.threading.DispatchersProvider
 import com.ivy.data.DataObserver
 import com.ivy.data.DataWriteEvent
@@ -41,7 +40,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
-import java.io.FileOutputStream
 import java.util.UUID
 import javax.inject.Inject
 
@@ -90,24 +88,9 @@ class BackupDataUseCase @Inject constructor(
     suspend fun exportToFile(
         zipFileUri: Uri
     ) {
-        val jsonString = generateJsonBackup()
-        val file = createJsonDataFile(jsonString)
-        try {
-            zip(context = context, zipFileUri, listOf(file))
-        } finally {
-            file.delete()
-        }
-    }
-
-    private fun createJsonDataFile(jsonString: String): File {
-        val fileNamePrefix = "data"
-        val fileNameSuffix = ".json"
-        val outputDir = context.cacheDir
-
-        val file = File.createTempFile(fileNamePrefix, fileNameSuffix, outputDir)
-        FileOutputStream(file).use { it.write(jsonString.toByteArray(Charsets.UTF_16)) }
-
-        return file
+        val json = generateJsonBackup()
+        val output = checkNotNull(context.contentResolver.openOutputStream(zipFileUri, "wt"))
+        writeWalletBackupArchive(output, json)
     }
 
     suspend fun generateJsonBackup(): String {

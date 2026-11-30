@@ -10,4 +10,5 @@ data class TransactionHistoryDateDivider(
     val income: Double,
     val expenses: Double,
     val currency: String? = null,
+    val showAmount: Boolean = true,
 ) : TransactionHistoryItem

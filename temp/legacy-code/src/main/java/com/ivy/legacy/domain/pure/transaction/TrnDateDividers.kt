@@ -69,6 +69,7 @@ suspend fun transactionsWithDateDividers(
     exchange: suspend (ExchangeData, BigDecimal) -> Option<BigDecimal>,
     @SideEffect
     getTags: suspend (tagIds: List<TagId>) -> List<Tag> = { emptyList() },
+    postedThrough: java.time.Instant? = null,
 ): List<TransactionHistoryItem> {
     if (transactions.isEmpty()) return emptyList()
     val transactionsMapper = TransactionMapper(accountRepository)
@@ -77,7 +78,7 @@ suspend fun transactionsWithDateDividers(
         .filterKeys { it != null }
         .toSortedMap { date1, date2 ->
             if (date1 == null || date2 == null) return@toSortedMap 0 // this case shouldn't happen
-            (date2.atStartOfDay().toEpochSeconds() - date1.atStartOfDay().toEpochSeconds()).toInt()
+            date2.compareTo(date1)
         }
         .flatMap { (date, transactionsForDate) ->
             val arg = ExchangeTrnArgument(
@@ -93,16 +94,19 @@ suspend fun transactionsWithDateDividers(
                         .toLegacyDomain(tags = getTags(it.tags).toImmutableLegacyTags())
                 }
             }
+            val counted = if (postedThrough == null) transactionsForDate else
+                transactionsForDate.filter { it.settled && !it.time.isAfter(postedThrough) }
             listOf<TransactionHistoryItem>(
                 TransactionHistoryDateDivider(
                     date = date!!,
+                    showAmount = postedThrough == null || counted.isNotEmpty(),
                     income = sumTrns(
-                        incomes(transactionsForDate),
+                        incomes(counted),
                         ::exchangeInBaseCurrency,
                         arg
                     ).toDouble(),
                     expenses = sumTrns(
-                        expenses(transactionsForDate),
+                        expenses(counted),
                         ::exchangeInBaseCurrency,
                         arg
                     ).toDouble()

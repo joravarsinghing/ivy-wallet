@@ -24,7 +24,7 @@ import com.ivy.data.model.IntervalType
 import com.ivy.design.api.LocalTimeConverter
 import com.ivy.design.system.*
 import com.ivy.navigation.PieChartStatisticScreen
-import com.ivy.navigation.SearchScreen
+import com.ivy.navigation.TransactionsScreen
 import com.ivy.navigation.navigation
 import com.ivy.ui.R
 import com.ivy.ui.money.formatDecimalMoney
@@ -39,7 +39,7 @@ internal fun HomeCurrentHeader(name: String, currency: String, balance: BigDecim
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (name.isBlank()) stringResource(R.string.hi) else stringResource(R.string.hi_name, name),
                 Modifier.weight(1f).testTag("home_greeting_text"), style = MaterialTheme.typography.titleLarge)
-            IconButton({ nav.navigateTo(SearchScreen) }, Modifier.testTag("home_search")) {
+            IconButton({ nav.navigateTo(TransactionsScreen(allTransactions = true, focusSearch = true)) }, Modifier.testTag("home_search")) {
                 Icon(Icons.Outlined.Search, stringResource(R.string.jvy_home_search))
             }
         }

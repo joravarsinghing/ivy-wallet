@@ -69,7 +69,12 @@ internal fun BoxWithConstraintsScope.UI(
     val empty = state.oneTimePlannedPayment.isEmpty() && state.recurringPlannedPayment.isEmpty()
     val hasAdditionalPayments = state.scheduledTransfers.isNotEmpty() || state.scheduledSharedPayments.isNotEmpty()
     var showForecastDetails by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    JvySubsectionScaffold(stringResource(R.string.planned_payments_inline), { nav.back() }, footer = {
+    JvySubsectionScaffold(stringResource(R.string.planned_payments_inline), { nav.back() }, actions = {
+        com.ivy.design.system.JvySectionHelp("upcoming payments",
+            "Upcoming payments are money you expect to send or receive.",
+            "When AED 100 actually arrives, open the scheduled item and mark it received.",
+            "If you confirmed it by mistake, use Undo or Return to Upcoming in its menu.")
+    }, footer = {
         if (!empty || hasAdditionalPayments) JvyPrimaryAction(stringResource(R.string.add_payment), add)
     }) {
       PlannedPaymentsLazyColumn(

@@ -3,6 +3,7 @@ package com.ivy.search
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,30 +47,38 @@ import com.ivy.wallet.ui.theme.modal.DURATION_MODAL_ANIM
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
-fun SearchScreen(screen: SearchScreen) {
+fun SearchScreen(screen: SearchScreen) = TransactionBrowser(focusSearch = true)
+
+@Composable
+fun TransactionBrowser(
+    initialRange: com.ivy.navigation.TransactionDateRange? = null,
+    focusSearch: Boolean = false,
+) {
     val viewModel: SearchViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
     val entry = navigation().currentEntryId
     val saved = com.ivy.design.system.rememberProcessRestoration("search-query") {
         if (viewModel.readyEntry == entry) viewModel.saveQuery() else null
     }
-    LaunchedEffect(entry) { viewModel.start(entry, saved.payload); saved.consumed = true }
+    LaunchedEffect(entry) { viewModel.start(entry, saved.payload, initialRange); saved.consumed = true }
     if (viewModel.readyEntry != entry) {
         val nav = navigation()
-        com.ivy.design.system.JvyEditorLoading(stringResource(R.string.search_transactions).removeSuffix("..."), false, { nav.back() }, {})
+        com.ivy.design.system.JvyEditorLoading("Transactions", false, { nav.back() }, {})
         return
     }
 
     SearchUi(
         uiState = uiState,
-        onEvent = viewModel::onEvent
+        onEvent = viewModel::onEvent,
+        focusSearch = focusSearch
     )
 }
 
 @Composable
 internal fun SearchUi(
     uiState: SearchState,
-    onEvent: (SearchEvent) -> Unit
+    focusSearch: Boolean = false,
+    onEvent: (SearchEvent) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -77,7 +86,13 @@ internal fun SearchUi(
             .systemBarsPadding()
     ) {
         val nav = navigation()
-        JvyScreenHeader(stringResource(R.string.search_transactions).removeSuffix("..."), { nav.back() })
+        JvyScreenHeader("Transactions", { nav.back() }, horizontalPadding = com.ivy.design.system.JvySpacing.Group, actions = {
+            com.ivy.design.system.JvySectionHelp("transactions",
+                    "Search looks through your records. Filters narrow the results.",
+                    "Choose Scheduled and a date range to find payments you are expecting.",
+                    "Open a result to see its notes or update it.")
+            TransactionAddMenu { type -> nav.navigateTo(com.ivy.navigation.EditTransactionScreen(null, type)) }
+        })
 
         val listState = rememberLazyListState()
 
@@ -85,19 +100,46 @@ internal fun SearchUi(
             mutableStateOf(selectEndTextFieldValue(uiState.searchQuery))
         }
 
+        var searchFocusUsed by rememberSaveable { mutableStateOf(false) }
         SearchInput(
             searchQueryTextFieldValue = searchQueryTextFieldValue,
             hint = stringResource(R.string.search_transactions),
+            focus = focusSearch && !searchFocusUsed,
+            onInitialFocus = { searchFocusUsed = true },
             showClearIcon = searchQueryTextFieldValue.text.isNotEmpty(),
             onSetSearchQueryTextField = {
                 searchQueryTextFieldValue = it
-                onEvent(SearchEvent.Search(it.text))
+                onEvent(SearchEvent.Search(it.text, typing = true))
             }
         )
 
+        Spacer(Modifier.height(com.ivy.design.system.JvySpacing.Related))
+        var filtersOpen by rememberSaveable { mutableStateOf(false) }
+        var summaryOpen by rememberSaveable { mutableStateOf(false) }
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().padding(horizontal = com.ivy.design.system.JvySpacing.Group),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.ivy.design.system.JvySpacing.Related),
+        ) {
+            com.ivy.design.system.JvyOutlinedButton({ filtersOpen = true }, Modifier.weight(1f)) {
+                androidx.compose.material3.Text(uiState.filters.dateLabel)
+            }
+            com.ivy.design.system.JvyOutlinedButton({ filtersOpen = true }) {
+                val count = uiState.filters.count
+                androidx.compose.material3.Text(if (count == 0) "Filters" else "Filters ($count)")
+            }
+        }
+        if (filtersOpen) TransactionFilterDialog(uiState, { filtersOpen = false }) {
+            onEvent(SearchEvent.Filter(it))
+            filtersOpen = false
+        }
+
+        ActiveTransactionFilters(uiState) { onEvent(SearchEvent.Filter(it)) }
+
         var lastQuery by rememberSaveable { mutableStateOf(searchQueryTextFieldValue.text) }
-        LaunchedEffect(searchQueryTextFieldValue.text) {
-            if (lastQuery != searchQueryTextFieldValue.text) {
+        var lastFilters by remember { mutableStateOf(uiState.filters) }
+        LaunchedEffect(searchQueryTextFieldValue.text, uiState.filters) {
+            if (lastQuery != searchQueryTextFieldValue.text || lastFilters != uiState.filters) {
+                lastFilters = uiState.filters
                 lastQuery = searchQueryTextFieldValue.text
                 listState.scrollToItem(index = 0, scrollOffset = 0)
             }
@@ -117,8 +159,8 @@ internal fun SearchUi(
         }
 
         Spacer(Modifier.height(16.dp))
-        val emptyStateTitle = stringResource(R.string.no_transactions)
-        val emptyStateText = stringResource(
+        val emptyStateTitle = if (uiState.filters.count > 0) "No matching transactions" else stringResource(R.string.no_transactions)
+        val emptyStateText = if (uiState.filters.count > 0) "Change the filters or search to see more results." else stringResource(
             R.string.no_transactions_for_query,
             searchQueryTextFieldValue.text
         )
@@ -127,8 +169,14 @@ internal fun SearchUi(
             state = listState
 
         ) {
-            if (!uiState.loading && !uiState.failed && uiState.resultsMatchQuery && uiState.transactions.isNotEmpty()) item(key = "search-activity-chart", contentType = "chart") {
-                com.ivy.legacy.ui.chart.ContextualActivityChart("search-activity", uiState.transactions, uiState.accounts, uiState.baseCurrency)
+            if (!uiState.failed && uiState.resultsMatchQuery && uiState.transactions.isNotEmpty()) {
+                item(key = "activity-summary", contentType = "summary") {
+                    com.ivy.design.system.JvyTextButton({ summaryOpen = !summaryOpen },
+                        Modifier.padding(horizontal = com.ivy.design.system.JvySpacing.Group)) {
+                        androidx.compose.material3.Text(if (summaryOpen) "Hide activity summary" else "Activity summary")
+                    }
+                    if (summaryOpen) TransactionActivitySummary(uiState)
+                }
             }
             if (!uiState.failed && (!uiState.loading || (uiState.resultsMatchQuery && uiState.transactions.isNotEmpty()))) transactions(
                 baseData = AppBaseData(
@@ -163,6 +211,44 @@ internal fun SearchUi(
             }
         }
     }
+}
+
+@Composable
+private fun TransactionAddMenu(openTransaction: (com.ivy.base.model.TransactionType) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        androidx.compose.material3.IconButton({ expanded = true }) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Add, "Add transaction")
+        }
+        androidx.compose.material3.DropdownMenu(expanded, { expanded = false }) {
+            com.ivy.base.model.TransactionType.entries.forEach { type ->
+                val label = when (type) {
+                    com.ivy.base.model.TransactionType.INCOME -> R.string.income
+                    com.ivy.base.model.TransactionType.EXPENSE -> R.string.expense
+                    com.ivy.base.model.TransactionType.TRANSFER -> R.string.transfer
+                }
+                androidx.compose.material3.DropdownMenuItem({ androidx.compose.material3.Text(stringResource(label)) }, {
+                    expanded = false
+                    openTransaction(type)
+                })
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransactionActivitySummary(state: SearchState) {
+    val totals = state.transactions.filterIsInstance<com.ivy.wallet.domain.data.TransactionHistoryDateDivider>()
+    val income = totals.sumOf { it.income }.toBigDecimal()
+    val expense = totals.sumOf { kotlin.math.abs(it.expenses) }.toBigDecimal()
+    Column(Modifier.padding(horizontal = com.ivy.design.system.JvySpacing.PageGutter)) {
+        androidx.compose.material3.Text("Posted totals", style = com.ivy.design.system.JvyTypography.SectionTitle)
+        androidx.compose.material3.Text("Income · " + com.ivy.design.system.financialText(
+            com.ivy.ui.money.formatDecimalMoney(income, state.baseCurrency)))
+        androidx.compose.material3.Text("Expenses · " + com.ivy.design.system.financialText(
+            com.ivy.ui.money.formatDecimalMoney(expense, state.baseCurrency)))
+    }
+    com.ivy.legacy.ui.chart.ContextualActivityChart("search-activity", state.transactions, state.accounts, state.baseCurrency)
 }
 
 @Preview

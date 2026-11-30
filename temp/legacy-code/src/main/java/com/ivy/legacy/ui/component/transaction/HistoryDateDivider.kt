@@ -37,7 +37,8 @@ fun HistoryDateDivider(
     spacerTop: Dp,
     baseCurrency: String,
     income: Double,
-    expenses: Double
+    expenses: Double,
+    showAmount: Boolean = true,
 ) {
     Spacer(Modifier.height(spacerTop))
 
@@ -75,12 +76,11 @@ fun HistoryDateDivider(
             )
         }
         if (stacked) {
-            Column { dateLabel(); Spacer(Modifier.height(8.dp)); amountLabel() }
+            Column { dateLabel(); if (showAmount) { Spacer(Modifier.height(8.dp)); amountLabel() } }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { dateLabel() }
-                Spacer(Modifier.width(16.dp))
-                amountLabel()
+                if (showAmount) { Spacer(Modifier.width(16.dp)); amountLabel() }
             }
         }
     }

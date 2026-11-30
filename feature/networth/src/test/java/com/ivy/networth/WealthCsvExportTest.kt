@@ -9,8 +9,8 @@ class WealthCsvExportTest {
     @Test fun `history and summary retain distinct dated file names and immutable content`() {
         val day = LocalDate.of(2026, 11, 1)
         val csv = "Date,Name,Value\r\n2026-11-01,Fictional item,1200.50\r\n"
-        assertEquals("Jvy_wealth_history_2026-11-01.csv", WealthCsvExport.create(day, true, csv).fileName)
-        assertEquals("Jvy_wealth_2026-11-01.csv", WealthCsvExport.create(day, false, csv).fileName)
+        assertEquals("JvyWallet_NetWorthHistory_2026-11-01.csv", WealthCsvExport.create(day, true, csv).fileName)
+        assertEquals("JvyWallet_NetWorth_2026-11-01.csv", WealthCsvExport.create(day, false, csv).fileName)
         assertEquals(csv, WealthCsvExport.create(day, true, csv).content)
     }
     @Test fun `an unavailable view cannot produce an apparently successful blank export`() {

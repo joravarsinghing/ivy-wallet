@@ -90,6 +90,13 @@ internal fun MoneyComingUpCard(
             }
         }
 
+        androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = JvySpacing.Group)) {
+            com.ivy.design.system.JvySectionHelp("money coming up",
+                "This is an estimate based on scheduled payments over the next 30 days.",
+                "A bill due next week changes the forecast. It changes your account balance when you record the payment.",
+                "Check Upcoming payments to review the dates and amounts.",
+                linkLabel = "How is this calculated?")
+        }
         when (state.status) {
             MoneyComingUpStatus.LOADING -> Message("Loading forecast…")
             MoneyComingUpStatus.ERROR -> Message("Money coming up is unavailable")

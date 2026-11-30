@@ -5,7 +5,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
 import com.ivy.base.legacy.TransactionHistoryItem
-import com.ivy.data.model.primitive.NotBlankTrimmedString
 import com.ivy.ui.ComposeViewModel
 import com.ivy.data.model.Category
 import com.ivy.data.repository.CategoryRepository
@@ -39,6 +38,8 @@ class SearchViewModel @Inject constructor(
     private val allTrnsAct: AllTrnsAct,
     private val features: Features,
     private val dispatchers: DispatchersProvider,
+    private val tagRepository: com.ivy.data.repository.TagRepository,
+    private val clock: com.ivy.base.time.TimeProvider,
 ) : ComposeViewModel<SearchState, SearchEvent>() {
 
     private val transactions =
@@ -50,20 +51,33 @@ class SearchViewModel @Inject constructor(
     private val loading = mutableStateOf(false)
     private val failed = mutableStateOf(false)
     private val completedQuery = mutableStateOf<String?>(null)
+    private val completedFilters = mutableStateOf<TransactionFilters?>(null)
+    private var catalog: TransactionCatalog? = null
+    private val filters = mutableStateOf(TransactionFilters())
+    private val tags = mutableStateOf(emptyList<com.ivy.data.model.Tag>())
     private var searchJob: Job? = null
     private var generation = 0L
     private val startedEntry = mutableStateOf<UUID?>(null)
     val readyEntry: UUID? get() = startedEntry.value
 
-    fun saveQuery(): List<String>? = ProcessDraftState.encode(mapOf("query" to searchQuery.value))
-    fun start(entry: UUID?, restored: List<String>?) {
+    fun saveQuery(): List<String>? = ProcessDraftState.encode(filters.value.fields() + ("query" to searchQuery.value))
+    fun start(entry: UUID?, restored: List<String>?, initialRange: com.ivy.navigation.TransactionDateRange? = null) {
         if (entry == null) return
         if (startedEntry.value == entry) {
-            if (searchJob?.isActive != true) search(searchQuery.value)
+            search(searchQuery.value, refresh = true)
             return
         }
-        val query = ProcessDraftState.decode(restored)?.get("query")?.takeIf { it.length <= 4096 }.orEmpty()
-        search(query)
+        completedQuery.value = null
+        completedFilters.value = null
+        transactions.value = persistentListOf()
+        accounts.value = persistentListOf()
+        categories.value = persistentListOf()
+        tags.value = emptyList()
+        val saved = ProcessDraftState.decode(restored)
+        filters.value = saved?.let(TransactionFilters::restore)
+            ?: TransactionFilters.fromRange(initialRange, clock.getZoneId())
+        val query = saved?.get("query")?.takeIf { it.length <= 4096 }.orEmpty()
+        search(query, refresh = true)
         startedEntry.value = entry
     }
 
@@ -86,54 +100,78 @@ class SearchViewModel @Inject constructor(
             categories = categories.value,
             shouldShowAccountSpecificColorInTransactions = showAccountColors,
             loading = loading.value, failed = failed.value,
-            resultsMatchQuery = completedQuery.value == searchQuery.value,
+            resultsMatchQuery = completedQuery.value == searchQuery.value && completedFilters.value == filters.value,
+            filters = filters.value, tags = tags.value,
         )
     }
 
     override fun onEvent(event: SearchEvent) {
         when (event) {
-            is SearchEvent.Search -> search(event.query)
+            is SearchEvent.Filter -> {
+                filters.value = event.filters
+                search(searchQuery.value)
+            }
+            is SearchEvent.Search -> search(event.query, event.typing, refresh = failed.value && !event.typing)
         }
     }
 
-    private fun search(query: String) {
+    private fun search(query: String, typing: Boolean = false, refresh: Boolean = false) {
         searchQuery.value = query
-        val normalizedQuery = query.lowercase().trim()
+        if (refresh) catalog = null
+        val snapshot = catalog
+        val applied = filters.value
+        val normalizedQuery = query.trim()
+        val numericQuery = TransactionAmountQuery.parse(normalizedQuery)
         val request = ++generation
         searchJob?.cancel()
         loading.value = true
         failed.value = false
         searchJob = viewModelScope.launch {
             try {
-            val result = withContext(dispatchers.io) {
-                val currency = baseCurrencyAct(Unit)
-                val filteredTransactions = allTrnsAct(Unit)
-                    .filter { transaction ->
-                        normalizedQuery.isEmpty() || transaction.title.matchesQuery(normalizedQuery) ||
-                                transaction.description.matchesQuery(normalizedQuery)
-                    }
-                val history = trnsWithDateDivsAct(
-                    TrnsWithDateDivsAct.Input(
-                        baseCurrency = currency,
-                        transactions = filteredTransactions
+                if (typing) kotlinx.coroutines.delay(180)
+                val (data, rows) = withContext(dispatchers.io) {
+                    val data = snapshot ?: TransactionCatalog(
+                        baseCurrencyAct(Unit), accountsAct(Unit), categoryRepository.findAll().toImmutableList(),
+                        tagRepository.findAll(), allTrnsAct(Unit),
                     )
-                ).toImmutableList()
-                SearchState(query, history, currency, accountsAct(Unit), categoryRepository.findAll().toImmutableList(), false)
+                    val now = clock.utcNow()
+                    val zone = clock.getZoneId()
+                    val matches = data.rows.filter { transaction ->
+                        applied.matches(transaction, now, zone) && transaction.matchesText(
+                            normalizedQuery, data.accountNames, data.categoryNames, data.tagNames, numericQuery,
+                        )
+                    }
+                    data to trnsWithDateDivsAct(TrnsWithDateDivsAct.Input(data.currency, matches, now)).toImmutableList()
+                }
+                if (request == generation) {
+                    catalog = data
+                    completedQuery.value = query
+                    completedFilters.value = applied
+                    transactions.value = rows
+                    baseCurrency.value = data.currency
+                    accounts.value = data.accounts
+                    categories.value = data.categories
+                    tags.value = data.tags
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (request == generation) failed.value = true
+            } finally {
+                if (request == generation) loading.value = false
             }
-            if (request == generation) {
-                completedQuery.value = query
-                transactions.value = result.transactions
-                baseCurrency.value = result.baseCurrency
-                accounts.value = result.accounts
-                categories.value = result.categories
-            }
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { if (request == generation) failed.value = true }
-            finally { if (request == generation) loading.value = false }
         }
     }
+}
 
-    private fun NotBlankTrimmedString?.matchesQuery(query: String): Boolean {
-        return this?.value?.lowercase()?.contains(query) == true
-    }
+private class TransactionCatalog(
+    val currency: String,
+    val accounts: ImmutableList<Account>,
+    val categories: ImmutableList<Category>,
+    val tags: List<com.ivy.data.model.Tag>,
+    val rows: List<com.ivy.data.model.Transaction>,
+) {
+    val accountNames = accounts.associate { it.id to it.name }
+    val categoryNames = categories.associate { it.id to it.name.value }
+    val tagNames = tags.associate { it.id to it.name.value }
 }

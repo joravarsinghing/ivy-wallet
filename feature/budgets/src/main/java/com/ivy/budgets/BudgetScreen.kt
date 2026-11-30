@@ -50,6 +50,10 @@ fun BudgetScreenContent(state: BudgetScreenState, modifier: Modifier = Modifier,
         Column(Modifier.widthIn(max = 960.dp).fillMaxSize().systemBarsPadding().align(Alignment.TopCenter)) {
             JvyScreenHeader(stringResource(R.string.budgets), onBack,
                 state.timeRange?.toDisplay(LocalTimeFormatter.current)) {
+            com.ivy.design.system.JvySectionHelp("budgets",
+                    "A budget is a spending limit for a period.",
+                    "With a food budget of AED 500, spending AED 120 leaves AED 380 for this period.",
+                    "Open a budget to check the dates and categories it covers.")
                 if (state.budgets.isNotEmpty()) IconButton(onClick = { onEvent(BudgetScreenEvent.OnReorderModalVisible(true)) }) {
                     Icon(Icons.Outlined.Sort, stringResource(R.string.reorder))
                 }

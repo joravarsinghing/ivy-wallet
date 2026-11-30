@@ -21,7 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
-import com.ivy.navigation.SearchScreen
+import com.ivy.navigation.TransactionsScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -212,7 +212,7 @@ private fun HeaderStickyRow(
         Spacer(Modifier.width(12.dp))
 
         val nav = navigation()
-        IconButton(onClick = { nav.navigateTo(SearchScreen) }, modifier = Modifier.testTag("home_search")) {
+        IconButton(onClick = { nav.navigateTo(TransactionsScreen(allTransactions = true, focusSearch = true)) }, modifier = Modifier.testTag("home_search")) {
             Icon(Icons.Outlined.Search, "Search transactions")
         }
     }

@@ -333,6 +333,11 @@ internal fun BoxWithConstraintsScope.UI(
             showDuplicateButton = true,
             onDuplicate = onDuplicate,
             onReturnToUpcoming = onReturnToUpcoming.takeIf { canReturnToUpcoming },
+            onBreakDownDeposit = screen.initialTransactionId?.takeIf {
+                transactionType == TransactionType.INCOME && dateTime != null &&
+                    dateTime <= com.ivy.design.api.LocalTimeProvider.current.utcNow() &&
+                    dueDate == null && !loanData.isLoanRecord && !hasChanges && !saving
+            }?.let { id -> { transactionNavigation.navigateTo(com.ivy.navigation.SettlementsScreen(purchaseId = id)) } },
             onTrackSharedCost = trackSharedCost?.let { id ->
                 { transactionNavigation.navigateTo(com.ivy.navigation.SettlementsScreen(purchaseId = id)) }
             },

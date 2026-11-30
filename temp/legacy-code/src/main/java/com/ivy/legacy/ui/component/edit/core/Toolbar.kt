@@ -36,6 +36,7 @@ fun Toolbar(
     modifier: Modifier = Modifier,
     allowTypeChange: Boolean = true,
     enabled: Boolean = true,
+    onBreakDownDeposit: (() -> Unit)? = null,
     onTrackSharedCost: (() -> Unit)? = null,
     onReturnToUpcoming: (() -> Unit)? = null,
 ) {
@@ -62,6 +63,10 @@ fun Toolbar(
                     if (onReturnToUpcoming != null) DropdownMenuItem(
                         text = { Text(stringResource(R.string.jvy_return_to_upcoming)) },
                         onClick = { menuOpen = false; onReturnToUpcoming() },
+                    )
+                    if (onBreakDownDeposit != null) DropdownMenuItem(
+                        text = { Text("Break down deposit") },
+                        onClick = { menuOpen = false; onBreakDownDeposit() },
                     )
                     if (onTrackSharedCost != null) DropdownMenuItem(
                         text = { Text(stringResource(R.string.jvy_track_shared_cost)) },

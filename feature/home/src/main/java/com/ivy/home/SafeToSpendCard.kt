@@ -113,6 +113,13 @@ fun SafeToSpendCard(
                 fontWeight = FontWeight.Medium,
             ),
         )
+        androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 24.dp)) {
+            com.ivy.design.system.JvySectionHelp("safe to spend",
+                "Jvy subtracts protected amounts from your available balance.",
+                "If you have AED 500 available and AED 200 is set aside, AED 300 is safe to spend.",
+                "Open your goals or shared costs to review money you have set aside.",
+                linkLabel = "How is this calculated?")
+        }
     }
 }
 

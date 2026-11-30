@@ -70,7 +70,8 @@ internal object NavigationSavedState {
             screen.title, screen.description)
         is TransactionsScreen -> listOf("history", screen.accountId?.toString(), screen.categoryId?.toString(),
             screen.unspecifiedCategory?.toString(), screen.allTransactions.toString(), screen.transactionType?.name,
-            ids(screen.accountIdFilterList), (screen.restoredTransactionIds ?: screen.transactions.takeIf { it.isNotEmpty() }?.map { it.id })?.let(::ids))
+            ids(screen.accountIdFilterList), (screen.restoredTransactionIds ?: screen.transactions.takeIf { it.isNotEmpty() }?.map { it.id })?.let(::ids),
+            screen.browserRange?.from?.toString(), screen.browserRange?.to?.toString(), screen.focusSearch.toString())
         is PieChartStatisticScreen -> listOf("pie", screen.type.name, screen.filterExcluded.toString(), ids(screen.accountList),
             screen.treatTransfersAsIncomeExpense.toString(), (screen.restoredTransactionIds ?: screen.transactions.takeIf { it.isNotEmpty() }?.map { it.id })?.let(::ids),
             screen.dateRange?.from?.toString(), screen.dateRange?.to?.toString(), screen.cashFlowOnly.toString())
@@ -88,7 +89,7 @@ internal object NavigationSavedState {
             "settlements" -> 4; "csv", "import", "loan" -> 2; "transaction" -> 5; "planned-editor", "history" -> 8; "pie" -> 6
             else -> 1
         }
-        require(fields.size == count || route == "pie" && fields.size in 8..9)
+        require(fields.size == count || route == "pie" && fields.size in 8..9 || route == "history" && fields.size == 11)
         return when (route) {
             "main" -> MainScreen; "onboarding" -> OnboardingScreen; "balance" -> BalanceScreen
             "planned" -> PlannedPaymentsScreen; "categories" -> CategoriesScreen; "settings" -> SettingsScreen
@@ -101,7 +102,10 @@ internal object NavigationSavedState {
             "transaction" -> EditTransactionScreen(id(1), type(2), id(3), id(4))
             "planned-editor" -> EditPlannedScreen(id(1), type(2), field(3)?.toDouble()?.also { require(it.isFinite()) }, id(4), id(5), field(6), field(7))
             "history" -> TransactionsScreen(id(1), id(2), field(3)?.toBooleanStrict(), bool(4), field(5)?.let(TransactionType::valueOf),
-                readIds(field(6)).orEmpty(), restoredTransactionIds = readIds(field(7)))
+                readIds(field(6)).orEmpty(), restoredTransactionIds = readIds(field(7)),
+                browserRange = if (fields.size == 11 && field(8) != null)
+                    TransactionDateRange(java.time.Instant.parse(required(8)), java.time.Instant.parse(required(9))) else null,
+                focusSearch = fields.size == 11 && bool(10))
             "pie" -> PieChartStatisticScreen(type(1), bool(2), readIds(field(3)).orEmpty().toImmutableList(),
                 treatTransfersAsIncomeExpense = bool(4), restoredTransactionIds = readIds(field(5)),
                 dateRange = if (fields.size == 6 || field(6) == null && field(7) == null) null else

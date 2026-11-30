@@ -57,6 +57,15 @@ class NavigationSavedStateTest {
             EditPlannedScreen(null, TransactionType.INCOME, 1234.75, account, category, "n|s,\nFictional", ""),
             EditPlannedScreen(UUID.randomUUID(), TransactionType.EXPENSE)).forEach { assertEquals(it, roundTrip(it)) }
     }
+    @Test fun `transaction browser retains its source period and search focus after recreation`() {
+        val from = java.time.Instant.parse("2026-11-01T00:00:00Z")
+        val through = java.time.Instant.parse("2026-11-29T23:59:59Z")
+        val home = TransactionsScreen(allTransactions = true, browserRange = TransactionDateRange(from, through))
+        val more = TransactionsScreen(allTransactions = true, focusSearch = true)
+        assertEquals(home, roundTrip(home))
+        assertEquals(more, roundTrip(more))
+    }
+
     @Test fun `history saves only selected record IDs not amounts or private notes`() {
         val transaction = Transaction(account, TransactionType.EXPENSE, BigDecimal("987654.32"), title = "Private fictional title")
         val screen = TransactionsScreen(categoryId = category, transactions = listOf(transaction))

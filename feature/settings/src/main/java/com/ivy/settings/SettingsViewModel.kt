@@ -26,9 +26,9 @@ import com.ivy.frp.monad.Res
 import com.ivy.legacy.IvyWalletCtx
 import com.ivy.legacy.LogoutLogic
 import com.ivy.legacy.domain.action.settings.UpdateSettingsAct
-import com.ivy.legacy.utils.getISOFormattedDateTime
+import com.ivy.base.file.WalletExportName
 import com.ivy.legacy.utils.ioThread
-import com.ivy.legacy.utils.timeNowUTC
+import java.time.LocalDateTime
 import com.ivy.legacy.utils.uiThread
 import com.ivy.ui.ComposeViewModel
 import com.ivy.wallet.domain.action.global.StartDayOfMonthAct
@@ -290,9 +290,7 @@ class SettingsViewModel @Inject constructor(
     private fun exportToCSV(rootScreen: RootScreen) {
         if (progressState.value) return
         ivyContext.createNewFile(
-            "JvyWalletExport_${
-                timeNowUTC().getISOFormattedDateTime()
-            }.csv"
+            WalletExportName.TRANSACTIONS.forTime(LocalDateTime.now())
         ) { fileUri ->
             viewModelScope.launch {
                 progressState.value = true
@@ -311,9 +309,7 @@ class SettingsViewModel @Inject constructor(
     private fun exportToZip(rootScreen: RootScreen) {
         if (progressState.value) return
         ivyContext.createNewFile(
-            "JvyWalletBackup_${
-                timeNowUTC().getISOFormattedDateTime()
-            }.zip"
+            WalletExportName.BACKUP.forTime(LocalDateTime.now())
         ) { fileUri ->
             viewModelScope.launch {
                 progressState.value = true

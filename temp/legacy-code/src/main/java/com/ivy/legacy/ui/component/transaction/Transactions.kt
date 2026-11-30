@@ -287,7 +287,8 @@ private fun LazyListScope.historySection(
                             ?: if (it == history.firstOrNull()) 24.dp else 32.dp,
                         baseCurrency = it.currency ?: baseData.baseCurrency,
                         income = it.income,
-                        expenses = it.expenses
+                        expenses = it.expenses,
+                        showAmount = it.showAmount
                     )
                 }
             }

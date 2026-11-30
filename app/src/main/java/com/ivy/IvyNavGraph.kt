@@ -66,7 +66,9 @@ fun BoxWithConstraintsScope.IvyNavGraph(screen: Screen?) {
         is OnboardingScreen -> OnboardingScreen(screen = screen)
         is ExchangeRatesScreen -> ExchangeRatesScreen()
         is EditTransactionScreen -> EditTransactionScreen(screen = screen)
-        is TransactionsScreen -> TransactionsScreen(screen = screen)
+        is TransactionsScreen -> if (screen.allTransactions) {
+            com.ivy.search.TransactionBrowser(screen.browserRange, screen.focusSearch)
+        } else TransactionsScreen(screen = screen)
         is PieChartStatisticScreen -> PieChartStatisticScreen(screen = screen)
         is CategoriesScreen -> CategoriesScreen(screen = screen)
         is SettingsScreen -> SettingsScreen()

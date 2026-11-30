@@ -9,7 +9,7 @@ import java.util.UUID
 enum class SettlementKind { SHARED_BILL, REIMBURSEMENT }
 
 @Serializable
-data class SettlementPayment(val amount: Long, val transactionId: String? = null)
+data class SettlementPayment(val amount: Long, val transactionId: String? = null, val allocated: Boolean = false)
 
 @Serializable
 data class SettlementBalance(
@@ -60,7 +60,7 @@ data class Settlement(
                 }
             }
             SettlementKind.REIMBURSEMENT -> {
-                require(balances.size in 1..2 && balances.all { it.amount == total })
+                require(balances.size in 1..2 && balances.first().amount == total)
                 val claim = balances.first()
                 require(claim.from != null)
                 if (balances.size == 2) {
@@ -80,6 +80,14 @@ data class Settlement(
                     left - payment.amount
                 } >= 0
         })
+        balances.forEachIndexed { index, balance ->
+            if (balance.payments.any { it.allocated }) {
+                require(kind == SettlementKind.REIMBURSEMENT && index == 0 && balance.to == null)
+                require(balance.payments.size == 1)
+                val payment = balance.payments.single()
+                require(payment.transactionId != null && payment.amount == total)
+            }
+        }
         val links = transactionLinks
         require(links.size == links.toSet().size)
         (links + tagIds).forEach { require(UUID.fromString(it).toString() == it) }

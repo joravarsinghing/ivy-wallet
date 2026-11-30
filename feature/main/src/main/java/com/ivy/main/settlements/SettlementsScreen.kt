@@ -69,11 +69,18 @@ fun SettlementsScreen(route: SettlementsScreen) {
         title = when {
             kind != null -> if (kind == SettlementKind.SHARED_BILL) "Add shared bill" else "Add reimbursement"
             selected != null -> selected.title
+            context?.deposit != null -> "Break down deposit"
             else -> "Shared costs"
         },
         subtitle = if (selected != null) selected.kind.label() else null,
         onBack = back,
         backEnabled = !vm.busy || context == null,
+        actions = {
+            JvySectionHelp("shared costs",
+                "Use a shared bill for costs you split. Use a reimbursement when someone agreed to cover a cost.",
+                "Dinner: split AED 120 between three people. Work paid you back: open the deposit and choose Break down deposit. Someone else paid: enter whose card or cash was used.",
+                "Open a record to see who owes money and record what was sent or received.")
+        },
     ) {
         when {
             context == null || records == null -> {
@@ -85,6 +92,15 @@ fun SettlementsScreen(route: SettlementsScreen) {
                         Text(checkNotNull(vm.error))
                         JvyOutlinedButton({ vm.load(route.purchaseId) }) { Text("Try again") }
                     }
+                }
+            }
+            context.deposit != null && selected == null -> {
+                val deposit = context.deposit
+                val existing = records.orEmpty().firstOrNull { deposit.id in it.transactionLinks }
+                if (existing == null) DepositBreakdownForm(deposit, context.purchaseTags, context.hideAmounts,
+                    vm.busy, vm.error) { record -> vm.saveDeposit(record) { selectedId = record.id } }
+                else JvyOutlinedButton({ selectedId = existing.id }, Modifier.padding(JvySpacing.PageGutter)) {
+                    Text("View existing breakdown")
                 }
             }
             kind != null -> SettlementForm(
@@ -111,7 +127,10 @@ fun SettlementsScreen(route: SettlementsScreen) {
                 onSchedule = { index, date -> vm.schedule(selected, index, date) },
                 onDelete = { vm.delete(selected) { selectedId = null } },
                 onOpenPurchase = {
-                    selected.transactionId?.let { nav.navigateTo(EditTransactionScreen(UUID.fromString(it), TransactionType.EXPENSE)) }
+                    val depositId = selected.balances.firstOrNull()?.payments?.firstOrNull { it.allocated }?.transactionId
+                    val id = selected.transactionId ?: depositId
+                    if (id != null) nav.navigateTo(EditTransactionScreen(UUID.fromString(id),
+                        if (depositId == null) TransactionType.EXPENSE else TransactionType.INCOME))
                 },
             )
             else -> {
@@ -165,6 +184,12 @@ internal fun SettlementList(
                     }
                 } else JvyButton({ onSelect(existing.id) }, Modifier.fillMaxWidth()) { Text("View linked record") }
             }
+        }
+        if (records.isEmpty()) item {
+            JvySectionHelp("shared costs", "Start with the person who paid.",
+                "A friend paid AED 90 for three people. Each share is AED 30.",
+                "Choose Split a bill for shared costs or Track a reimbursement for money someone agreed to cover.",
+                linkLabel = "Show me an example")
         }
         if (records.isNotEmpty()) {
             item {
@@ -261,7 +286,7 @@ internal fun SettlementForm(
         if (linkedId != null) JvyTextButton({ linkedId = null; linkedAmount = null }) { Text("Unlink expense") }
         if (linkedId == null) Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             PersonField("Who paid?", payer, people) { payer = it }
-            Text("Leave blank if you paid.", style = MaterialTheme.typography.bodySmall,
+            Text("Use the name of the person whose card or cash was used. Leave blank if it was yours.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (claim) {
@@ -360,6 +385,8 @@ internal fun SettlementDetails(
                 style = MaterialTheme.typography.bodyMedium)
         }
         if (record.transactionId != null) JvyOutlinedButton(onOpenPurchase) { Text("View linked expense") }
+        val allocation = record.balances.firstOrNull()?.payments?.firstOrNull { it.allocated }
+        if (allocation != null) JvyOutlinedButton(onOpenPurchase) { Text("View bank deposit") }
         if (record.kind == SettlementKind.REIMBURSEMENT && !record.submitted && !record.settled) {
             JvyButton({ onSubmit(record) }, enabled = !busy) { Text("Mark claim submitted") }
         }
@@ -386,7 +413,7 @@ internal fun SettlementDetails(
                     } else JvyTextButton({ scheduleIndex = i }, enabled = !busy) { Text("Schedule payment") }
                 }
                 if (balance.outstanding > 0L) JvyOutlinedButton({ clearError(); index = i }, enabled = !busy) {
-                    Text("Record payment")
+                    Text(if (balance.from == null) "Record money sent" else if (balance.to == null) "Record money received" else "Record payment")
                 }
             }
         }

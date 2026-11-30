@@ -24,8 +24,43 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
         record.balances.filter { balance ->
             balance.to == null ||
                 (record.kind == SettlementKind.REIMBURSEMENT && balance.from == null)
-        }.flatMap { balance -> balance.payments.mapNotNull { it.transactionId }.map(UUID::fromString) }
+        }.flatMap { balance -> balance.payments.filterNot { it.allocated }.mapNotNull { it.transactionId }.map(UUID::fromString) }
     }.toSet()
+
+    suspend fun depositAllocations(): Map<UUID, BigDecimal> = db.withTransaction {
+        val allocations = read().flatMap { record ->
+            record.balances.flatMap { balance ->
+                balance.payments.filter { it.allocated }.map { payment ->
+                    UUID.fromString(requireNotNull(payment.transactionId)) to
+                        (record.currency to BigDecimal.valueOf(payment.amount, settlementCurrencyScale(record.currency)))
+                }
+            }
+        }.toMap()
+        if (allocations.isEmpty()) return@withTransaction emptyMap()
+        val accounts = db.accountDao.findAll().associateBy { it.id }
+        val baseCurrency = accountCurrency(null)
+        val now = Instant.now()
+        allocations.keys.chunked(900).flatMap { db.transactionDao.findByIds(it) }.mapNotNull { row ->
+            val (currency, amount) = allocations.getValue(row.id)
+            val account = accounts[row.accountId] ?: return@mapNotNull null
+            if (account.isDeleted || row.isDeleted || row.type != TransactionType.INCOME || row.dateTime?.isAfter(now) != false ||
+                (account.currency?.takeUnless { it.isBlank() } ?: baseCurrency) != currency ||
+                !row.amount.isFinite() || BigDecimal.valueOf(row.amount) < amount
+            ) null else row.id to amount
+        }.toMap()
+    }
+
+    suspend fun createDepositBreakdown(record: Settlement) = db.withTransaction {
+        require(record.kind == SettlementKind.REIMBURSEMENT && record.transactionId == null)
+        val allocation = record.balances.first().payments.single()
+        require(allocation.allocated && allocation.amount == record.total)
+        val deposit = checkNotNull(db.transactionDao.findById(UUID.fromString(requireNotNull(allocation.transactionId))))
+        val account = checkNotNull(db.accountDao.findById(deposit.accountId))
+        require(!deposit.isDeleted && deposit.dateTime?.isAfter(Instant.now()) == false && deposit.type == TransactionType.INCOME)
+        require(!account.isDeleted && accountCurrency(account.currency) == record.currency)
+        require(settlementMinorUnits(BigDecimal.valueOf(deposit.amount), record.currency) >= allocation.amount)
+        create(record)
+    }
 
     suspend fun restore(records: List<Settlement>) = db.withTransaction {
         records.forEach(Settlement::validate)
@@ -60,7 +95,7 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
         db.withTransaction {
             val record = decode(checkNotNull(dao.find(id)))
             val balance = record.balances[balanceIndex]
-            require(payment.amount in 1..balance.outstanding)
+            require(!payment.allocated && payment.amount in 1..balance.outstanding)
             require(accountId == null || payment.transactionId == null)
             val direction = when {
                 balance.from == null -> TransactionType.EXPENSE
@@ -111,15 +146,22 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
         val linkedIds = record.balances.filter { it.to == null }
             .flatMap { it.payments }.mapNotNull { it.transactionId }.map(java.util.UUID::fromString)
         if (linkedIds.isEmpty() || includedAccounts.isEmpty()) return 0
-        val eligible = db.transactionDao.findByIds(linkedIds).filter {
-            !it.isDeleted && it.dateTime != null && it.type == com.ivy.base.model.TransactionType.INCOME &&
-                it.accountId in includedAccounts
+        val now = Instant.now()
+        val accounts = db.accountDao.findAll().associateBy { it.id }
+        val baseCurrency = accountCurrency(null)
+        val eligible = linkedIds.distinct().chunked(900).flatMap { db.transactionDao.findByIds(it) }.filter {
+            val account = accounts[it.accountId]
+            account != null && !account.isDeleted && !it.isDeleted &&
+                it.dateTime?.isAfter(now) == false && it.type == TransactionType.INCOME &&
+                it.accountId in includedAccounts &&
+                (account.currency?.takeUnless(String::isBlank) ?: baseCurrency) == record.currency
         }.associateBy { it.id.toString() }
         return record.committedMinorUnits { payment ->
             val transaction = eligible[payment.transactionId]
             transaction != null && runCatching {
-                settlementMinorUnits(java.math.BigDecimal.valueOf(transaction.amount), record.currency)
-            }.getOrNull() == payment.amount
+                val amount = settlementMinorUnits(BigDecimal.valueOf(transaction.amount), record.currency)
+                if (payment.allocated) amount >= payment.amount else amount == payment.amount
+            }.getOrDefault(false)
         }
     }
 

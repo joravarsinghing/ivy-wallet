@@ -338,7 +338,7 @@ private fun App(
         IvyIcon(
             modifier = Modifier
                 .drawColoredShadow(importType.color())
-                .size(48.dp),
+                .size(48.dp).clip(com.ivy.design.system.JvyShapes.Logo),
             icon = importType.logo(),
             tint = Color.Unspecified
         )

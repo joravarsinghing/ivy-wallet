@@ -27,6 +27,7 @@ data class HomeTimelineRequest(
     val categories: List<Category>,
     val firstActivity: LocalDate?,
     val nonPersonalCashflowIds: Set<java.util.UUID> = emptySet(),
+    val depositAllocations: Map<java.util.UUID, BigDecimal> = emptyMap(),
 )
 
 data class HomeTimelineResult(val points: List<HomeTrendPoint>, val activity: HomeRangeActivity) {
@@ -54,7 +55,11 @@ class HomeTimelineLoader @Inject constructor(
                 .filterIsInstance<Transaction>().filter {
                     it.accountId in allowedAccounts && isHomeCashFlow(it) && it.id !in request.nonPersonalCashflowIds
                 }
-            val totals = cashFlow(LegacyCalcTrnsIncomeExpenseAct.Input(transactions, request.currency, request.accounts))
+            val personal = transactions.mapNotNull { row ->
+                val allocation = request.depositAllocations[row.id]?.takeIf { row.type == TransactionType.INCOME && it <= row.amount }
+                if (allocation == null) row else (row.amount - allocation).takeIf { it.signum() > 0 }?.let { row.copy(amount = it) }
+            }
+            val totals = cashFlow(LegacyCalcTrnsIncomeExpenseAct.Input(personal, request.currency, request.accounts))
             val closing = balance(CalcWalletBalanceAct.Input(baseCurrency = request.currency, range = ClosedTimeRange.to(range.to)))
             HomeTrendPoint(bucket.displayLabel(), totals.income, totals.expense, closing,
                 isObserved = transactions.isNotEmpty(), periodIdentity = if (bucket.from == bucket.through)

@@ -1,5 +1,6 @@
 package com.ivy.goals
 
+import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -63,9 +64,12 @@ fun BoxWithConstraintsScope.GoalsScreenContent(state: GoalScreenState, modifier:
       Box(Modifier.fillMaxSize()) {
         Column(Modifier.widthIn(max = 960.dp).fillMaxSize().systemBarsPadding().align(Alignment.TopCenter)) {
             JvyScreenHeader("Goals", { onEvent(GoalsScreenEvent.Back) }, "Plan for what matters to you.") {
-                JvySectionHelp("goals", "A reservation sets aside money already in your accounts.",
-                    "Reserve AED 200 for a trip from your everyday account. The account balance stays the same.",
-                    "Check the chosen account and amount before saving.")
+                JvySectionHelp(
+                    HelpStrings.string.help_goals_title,
+                    HelpStrings.string.help_goals_body,
+                    HelpStrings.string.help_goals_example,
+                    HelpStrings.string.help_goals_why,
+                )
             }
             LazyVerticalGrid(columns = GridCells.Adaptive(if (LocalDensity.current.fontScale > 1.3f) 960.dp else 360.dp), modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = if (goals.isEmpty()) 0.dp else 24.dp, vertical = 12.dp),
@@ -80,13 +84,13 @@ fun BoxWithConstraintsScope.GoalsScreenContent(state: GoalScreenState, modifier:
                     Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 } else if (goals.isEmpty() && state.error == null) item(span = { GridItemSpan(maxLineSpan) }) {
                     JvyEmptyState("What would you like to plan for?",
-                        "A laptop, a trip, or peace of mind. Set a target, then reserve money from your accounts without creating a transfer.",
+                        "Pick something to save for, like a trip or an emergency. Set a target, then choose how much of your existing money to set aside.",
                         Icons.Outlined.Flag, actionLabel = "Create your first goal", onAction = add)
                 } else if (goals.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) { ReservedSummary(goals.sumOf { it.savedAmount }, state.baseCurrency, goals.count { it.status == GoalStatus.ACTIVE }) }
                     item(key = "goal-funding-chart", contentType = "chart", span = { GridItemSpan(maxLineSpan) }) {
                         val chart = remember(goals, state.accounts) { ContextCharts.positions("goal-funding", "How your goals compare",
-                            "Reserved as a percent of each target, not transfers or contribution history. Above 100% means more is reserved than the target. Reservations needing review have no plotted percentage.",
+                            "Each bar shows how much of a goal you have set aside. At 100%, you have set aside enough to reach the target. Use this to decide which goal needs more. A bar can be missing if the amount needs checking.",
                             goals.map { goal -> MoneyPosition(goal.name, "%", if (goal.reservationsNeedReview(state.accounts)) null else
                                 ContextCharts.percentage(ContextCharts.amount(goal.savedAmount), ContextCharts.amount(goal.targetAmount))) },
                             first = "Reserved", ink = com.ivy.base.analytics.Ink.INCOME) }

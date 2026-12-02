@@ -1,5 +1,6 @@
 package com.ivy.main.settlements
 
+import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,12 +43,13 @@ internal fun DepositBreakdownForm(
             formatDecimalMoney(BigDecimal.valueOf(amount, precision), deposit.currency, maxOf(2, precision))
         Text(deposit.title, style = JvyTypography.SectionTitle)
         Text("Bank deposit · ${display(deposit.amount)}", style = JvyTypography.AmountSmall)
-        JvyDecimalField("Reimbursement received", reimbursement, { reimbursement = it }, precision = precision)
+        com.ivy.design.system.JvyHelpNote(HelpStrings.string.help_deposit_existing)
+        JvyDecimalField("Amount paid back for expenses", reimbursement, { reimbursement = it }, precision = precision)
         OutlinedTextField(employer, { employer = it }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text("Who paid you back?") })
         OutlinedTextField(payer, { payer = it }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text("Who do you need to pay back?") },
-            supportingText = { Text("Leave blank if you paid the original cost.") })
+            supportingText = { Text("Enter the person whose card or cash you need to repay. Leave this blank if you paid the original cost.") })
         if (payer.isNotBlank()) JvyDecimalField("Amount you owe", owed, { owed = it }, precision = precision)
         if (portion != null && portion in 1..deposit.amount) {
             Text("Remaining income · ${display(deposit.amount - portion)}", style = JvyTypography.AmountSmall)

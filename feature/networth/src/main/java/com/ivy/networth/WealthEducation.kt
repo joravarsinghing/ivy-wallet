@@ -24,7 +24,8 @@ internal enum class WealthHelp(val title: String, val explanation: String, val e
     VALUE("How do I choose a value?", "Use a recent account statement, loan balance or realistic selling price. An estimate is fine to start; you can update it later. Adding or updating a value does not create income or spending in your wallet.", "Example only: use today's bank balance for savings and today's resale estimate for a car. Give the date that value was true, so earlier months are not rewritten by accident."),
     CURRENCY("One currency for your total", "Items can have different currencies. Jvy converts them into one currency so they can be added fairly. A missing exchange rate leaves the total unfinished rather than guessing.", "Example only: if 1 unit of an item's currency is worth 0.25 units of your total's currency, enter 0.25. A rate changes over time; use the date you checked it."),
     DUPLICATES("Count each thing only once", "An account you already track can be linked instead of typed in again. The same investment or debt should not appear both as an account total and as another manual item.", "Example only: if your investment account already includes all your shares, link that total OR add the individual shares — not both. Moving money into a goal is not a new asset."),
-    HISTORY("Why does my net worth change?", "Your total changes when you earn or spend, repay interest, change an item's value, or use a different exchange rate. Jvy needs observations from more than one date to show a meaningful change.", "Example only: paying 500.00 of loan principal from cash reduces cash and debt by the same amount. Net worth stays the same. Interest is a cost and reduces net worth."),
+    ACCOUNT_SIGN("Which sign means I owe money?", "Look at the balance on the Jvy account you are linking. For a debt account, pick the option that matches how that account shows the amount you owe.", "Example only: if your card shows −500 when you owe 500, pick the minus option. If it shows 500, pick the plus option. This helps Jvy count the amount as debt when working out your net worth."),
+    HISTORY("Why does my net worth change?", "Your total changes when you earn or spend, repay interest, change an item's value, or use a different exchange rate. Add values on more than one date to see how things change over time.", "Example only: paying 500.00 toward the amount borrowed using cash reduces cash and debt by the same amount. Net worth stays the same. Interest is a cost and reduces net worth."),
 }
 
 @Composable
@@ -36,12 +37,14 @@ internal fun WealthHelpButton(topic: WealthHelp) {
 
 @Composable
 internal fun WealthHelpDialog(topic: WealthHelp, close: () -> Unit) {
-    AlertDialog(onDismissRequest = close, title = { Text(topic.title) }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(topic.explanation)
-            Text(topic.example, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    androidx.compose.ui.window.Dialog(close,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        com.ivy.design.system.JvyFormDialogFrame(topic.title, close) {
+            Text(topic.explanation, style = com.ivy.design.system.JvyTypography.Body)
+            Text(topic.example, style = com.ivy.design.system.JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }, confirmButton = { TextButton(onClick = close) { Text("Got it") } })
+    }
 }
 
 @Composable

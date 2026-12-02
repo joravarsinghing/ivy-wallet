@@ -69,9 +69,9 @@ fun HomeCompactActivity(
                 planned.take(3).forEach { transaction ->
                     CompactActivityRow(transaction = transaction, baseData = baseData, hideBalance = hideBalance,
                         actionLabel = when (transaction.type) {
-                            TransactionType.INCOME -> "Get"
-                            TransactionType.EXPENSE -> "Pay"
-                            TransactionType.TRANSFER -> "Transfer"
+                            TransactionType.INCOME -> stringResource(com.ivy.ui.R.string.help_mark_received)
+                            TransactionType.EXPENSE -> stringResource(com.ivy.ui.R.string.help_mark_paid)
+                            TransactionType.TRANSFER -> stringResource(com.ivy.ui.R.string.help_mark_transferred)
                         },
                         onClick = { nav.navigateTo(EditTransactionScreen(transaction.id, transaction.type)) },
                         onAction = { onPayOrGet(transaction) },

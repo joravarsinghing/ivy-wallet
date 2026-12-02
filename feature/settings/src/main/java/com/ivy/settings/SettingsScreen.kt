@@ -1,5 +1,6 @@
 package com.ivy.settings
 
+import com.ivy.ui.R as HelpStrings
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -198,10 +199,6 @@ private fun BoxWithConstraintsScope.UI(
             com.ivy.design.system.JvyScreenHeader(stringResource(R.string.settings),
                 onBack = { nav.onBackPressed() },
             ) {
-            com.ivy.design.system.JvySectionHelp("backups",
-                    "A backup is a copy of your wallet data.",
-                    "Save a ZIP backup. To bring it back, choose Jvy Wallet from Import from and select the file.",
-                    "Review the records Jvy found before confirming the restore.")
                 val rootScreen = rootScreen()
                 Text(
                     modifier = Modifier.clickable {
@@ -238,7 +235,19 @@ private fun BoxWithConstraintsScope.UI(
         }
 
         item {
-            SettingsSectionDivider(text = stringResource(R.string.import_export))
+            Row(
+                Modifier.fillMaxWidth().padding(start = 32.dp, end = 16.dp, top = 24.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.import_export), Modifier.weight(1f),
+                    style = UI.typo.b2.style(color = UI.colors.gray, fontWeight = FontWeight.Bold))
+                com.ivy.design.system.JvySectionHelp(
+                    HelpStrings.string.help_backup_title,
+                    HelpStrings.string.help_backup_body,
+                    null,
+                    HelpStrings.string.help_backup_why,
+                )
+            }
 
             Spacer(Modifier.height(16.dp))
 
@@ -531,10 +540,7 @@ private fun BoxWithConstraintsScope.UI(
 
     DeleteModal(
         title = stringResource(R.string.delete_all_user_data_question),
-        description = stringResource(
-            R.string.delete_all_user_data_warning,
-            stringResource(R.string.your_account)
-        ),
+        description = stringResource(HelpStrings.string.help_delete_review),
         visible = deleteAllDataModalVisible,
         dismiss = { deleteAllDataModalVisible = false },
         onDelete = {
@@ -548,7 +554,7 @@ private fun BoxWithConstraintsScope.UI(
             R.string.confirm_all_userd_data_deletion,
             stringResource(R.string.all_of_your_data)
         ),
-        description = stringResource(R.string.final_deletion_warning),
+        description = stringResource(HelpStrings.string.help_delete_confirm),
         visible = deleteAllDataModalFinalVisible,
         dismiss = { deleteAllDataModalFinalVisible = false },
         onDelete = {

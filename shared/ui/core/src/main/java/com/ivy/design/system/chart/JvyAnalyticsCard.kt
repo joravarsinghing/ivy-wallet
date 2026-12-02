@@ -5,6 +5,8 @@ import com.ivy.base.analytics.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,11 +19,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.ivy.design.system.*
 import com.ivy.ui.money.formatDecimalMoney
 import java.math.BigDecimal
@@ -30,18 +35,28 @@ import kotlin.math.abs
 
 @Composable
 fun JvyAnalyticsCard(card: AnalyticsCard, modifier: Modifier = Modifier, horizontalPadding: androidx.compose.ui.unit.Dp = 24.dp,
-                     hidden: Boolean = false, compact: Boolean = false, onRecords: ((ChartValue) -> Unit)? = null) {
+                     hidden: Boolean = false, compact: Boolean = false, expandBars: Boolean = false, onRecords: ((ChartValue) -> Unit)? = null) {
     val conceal = hidden || LocalFinancialVisibility.current.hidden
     var expanded by rememberSaveable(card.id) { mutableStateOf(false) }
     var limit by rememberSaveable(card.id) { mutableIntStateOf(20) }
     var showContext by rememberSaveable(card.id) { mutableStateOf(false) }
+    val inlineBars = expandBars && card.kind == ChartKind.BARS && card.series.size == 1
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Surface(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 8.dp),
             shape = JvyShapes.Card, color = MaterialTheme.colorScheme.surfaceVariant) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(card.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { heading() })
-                if (!compact || showContext) Text(card.explanation, modifier = Modifier.widthIn(max = 640.dp), style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (compact) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AnalyticsTitle(card.title, Modifier.weight(1f))
+                        IconButton(onClick = { showContext = true }) {
+                            Icon(Icons.Outlined.Info, stringResource(com.ivy.ui.R.string.help_chart, card.title))
+                        }
+                    }
+                } else {
+                    AnalyticsTitle(card.title)
+                    Text(card.explanation, modifier = Modifier.widthIn(max = 640.dp),
+                        style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (card.series.any { s -> s.values.any { it.value != null } }) card.note?.let { Text(it, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (conceal) {
                     Text(FinancialVisibility.REDACTED, style = JvyTypography.AmountSmall, color = MaterialTheme.colorScheme.onSurface)
@@ -52,13 +67,13 @@ fun JvyAnalyticsCard(card: AnalyticsCard, modifier: Modifier = Modifier, horizon
                     ) else card.series)
                     if (card.series.none { s -> s.values.any { it.value != null } }) {
                         Box(Modifier.fillMaxWidth().heightIn(min = 176.dp), contentAlignment = Alignment.CenterStart) {
-                            Text(card.note ?: "No chartable observations yet. Your activity will appear here.", style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(card.note ?: "Your activity will appear here when there is data to show.", style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else if (card.kind == ChartKind.LINE && card.series.all { series ->
                         series.values.zipWithNext().none { (a, b) -> a.value != null && b.value != null }
                     }) {
                         Column(Modifier.fillMaxWidth().heightIn(min = 176.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Not enough consecutive observations for a trend. Latest exact amounts follow.",
+                        Text("There are gaps between the dates with values. Here are the latest amounts.",
                             style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         card.series.forEach { series -> series.values.filter { it.value != null }.takeLast(1).forEach { point ->
                             Text("${series.name} · ${point.label}", style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurface)
@@ -66,13 +81,19 @@ fun JvyAnalyticsCard(card: AnalyticsCard, modifier: Modifier = Modifier, horizon
                         } }
                         }
                     } else {
-                        AnalyticsPlot(card, compact)
+                        AnalyticsPlot(card, compact, inlineBars = inlineBars, expanded = expanded)
                         val dated = card.series.firstOrNull()?.values.orEmpty().filter { it.date != null }
                         if (dated.isNotEmpty()) Text("${dated.first().date} – ${dated.last().end}",
                             style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (card.series.any { it.values.isNotEmpty() }) JvyTextButton({ expanded = !expanded }) { Text(if (expanded) "Hide values" else "View values") }
-                    if (expanded) {
+                    if (inlineBars && card.series.single().values.size > compactBarCount &&
+                        card.series.single().values.any { it.value != null }) {
+                        JvyTextButton({ expanded = !expanded }) {
+                            Text(if (expanded) "Show fewer accounts" else "Show all accounts")
+                        }
+                    }
+                    if (!inlineBars && card.series.any { it.values.isNotEmpty() }) JvyTextButton({ expanded = !expanded }) { Text(if (expanded) "Hide values" else "View values") }
+                    if (expanded && !inlineBars) {
                         // Bounded disclosure; do not compose an entire all-history result eagerly.
                         val values = remember(card) { card.series.flatMap { series -> series.values.map { series.name to it } } }
                         values.take(limit).forEach { (name, point) ->
@@ -88,11 +109,24 @@ fun JvyAnalyticsCard(card: AnalyticsCard, modifier: Modifier = Modifier, horizon
                         if (values.size > limit) JvyTextButton({ limit += 20 }) { Text("More values") }
                     }
                 }
-                if (compact) JvyTextButton({ showContext = !showContext }) { Text(if (showContext) "Hide explanation" else "About this chart") }
             }
         }
     }
+    if (compact && showContext) {
+        val close = { showContext = false }
+        Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            JvyFormDialogFrame(card.title, close) { Text(card.explanation, style = JvyTypography.Body) }
+        }
+    }
 }
+
+@Composable
+private fun AnalyticsTitle(title: String, modifier: Modifier = Modifier) {
+    Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier.semantics { heading() })
+}
+
+private const val compactBarCount = 3
 
 private fun displayValue(value: BigDecimal, unit: String): String = when (unit) {
     "%" -> "${value.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()}%"
@@ -126,7 +160,7 @@ private fun Ink.color(palette: JvyChartPalette) = when (this) {
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun AnalyticsPlot(card: AnalyticsCard, compact: Boolean) {
+private fun AnalyticsPlot(card: AnalyticsCard, compact: Boolean, inlineBars: Boolean, expanded: Boolean) {
     if (card.kind == ChartKind.LINE) {
         val band = remember(card) { jvyLineBand(card) }
         val values = card.series.firstOrNull()?.values.orEmpty()
@@ -160,8 +194,13 @@ private fun AnalyticsPlot(card: AnalyticsCard, compact: Boolean) {
         }
         if (card.kind == ChartKind.BARS && card.series.size == 1) {
             // Horizontal bars preserve long labels and reflow at 200% text. Exact values are native text.
+            val visibleCount = when {
+                inlineBars && expanded -> Int.MAX_VALUE
+                inlineBars || compact -> compactBarCount
+                else -> 10
+            }
             card.series.forEachIndexed { index, series ->
-                series.values.take(if (compact) 3 else 10).forEach { value ->
+                series.values.take(visibleCount).forEach { value ->
                     if (compact) {
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(value.label, Modifier.weight(1f), style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurface)
@@ -182,7 +221,7 @@ private fun AnalyticsPlot(card: AnalyticsCard, compact: Boolean) {
                     })
                 }
             }
-            if (card.series.any { it.values.size > if (compact) 3 else 10 }) Text("More entries in View values.", style = JvyTypography.Supporting,
+            if (!inlineBars && card.series.any { it.values.size > visibleCount }) Text("More entries in View values.", style = JvyTypography.Supporting,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
         }

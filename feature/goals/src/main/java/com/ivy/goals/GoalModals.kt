@@ -1,5 +1,6 @@
 package com.ivy.goals
 
+import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -188,8 +189,7 @@ internal fun ReserveMoneyContent(goal: Goal, accounts: List<GoalAccount>, otherR
             }, Modifier.fillMaxWidth(), enabled = editable.isNotEmpty() && !saving) { Text(if (saving) "Saving…" else "Save reservations") }
         }
     }, closeEnabled = !saving) {
-        Text("Money stays in its account, but is excluded from Safe to Spend while reserved.",
-            style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        com.ivy.design.system.JvyHelpNote(HelpStrings.string.help_goal_account)
         if (editable.isEmpty()) Text("Add an account in ${goal.currency} in Accounts before reserving money.", style = JvyTypography.Supporting)
         editable.forEach { account ->
             Surface(shape = JvyShapes.Control, color = MaterialTheme.colorScheme.surfaceVariant) {

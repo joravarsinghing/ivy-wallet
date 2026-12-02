@@ -160,6 +160,7 @@ fun BoxWithConstraintsScope.AccountModal(
                 Spacer(Modifier.height(16.dp))
                 IvyCheckboxWithText(text = stringResource(R.string.include_account), checked = include,
                     modifier = Modifier.padding(start = 16.dp).align(Alignment.Start), enabled = editable) { if (editableNow()) include = it }
+                com.ivy.design.system.JvyHelpNote(com.ivy.ui.R.string.help_include_account, Modifier.padding(horizontal = 24.dp))
             }
         ) { if (editableNow()) amountVisible = true }
         if (modal?.forceNonZeroBalance == true) {
@@ -169,7 +170,11 @@ fun BoxWithConstraintsScope.AccountModal(
     }
     val amountId = rememberSaveable(key) { UUID.randomUUID().toString() }
     AmountModal(id = UUID.fromString(amountId), visible = amountVisible, currency = currency, initialAmount = amount,
-        showPlusMinus = true, dismiss = { amountVisible = false }) {
+        showPlusMinus = true, dismiss = { amountVisible = false },
+        Header = if (account != null) {
+            { com.ivy.design.system.JvyHelpNote(com.ivy.ui.R.string.help_adjust_balance, Modifier.padding(horizontal = 24.dp)) }
+        } else null,
+    ) {
         amountVisible = false
         if (editableNow()) {
             amount = it

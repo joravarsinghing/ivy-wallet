@@ -126,6 +126,15 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         Spacer(Modifier.height(JvySpacing.Related))
         IvyCheckboxWithText(text = stringResource(R.string.create_main_transaction), checked = createTransaction,
             modifier = Modifier.padding(horizontal = 16.dp), enabled = editable) { if (editableNow()) createTransaction = it }
+        JvyHelpNote(
+            when {
+                initial != null && modal?.createLoanRecordTransaction == true ->
+                    if (createTransaction) R.string.help_loan_account_update else R.string.help_loan_account_remove
+                createTransaction -> R.string.help_loan_account_on
+                else -> R.string.help_loan_account_off
+            },
+            Modifier.padding(horizontal = JvySpacing.PageGutter),
+        )
         if (type == LoanRecordType.DECREASE) IvyCheckboxWithText(text = stringResource(R.string.mark_as_interest), checked = interest,
             modifier = Modifier.padding(horizontal = 16.dp), enabled = editable) { if (editableNow()) interest = it }
         if (foreign && initial != null) IvyCheckboxWithText(text = stringResource(R.string.recalculate_amount_with_today_exchange_rates),

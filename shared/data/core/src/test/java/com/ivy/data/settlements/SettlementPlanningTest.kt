@@ -22,6 +22,19 @@ class SettlementPlanningTest {
         assertEquals(BigDecimal("500.00"), listOf(claim).scheduledPayments().single().amount)
     }
 
+    @Test fun aClaimCanReceivePartOfACombinedDepositAfterAnEarlierPayment() {
+        val first = claim.balances.first()
+        val combinedDepositId = UUID.randomUUID().toString()
+        val incoming = first.copy(payments = first.payments +
+            SettlementPayment(10_000L, combinedDepositId, allocated = true))
+        val updated = claim.copy(balances = listOf(incoming, claim.balances[1]))
+
+        updated.validate()
+        assertEquals(10_000L, updated.balances.first().outstanding)
+        assertEquals(40_000L, updated.committedMinorUnits { it.transactionId != null })
+        assertEquals(listOf(depositId, combinedDepositId), updated.transactionLinks)
+    }
+
     @Test fun overpaymentIsRejected() {
         val first = claim.balances.first()
         assertThrows(IllegalArgumentException::class.java) {

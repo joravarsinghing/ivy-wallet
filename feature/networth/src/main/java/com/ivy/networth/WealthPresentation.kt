@@ -40,8 +40,8 @@ internal fun WealthSummary(result: WealthResult, hidden: Boolean) {
                 WealthSummaryMetric("What I owe", result.liabilities, result.currency, hidden, true)
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Text(if (result.complete) "Your picture on ${result.asOf.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}. Not the amount available to spend."
-                else "An estimate, not a finished total. Review your accounts and add missing values or exchange rates. Unknown values stay unknown.",
+            Text(if (result.complete) "Estimated on ${result.asOf.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}. Check this over time to see how what you own and owe changes."
+                else "This is a starting estimate. Review the accounts you linked and add any missing amounts or exchange rates for a fuller picture.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val needsReview = result.lines.count { it.included && it.warning != null }
             if (needsReview > 0) Text("$needsReview estimate(s) or exchange rates need checking", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

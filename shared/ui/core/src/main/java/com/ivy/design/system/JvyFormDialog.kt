@@ -32,10 +32,11 @@ fun JvyDialogHeader(title: String?, onClose: () -> Unit, modifier: Modifier = Mo
 
 /** Bounded, IME-safe form frame. Close and submit stay outside the scrolling fields. */
 @Composable
-fun JvyFormDialogFrame(title: String, onClose: () -> Unit, footer: @Composable () -> Unit,
+fun JvyFormDialogFrame(title: String, onClose: () -> Unit, footer: (@Composable () -> Unit)? = null,
                        modifier: Modifier = Modifier,
                        bodyPadding: PaddingValues = PaddingValues(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
                        closeEnabled: Boolean = true,
+                       scrollBody: Boolean = true,
                        content: @Composable ColumnScope.() -> Unit) {
     BoxWithConstraints(modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(JvySpacing.ModalMargin), contentAlignment = Alignment.Center) {
         Surface(Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = minOf(maxHeight, 720.dp)),
@@ -44,10 +45,14 @@ fun JvyFormDialogFrame(title: String, onClose: () -> Unit, footer: @Composable (
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Column {
                 JvyDialogHeader(title, onClose, closeEnabled = closeEnabled)
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bodyPadding),
+                val body = Modifier.weight(1f, fill = false)
+                val scrollingBody = if (scrollBody) body.verticalScroll(rememberScrollState()) else body
+                Column(scrollingBody.padding(bodyPadding),
                     verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Box(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.ActionInset)) { footer() }
+                if (footer != null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Box(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.ActionInset)) { footer() }
+                }
             }
         }
     }

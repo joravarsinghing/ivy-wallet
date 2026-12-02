@@ -54,7 +54,7 @@ class AnalyticsPaparazziTest(@TestParameter window: JvyPreviewWindow) : JvyAdapt
             Box(Modifier.drawWithContent {
                 drawContent()
                 val texts = labels((view as RootForTest).semanticsOwner.unmergedRootSemanticsNode)
-                assertTrue(texts.any { it.startsWith("Not enough consecutive observations") })
+                assertTrue(texts.any { it.startsWith("There are gaps between the dates with values.") })
                 inspected = true
             }) { AnalyticsChartCard(AnalyticsCard("sparse", "Sparse history", "Unknown dates stay disconnected.", ChartKind.LINE, listOf(sparse), "AED")) }
         }

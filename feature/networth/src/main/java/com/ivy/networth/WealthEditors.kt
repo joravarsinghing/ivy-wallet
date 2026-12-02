@@ -142,7 +142,7 @@ internal fun WealthItemEditor(vm: NetWorthViewModel, existing: WealthItem?, cand
         WealthDateField("This value is from", date, { date = it })
         if (ownership != "100") Text("Your share: $ownership%. Jvy counts only your share of the full value.")
         if (source == WealthSource.ACCOUNT) {
-            HelpHeading("How does this account show a debt?", WealthHelp.DEBTS)
+            HelpHeading("How does this account show a debt?", WealthHelp.ACCOUNT_SIGN)
             listOf(BalanceConvention.ASSET to "Cash or savings · a minus balance means overdraft", BalanceConvention.NEGATIVE_OWED to "A minus balance is what I owe · e.g. −500", BalanceConvention.POSITIVE_OWED to "A plus balance is what I owe · e.g. 500 on a credit card").forEach { (c, label) ->
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { RadioButton(selected = convention == c, onClick = { convention = c }); Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium) }
             }

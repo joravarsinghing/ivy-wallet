@@ -12,6 +12,14 @@ import com.ivy.base.di.KotlinxSerializationModule
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.data.DataObserver
 import com.ivy.data.db.IvyRoomDatabase
+import com.ivy.base.model.TransactionType
+import com.ivy.data.db.entity.AccountEntity
+import com.ivy.data.db.entity.TransactionEntity
+import com.ivy.data.settlements.Settlement
+import com.ivy.data.settlements.SettlementBalance
+import com.ivy.data.settlements.SettlementKind
+import com.ivy.data.settlements.SettlementPayment
+import com.ivy.data.settlements.SettlementRepository
 import com.ivy.data.file.FileSystem
 import com.ivy.data.repository.AccountRepository
 import com.ivy.data.repository.CurrencyRepository
@@ -26,6 +34,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.math.BigDecimal
+import java.time.Instant
+import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class BackupDataUseCaseAndroidTest {
@@ -143,6 +154,36 @@ class BackupDataUseCaseAndroidTest {
         } finally {
             file.delete()
         }
+    }
+
+    @Test
+    fun partOfAnExistingDepositSettlesAClaimAndRoundTripsInBackup() = runBlocking {
+        val json = KotlinxSerializationModule.provideJson()
+        val repository = SettlementRepository(db, json)
+        val account = AccountEntity("Bank", "AED", 0)
+        db.writeAccountDao.save(account)
+        val deposit = TransactionEntity(accountId = account.id, type = TransactionType.INCOME,
+            amount = 1100.0, dateTime = Instant.parse("2026-11-30T00:00:00Z"))
+        db.writeTransactionDao.save(deposit)
+        val claim = Settlement(UUID.randomUUID().toString(), SettlementKind.REIMBURSEMENT,
+            "Fuel", "AED", 10_000L, null, listOf(SettlementBalance("Employer", null, 10_000L)), 1L)
+        repository.create(claim)
+        repository.recordPayment(claim.id, 0, SettlementPayment(10_000L, deposit.id.toString()), null)
+
+        val expected = repository.read().single()
+        org.junit.Assert.assertTrue(expected.settled)
+        org.junit.Assert.assertTrue(expected.balances.single().payments.single().allocated)
+        org.junit.Assert.assertEquals(mapOf(deposit.id to BigDecimal("100.00")), repository.depositAllocations())
+        org.junit.Assert.assertTrue(repository.nonPersonalCashflowIds().isEmpty())
+        org.junit.Assert.assertEquals(listOf(deposit), db.transactionDao.findAll())
+
+        val backup = useCase.generateJsonBackup()
+        closeDb()
+        createDb()
+        useCase.importJson(backup)
+        val restored = SettlementRepository(db, json)
+        org.junit.Assert.assertEquals(listOf(expected), restored.read())
+        org.junit.Assert.assertEquals(mapOf(deposit.id to BigDecimal("100.00")), restored.depositAllocations())
     }
 
     @Test

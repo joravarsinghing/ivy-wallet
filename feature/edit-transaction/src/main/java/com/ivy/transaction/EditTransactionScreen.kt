@@ -1,5 +1,6 @@
 package com.ivy.transaction
 
+import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -465,6 +466,17 @@ internal fun BoxWithConstraintsScope.UI(
             onEditTime = onSetTime,
         )
 
+        val moneyEffect = when {
+            screen.initialTransactionId != null && dueDate != null && !hasChanges ->
+                HelpStrings.string.help_confirm_move
+            shouldSchedule -> HelpStrings.string.help_schedule_date
+            transactionType == TransactionType.TRANSFER -> HelpStrings.string.help_transfer_own
+            else -> null
+        }
+        moneyEffect?.let {
+            com.ivy.design.system.JvyHelpNote(it, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        }
+
         if (transactionType == TransactionType.TRANSFER && customExchangeRateState.showCard) {
             Spacer(Modifier.height(12.dp))
             CustomExchangeRateCard(
@@ -541,8 +553,11 @@ internal fun BoxWithConstraintsScope.UI(
                     TransactionType.EXPENSE -> R.string.jvy_schedule_payment
                     TransactionType.TRANSFER -> R.string.jvy_schedule_transfer
                 }
-                payOrGet && transactionType == TransactionType.TRANSFER -> R.string.transfer
-                payOrGet -> if (transactionType == TransactionType.EXPENSE) R.string.pay else R.string.get
+                payOrGet -> when (transactionType) {
+                    TransactionType.INCOME -> HelpStrings.string.help_mark_received
+                    TransactionType.EXPENSE -> HelpStrings.string.help_mark_paid
+                    TransactionType.TRANSFER -> HelpStrings.string.help_mark_transferred
+                }
                 screen.initialTransactionId == null -> R.string.add
                 else -> R.string.save
             }

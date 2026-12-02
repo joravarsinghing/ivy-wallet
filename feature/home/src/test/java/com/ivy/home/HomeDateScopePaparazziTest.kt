@@ -84,7 +84,7 @@ class HomeDateScopePaparazziTest(@TestParameter window: JvyPreviewWindow) : JvyA
         }
         assertTrue(labels.indexOf("Planned payments") in 0 until labels.indexOf("Recent activity"))
         assertTrue(labels.contains("Fictional upcoming payment"))
-        assertTrue(labels.contains("Pay"))
+        assertTrue(labels.contains("Mark paid"))
         assertTrue(labels.any { it.contains("No activity in this period") })
     }
 }

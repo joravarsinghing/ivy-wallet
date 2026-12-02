@@ -83,9 +83,7 @@ data class Settlement(
         balances.forEachIndexed { index, balance ->
             if (balance.payments.any { it.allocated }) {
                 require(kind == SettlementKind.REIMBURSEMENT && index == 0 && balance.to == null)
-                require(balance.payments.size == 1)
-                val payment = balance.payments.single()
-                require(payment.transactionId != null && payment.amount == total)
+                require(balance.payments.filter { it.allocated }.all { it.transactionId != null })
             }
         }
         val links = transactionLinks

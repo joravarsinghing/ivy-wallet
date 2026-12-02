@@ -1,5 +1,7 @@
 package com.ivy.home
 
+import androidx.compose.ui.res.stringResource
+import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,8 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
-import com.ivy.wallet.ui.theme.Green
-import com.ivy.wallet.ui.theme.White
+import com.ivy.design.system.JvyFinanceColors
 import com.ivy.wallet.ui.theme.wallet.AmountCurrencyB1
 import java.math.BigDecimal
 
@@ -67,9 +69,11 @@ fun SafeToSpendCard(
     protectedBuffer: BigDecimal,
     currency: String,
     modifier: Modifier = Modifier,
+    hideBalance: Boolean = false,
 ) {
     val result = calculateSafeToSpend(balance, protectedBuffer)
-    val visualStyle = result.visualStyle()
+    val conceal = hideBalance || com.ivy.design.system.LocalFinancialVisibility.current.hidden
+    val visualStyle = (if (conceal) SafeToSpendStatus.ZERO else result.status).visualStyle()
 
     Column(
         modifier = modifier
@@ -80,22 +84,35 @@ fun SafeToSpendCard(
     ) {
         Spacer(Modifier.height(16.dp))
 
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = "Safe to spend",
-            style = UI.typo.b1.style(
-                color = visualStyle.textColor,
-                fontWeight = FontWeight.ExtraBold,
-            ),
-        )
-
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                modifier = Modifier.weight(1f),
+                text = "Safe to spend",
+                style = UI.typo.b1.style(
+                    color = visualStyle.textColor,
+                    fontWeight = FontWeight.ExtraBold,
+                ),
+            )
+            com.ivy.design.system.JvySectionHelp(
+                HelpStrings.string.help_safe_title,
+                HelpStrings.string.help_safe_body,
+                HelpStrings.string.help_safe_example,
+                HelpStrings.string.help_safe_why,
+                info = true,
+            )
+        }
         Spacer(Modifier.height(4.dp))
 
         Row(
             modifier = Modifier.padding(horizontal = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AmountCurrencyB1(
+            if (conceal) Text(com.ivy.design.system.FinancialVisibility.REDACTED,
+                style = com.ivy.design.system.JvyTypography.AmountSmall, color = visualStyle.textColor)
+            else AmountCurrencyB1(
                 amount = result.amount.toDouble(),
                 currency = currency,
                 textColor = visualStyle.amountColor,
@@ -107,19 +124,12 @@ fun SafeToSpendCard(
 
         Text(
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
-            text = result.beginnerMessage(),
+            text = stringResource(if (conceal) HelpStrings.string.help_safe_hidden else result.beginnerMessage()),
             style = UI.typo.b2.style(
                 color = visualStyle.messageColor,
                 fontWeight = FontWeight.Medium,
             ),
         )
-        androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 24.dp)) {
-            com.ivy.design.system.JvySectionHelp("safe to spend",
-                "Jvy subtracts protected amounts from your available balance.",
-                "If you have AED 500 available and AED 200 is set aside, AED 300 is safe to spend.",
-                "Open your goals or shared costs to review money you have set aside.",
-                linkLabel = "How is this calculated?")
-        }
     }
 }
 
@@ -131,11 +141,11 @@ private data class SafeToSpendVisualStyle(
 )
 
 @Composable
-private fun SafeToSpendResult.visualStyle(): SafeToSpendVisualStyle = when (status) {
+private fun SafeToSpendStatus.visualStyle(): SafeToSpendVisualStyle = when (this) {
     SafeToSpendStatus.SAFE -> SafeToSpendVisualStyle(
         background = UI.colors.medium,
         textColor = UI.colors.pureInverse,
-        amountColor = Green,
+        amountColor = JvyFinanceColors.asset(),
         messageColor = UI.colors.gray,
     )
 
@@ -147,20 +157,15 @@ private fun SafeToSpendResult.visualStyle(): SafeToSpendVisualStyle = when (stat
     )
 
     SafeToSpendStatus.BUFFER_EXCEEDED -> SafeToSpendVisualStyle(
-        background = UI.colors.red,
-        textColor = White,
-        amountColor = White,
-        messageColor = White,
+        background = UI.colors.medium,
+        textColor = UI.colors.pureInverse,
+        amountColor = MaterialTheme.colorScheme.error,
+        messageColor = UI.colors.gray,
     )
 }
 
-private fun SafeToSpendResult.beginnerMessage(): String = when (status) {
-    SafeToSpendStatus.SAFE ->
-        "You can spend this amount and still keep your protected buffer for surprises."
-
-    SafeToSpendStatus.ZERO ->
-        "Your protected buffer uses your available balance. Wait for more income before spending extra."
-
-    SafeToSpendStatus.BUFFER_EXCEEDED ->
-        "Your balance is below your protected buffer. Pause non-essential spending while you rebuild it."
+private fun SafeToSpendResult.beginnerMessage(): Int = when (status) {
+    SafeToSpendStatus.SAFE -> HelpStrings.string.help_safe_available
+    SafeToSpendStatus.ZERO -> HelpStrings.string.help_safe_zero
+    SafeToSpendStatus.BUFFER_EXCEEDED -> HelpStrings.string.help_safe_short
 }

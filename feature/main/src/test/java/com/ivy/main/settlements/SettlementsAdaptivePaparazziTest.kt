@@ -32,7 +32,7 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
     @Test fun passThroughClaim() = render {
         JvySubsectionScaffold(claim.title, {}, subtitle = "Reimbursement") {
             SettlementDetails(claim, context, false, null, {}, {}, { _, _ -> emptyList() },
-                onPay = { _, _, _, _ -> }, onSchedule = { _, _ -> }, onDelete = {}, onOpenPurchase = {})
+                onPay = { _, _, _, _ -> }, onSchedule = { _, _ -> }, onDelete = {}, onOpenTransaction = {})
         }
     }
 

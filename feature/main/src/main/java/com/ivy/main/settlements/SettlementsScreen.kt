@@ -1,5 +1,6 @@
 package com.ivy.main.settlements
 
+import com.ivy.ui.R as HelpStrings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -76,10 +77,38 @@ fun SettlementsScreen(route: SettlementsScreen) {
         onBack = back,
         backEnabled = !vm.busy || context == null,
         actions = {
-            JvySectionHelp("shared costs",
-                "Use a shared bill for costs you split. Use a reimbursement when someone agreed to cover a cost.",
-                "Dinner: split AED 120 between three people. Work paid you back: open the deposit and choose Break down deposit. Someone else paid: enter whose card or cash was used.",
-                "Open a record to see who owes money and record what was sent or received.")
+            when {
+                kind == SettlementKind.SHARED_BILL -> JvySectionHelp(
+                    HelpStrings.string.help_split_title,
+                    HelpStrings.string.help_split_body,
+                    HelpStrings.string.help_split_example,
+                    HelpStrings.string.help_split_why,
+                )
+                kind == SettlementKind.REIMBURSEMENT -> JvySectionHelp(
+                    HelpStrings.string.help_claim_title,
+                    HelpStrings.string.help_claim_body,
+                    HelpStrings.string.help_claim_example,
+                    HelpStrings.string.help_claim_why,
+                )
+                context?.deposit != null -> JvySectionHelp(
+                    HelpStrings.string.help_deposit_title,
+                    HelpStrings.string.help_deposit_body,
+                    HelpStrings.string.help_deposit_example,
+                    HelpStrings.string.help_deposit_why,
+                )
+                selected != null -> JvySectionHelp(
+                    HelpStrings.string.help_payment_title,
+                    HelpStrings.string.help_payment_body,
+                    null,
+                    HelpStrings.string.help_payment_why,
+                )
+                else -> JvySectionHelp(
+                    HelpStrings.string.help_shared_title,
+                    HelpStrings.string.help_shared_body,
+                    null,
+                    HelpStrings.string.help_shared_why,
+                )
+            }
         },
     ) {
         when {
@@ -126,11 +155,9 @@ fun SettlementsScreen(route: SettlementsScreen) {
                 onPay = { index, payment, account, done -> vm.pay(selected, index, payment, account, done) },
                 onSchedule = { index, date -> vm.schedule(selected, index, date) },
                 onDelete = { vm.delete(selected) { selectedId = null } },
-                onOpenPurchase = {
-                    val depositId = selected.balances.firstOrNull()?.payments?.firstOrNull { it.allocated }?.transactionId
-                    val id = selected.transactionId ?: depositId
-                    if (id != null) nav.navigateTo(EditTransactionScreen(UUID.fromString(id),
-                        if (depositId == null) TransactionType.EXPENSE else TransactionType.INCOME))
+                onOpenTransaction = { id ->
+                    val type = if (id == selected.transactionId) TransactionType.EXPENSE else TransactionType.INCOME
+                    nav.navigateTo(EditTransactionScreen(UUID.fromString(id), type))
                 },
             )
             else -> {
@@ -178,18 +205,14 @@ internal fun SettlementList(
                     else "See what you owe and what you’re waiting to get back.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (existing == null) {
+                    com.ivy.design.system.JvyHelpNote(HelpStrings.string.help_choose_split)
                     JvyButton({ onCreate(SettlementKind.SHARED_BILL) }, Modifier.fillMaxWidth()) { Text("Split a bill") }
+                    com.ivy.design.system.JvyHelpNote(HelpStrings.string.help_choose_claim)
                     JvyOutlinedButton({ onCreate(SettlementKind.REIMBURSEMENT) }, Modifier.fillMaxWidth()) {
                         Text("Track a reimbursement")
                     }
                 } else JvyButton({ onSelect(existing.id) }, Modifier.fillMaxWidth()) { Text("View linked record") }
             }
-        }
-        if (records.isEmpty()) item {
-            JvySectionHelp("shared costs", "Start with the person who paid.",
-                "A friend paid AED 90 for three people. Each share is AED 30.",
-                "Choose Split a bill for shared costs or Track a reimbursement for money someone agreed to cover.",
-                linkLabel = "Show me an example")
         }
         if (records.isNotEmpty()) {
             item {
@@ -274,7 +297,7 @@ internal fun SettlementForm(
         verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
         if (linkedId == null) {
             JvyOutlinedButton({ pick = true }) { Text("Link existing expense") }
-            Text("You can track this without adding anything to an account.", style = MaterialTheme.typography.bodySmall)
+            com.ivy.design.system.JvyHelpNote(HelpStrings.string.help_unlinked_bill)
         } else Text("Linked to an expense in your accounts", style = MaterialTheme.typography.labelLarge)
         Field(if (claim) "What’s the claim for?" else "Bill name", title, { title = it })
         if (linkedId == null) Field("Currency code", currency, { currency = it.uppercase().take(3) })
@@ -331,6 +354,7 @@ internal fun SettlementForm(
             if (showMore) Field("Notes", notes, { notes = it }, singleLine = false)
         }
         if (!showMore) JvyTextButton({ showMore = true }) { Text("Add notes") }
+        if (linkedId == null) com.ivy.design.system.JvyHelpNote(HelpStrings.string.help_save_settlement)
         (validation ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         JvyButton({
             validation = null
@@ -368,7 +392,7 @@ internal fun SettlementDetails(
     onPay: (Int, SettlementPayment, UUID?, () -> Unit) -> Unit,
     onSchedule: (Int, java.time.LocalDate?) -> Unit,
     onDelete: () -> Unit,
-    onOpenPurchase: () -> Unit,
+    onOpenTransaction: (String) -> Unit,
 ) {
     var index by rememberSaveable { mutableStateOf<Int?>(null) }
     var delete by rememberSaveable { mutableStateOf(false) }
@@ -384,9 +408,9 @@ internal fun SettlementDetails(
             Text("Your share: ${money(yourShare, record.currency, context.hideAmounts)}",
                 style = MaterialTheme.typography.bodyMedium)
         }
-        if (record.transactionId != null) JvyOutlinedButton(onOpenPurchase) { Text("View linked expense") }
-        val allocation = record.balances.firstOrNull()?.payments?.firstOrNull { it.allocated }
-        if (allocation != null) JvyOutlinedButton(onOpenPurchase) { Text("View bank deposit") }
+        record.transactionId?.let { id ->
+            JvyOutlinedButton({ onOpenTransaction(id) }) { Text("View linked expense") }
+        }
         if (record.kind == SettlementKind.REIMBURSEMENT && !record.submitted && !record.settled) {
             JvyButton({ onSubmit(record) }, enabled = !busy) { Text("Mark claim submitted") }
         }
@@ -402,6 +426,9 @@ internal fun SettlementDetails(
                     Text("Paid ${money(payment.amount, record.currency, context.hideAmounts)}" +
                         if (payment.transactionId == null) "" else " · Linked to an account transaction",
                         style = MaterialTheme.typography.bodySmall)
+                    if (payment.allocated) payment.transactionId?.let { id ->
+                        JvyTextButton({ onOpenTransaction(id) }) { Text("View bank deposit") }
+                    }
                 }
                 if (balance.outstanding > 0 && balance.from == null) {
                     if (scheduleIndex == i || balance.dueDate != null) {
@@ -452,6 +479,7 @@ private fun PaymentDialog(
 ) {
     var input by rememberSaveable { mutableStateOf("") }
     var linked by rememberSaveable { mutableStateOf<String?>(null) }
+    var linkedTotal by rememberSaveable { mutableStateOf<Long?>(null) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var accountId by rememberSaveable { mutableStateOf<UUID?>(null) }
     var showAccounts by remember { mutableStateOf(false) }
@@ -462,21 +490,25 @@ private fun PaymentDialog(
         balance.to == null -> TransactionType.INCOME
         else -> null
     }
+    val canUsePart = type == TransactionType.INCOME && record.kind == SettlementKind.REIMBURSEMENT
+    val maxPayment = minOf(balance.outstanding, linkedTotal ?: balance.outstanding)
     if (picking && type != null) {
         LedgerPicker(type, hide, { picking = false },
             search = { query, direction -> search(query, direction).filter {
-                it.currency == record.currency && it.amount <= balance.outstanding
+                it.currency == record.currency && (canUsePart || it.amount <= balance.outstanding)
             } },
         ) { choice ->
             linked = choice.id
             accountId = null
-            input = decimal(choice.amount, choice.currency)
+            linkedTotal = choice.amount
+            input = if (canUsePart && choice.amount > balance.outstanding) ""
+                else decimal(choice.amount, choice.currency)
             picking = false
         }
     } else Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         JvyFormDialogFrame("Record payment", onClose, closeEnabled = !busy, footer = {
             JvyButton({ amount?.let { onSave(SettlementPayment(it, linked), accountId) } }, Modifier.fillMaxWidth(),
-                enabled = !busy && amount != null && amount in 1..balance.outstanding) {
+                enabled = !busy && amount != null && amount in 1..maxPayment) {
                 Text(if (busy) "Saving…" else "Save payment")
             }
         }) {
@@ -486,6 +518,11 @@ private fun PaymentDialog(
                 JvyDecimalField("Amount paid · ${record.currency}", input, { input = it },
                     precision = settlementCurrencyScale(record.currency))
                 JvyTextButton({ input = decimal(balance.outstanding, record.currency) }) { Text("Use full balance") }
+            } else if (canUsePart) {
+                Text("Deposit total: ${money(linkedTotal ?: 0, record.currency, hide)}")
+                JvyDecimalField("Amount paid back for expenses · ${record.currency}", input, { input = it },
+                    precision = settlementCurrencyScale(record.currency))
+                Text("Jvy keeps the rest of this deposit as income.", style = JvyTypography.Supporting)
             } else Text("Linked amount: ${money(amount ?: 0, record.currency, hide)}")
             if (type != null) JvyOutlinedButton({ picking = true }) {
                 Text(if (linked == null) "Link existing transaction" else "Choose another transaction")
@@ -500,12 +537,13 @@ private fun PaymentDialog(
                         DropdownMenuItem({ Text(account.name) }, {
                             accountId = account.id
                             linked = null
+                            linkedTotal = null
                             showAccounts = false
                         })
                     }
                 }
             }
-            if (linked != null || accountId != null) JvyTextButton({ linked = null; accountId = null }) {
+            if (linked != null || accountId != null) JvyTextButton({ linked = null; linkedTotal = null; accountId = null }) {
                 Text("Track outside accounts instead")
             }
             Text(when {
@@ -513,7 +551,9 @@ private fun PaymentDialog(
                 accountId != null -> "Jvy will add this payment to the selected account."
                 else -> "This updates the balance here without creating an account transaction."
             }, style = MaterialTheme.typography.bodySmall)
-            if (amount != null && amount > balance.outstanding) Text("Enter no more than the remaining balance.",
+            if (amount != null && amount > maxPayment) Text(
+                if (maxPayment < balance.outstanding) "Enter no more than the deposit total."
+                else "Enter no more than the remaining balance.",
                 color = MaterialTheme.colorScheme.error)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }

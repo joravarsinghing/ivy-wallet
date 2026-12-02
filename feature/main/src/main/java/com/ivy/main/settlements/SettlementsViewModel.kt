@@ -82,7 +82,11 @@ internal class SettlementsViewModel @Inject constructor(
 
     suspend fun search(query: String, type: TransactionType): List<LedgerChoice> {
         val base = checkNotNull(context).currency
-        return transactions.findForSettlement(type, query.trim()).mapNotNull { choice(it, base) }
+        val linked = repository.read().flatMap { it.transactionLinks }.toSet()
+        val now = java.time.Instant.now()
+        return transactions.findForSettlement(type, query.trim())
+            .filter { it.id.toString() !in linked && it.dateTime?.isAfter(now) == false }
+            .mapNotNull { choice(it, base) }
     }
 
     private suspend fun choice(transaction: TransactionEntity, base: String): LedgerChoice? {

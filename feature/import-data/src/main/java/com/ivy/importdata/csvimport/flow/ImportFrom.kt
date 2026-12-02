@@ -1,5 +1,6 @@
 package com.ivy.importdata.csvimport.flow
 
+import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,10 +59,12 @@ fun BoxWithConstraintsScope.ImportFrom(
         stickyHeader {
             val nav = navigation()
             com.ivy.design.system.JvyScreenHeader(stringResource(R.string.import_from), { nav.onBackPressed() }) {
-                com.ivy.design.system.JvySectionHelp("import and restore",
-                    "Choose the app that created your file.",
-                    "To bring back a Jvy backup, tap Jvy Wallet and pick the ZIP or JSON file.",
-                    "Check what Jvy found on the review screen before you restore.")
+                com.ivy.design.system.JvySectionHelp(
+                    HelpStrings.string.help_import_title,
+                    HelpStrings.string.help_import_body,
+                    null,
+                    HelpStrings.string.help_import_why,
+                )
                 if (hasSkip) com.ivy.design.system.JvyTextButton(onSkip) { Text(stringResource(R.string.skip)) }
             }
         }

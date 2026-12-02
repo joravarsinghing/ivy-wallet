@@ -1,5 +1,6 @@
 package com.ivy.loans.loan
 
+import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -135,10 +136,12 @@ fun LoanPlanningContent(state: LoanScreenState, modifier: Modifier = Modifier, o
             )
     ) {
         JvyScreenHeader(stringResource(R.string.loans), onBack) {
-            com.ivy.design.system.JvySectionHelp("loans",
-                    "Loans track the total money owed. Upcoming payments track individual payments you expect.",
-                    "You lend AED 500 and receive AED 100. Record the repayment on the loan to see AED 400 remaining.",
-                    "Open a loan to review its payments and remaining balance.")
+            com.ivy.design.system.JvySectionHelp(
+                HelpStrings.string.help_loans_title,
+                HelpStrings.string.help_loans_body,
+                HelpStrings.string.help_loans_example,
+                HelpStrings.string.help_loans_why,
+            )
             if (loans.isNotEmpty()) IconButton(onClick = { onEvent(LoanScreenEvent.OnReOrderModalShow(true)) }) {
                 Icon(Icons.Outlined.Sort, stringResource(R.string.reorder))
             }

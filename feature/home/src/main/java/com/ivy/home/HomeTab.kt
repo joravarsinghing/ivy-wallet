@@ -359,7 +359,7 @@ fun HomeLazyColumn(
             androidx.compose.material3.Text(stringResource(R.string.jvy_home_today_upcoming),
                 Modifier.padding(horizontal = 24.dp), style = com.ivy.design.system.JvyTypography.SectionTitle)
                 Spacer(Modifier.height(16.dp))
-                SafeToSpendCard(balance, protectedBuffer, baseData.baseCurrency)
+                SafeToSpendCard(balance, protectedBuffer, baseData.baseCurrency, hideBalance = hideBalance)
         }
         HomeDashboardCardId.MONEY_COMING_UP -> item(key = "money-coming-up", contentType = "outlook") {
                 Spacer(Modifier.height(16.dp))

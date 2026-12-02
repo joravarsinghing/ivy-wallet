@@ -106,18 +106,18 @@ fun BoxWithConstraintsScope.AccountsContent(
                 OutlinedCard {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("A home for your everyday money", style = MaterialTheme.typography.titleMedium)
-                        Text("Add a bank account, cash wallet or card to track its balance and transactions.")
+                        com.ivy.design.system.JvyHelpNote(com.ivy.ui.R.string.help_start_account)
                     }
                 }
             }
             if (state.accountsData.isNotEmpty()) item(key = "account-balance-chart", contentType = "chart") {
                 val charts = remember(state.accountsData) { ContextCharts.positions("account-balances", "Where your everyday money is",
-                    "Current native account balances, not net worth. Excluded accounts are labelled; different currencies are never added together.",
+                    "Each bar shows how much is in one account. An account marked Excluded still appears here, but its balance is left out of your wallet total. Switch currencies to compare accounts that use the same money. This helps you see which accounts hold most of your money.",
                     state.accountsData.sortedByDescending { kotlin.math.abs(it.balance) }.map { data ->
                         MoneyPosition(data.account.name.value + if (data.account.includeInBalance) "" else " · excluded",
                             data.account.asset.code, ContextCharts.amount(data.balance))
                     }) }
-                JvyContextCharts(charts, horizontalPadding = 0.dp, hidden = state.hideBalances)
+                JvyContextCharts(charts, horizontalPadding = 0.dp, hidden = state.hideBalances, expandBars = true)
             }
             items(state.accountsData.chunked(columns), key = { it.first().account.id.value.toString() }, contentType = { "account-row" }) { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -154,7 +154,7 @@ internal fun AccountCardContent(data: AccountData, baseCurrency: String, compact
                 ItemIconSDefaultIcon(iconName = data.account.icon?.id, defaultIcon = R.drawable.ic_custom_account_s, tint = accent)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(data.account.name.value, style = MaterialTheme.typography.titleMedium)
-                    Text(if (data.account.includeInBalance) "$currency · Included in wallet" else "$currency · Excluded from wallet", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (data.account.includeInBalance) "$currency · Included in wallet" else "$currency · Left out of wallet total", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }

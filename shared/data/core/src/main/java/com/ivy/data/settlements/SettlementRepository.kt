@@ -125,8 +125,14 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
                     val account = checkNotNull(db.accountDao.findById(transaction.accountId))
                     require(!transaction.isDeleted && transaction.dateTime != null && transaction.type == direction)
                     require(!account.isDeleted && accountCurrency(account.currency) == record.currency)
-                    require(settlementMinorUnits(BigDecimal.valueOf(transaction.amount), record.currency) == payment.amount)
-                    payment
+                    val ledgerAmount = settlementMinorUnits(BigDecimal.valueOf(transaction.amount), record.currency)
+                    if (ledgerAmount == payment.amount) {
+                        payment
+                    } else {
+                        require(record.kind == SettlementKind.REIMBURSEMENT && direction == TransactionType.INCOME)
+                        require(transaction.dateTime?.isAfter(Instant.now()) == false && payment.amount < ledgerAmount)
+                        payment.copy(allocated = true)
+                    }
                 }
                 else -> payment
             }

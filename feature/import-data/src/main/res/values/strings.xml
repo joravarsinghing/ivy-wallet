@@ -37,6 +37,6 @@
     <string name="backup_review_counts">%1$d transactions · %2$d accounts · %3$d categories</string>
     <string name="backup_review_currency">Backup wallet currency: %1$s</string>
     <string name="backup_review_no_currency">The backup has no wallet currency.</string>
-    <string name="backup_review_merge">Restore merges records into this wallet. It can update matching records and restore saved settings.</string>
+    <string name="backup_review_merge">Restore adds records from this backup to your wallet. If a record matches one already in Jvy, the backup can update it. The backup can also restore saved settings.</string>
     <string name="backup_review_settlements">Saved splits and reimbursements: %1$d</string>
 </resources>

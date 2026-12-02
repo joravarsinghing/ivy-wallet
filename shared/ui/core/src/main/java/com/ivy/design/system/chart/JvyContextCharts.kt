@@ -14,7 +14,7 @@ import com.ivy.design.system.JvyShapes
 /** One useful visual per context. Different native currencies are selectable, never summed. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun JvyContextCharts(cards: List<AnalyticsCard>, modifier: Modifier = Modifier, horizontalPadding: Dp = 24.dp, hidden: Boolean = false) {
+fun JvyContextCharts(cards: List<AnalyticsCard>, modifier: Modifier = Modifier, horizontalPadding: Dp = 24.dp, hidden: Boolean = false, expandBars: Boolean = false) {
     if (cards.isEmpty()) return
     var selected by rememberSaveable(cards.first().id.substringBeforeLast('-')) { mutableStateOf(cards.first().unit) }
     val card = cards.firstOrNull { it.unit == selected } ?: cards.first()
@@ -24,6 +24,6 @@ fun JvyContextCharts(cards: List<AnalyticsCard>, modifier: Modifier = Modifier, 
             cards.forEach { choice -> FilterChip(selected = choice.id == card.id, onClick = { selected = choice.unit },
                 label = { Text(choice.unit) }, shape = JvyShapes.Control, modifier = Modifier.heightIn(min = 48.dp)) }
         }
-        JvyAnalyticsCard(card, horizontalPadding = horizontalPadding, hidden = hidden, compact = true)
+        JvyAnalyticsCard(card, horizontalPadding = horizontalPadding, hidden = hidden, compact = true, expandBars = expandBars)
     }
 }

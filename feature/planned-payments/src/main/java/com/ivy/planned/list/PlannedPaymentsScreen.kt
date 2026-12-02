@@ -1,5 +1,6 @@
 package com.ivy.planned.list
 
+import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,10 +71,12 @@ internal fun BoxWithConstraintsScope.UI(
     val hasAdditionalPayments = state.scheduledTransfers.isNotEmpty() || state.scheduledSharedPayments.isNotEmpty()
     var showForecastDetails by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     JvySubsectionScaffold(stringResource(R.string.planned_payments_inline), { nav.back() }, actions = {
-        com.ivy.design.system.JvySectionHelp("upcoming payments",
-            "Upcoming payments are money you expect to send or receive.",
-            "When AED 100 actually arrives, open the scheduled item and mark it received.",
-            "If you confirmed it by mistake, use Undo or Return to Upcoming in its menu.")
+        com.ivy.design.system.JvySectionHelp(
+            HelpStrings.string.help_upcoming_title,
+            HelpStrings.string.help_upcoming_body,
+            HelpStrings.string.help_upcoming_example,
+            HelpStrings.string.help_upcoming_why,
+        )
     }, footer = {
         if (!empty || hasAdditionalPayments) JvyPrimaryAction(stringResource(R.string.add_payment), add)
     }) {

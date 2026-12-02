@@ -1,5 +1,6 @@
 package com.ivy.search
 
+import com.ivy.ui.R as HelpStrings
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -87,10 +88,12 @@ internal fun SearchUi(
     ) {
         val nav = navigation()
         JvyScreenHeader("Transactions", { nav.back() }, horizontalPadding = com.ivy.design.system.JvySpacing.Group, actions = {
-            com.ivy.design.system.JvySectionHelp("transactions",
-                    "Search looks through your records. Filters narrow the results.",
-                    "Choose Scheduled and a date range to find payments you are expecting.",
-                    "Open a result to see its notes or update it.")
+            com.ivy.design.system.JvySectionHelp(
+                HelpStrings.string.help_transactions_title,
+                HelpStrings.string.help_transactions_body,
+                HelpStrings.string.help_transactions_example,
+                HelpStrings.string.help_transactions_why,
+            )
             TransactionAddMenu { type -> nav.navigateTo(com.ivy.navigation.EditTransactionScreen(null, type)) }
         })
 

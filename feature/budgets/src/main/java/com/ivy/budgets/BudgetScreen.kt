@@ -1,5 +1,6 @@
 package com.ivy.budgets
 
+import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -50,10 +51,12 @@ fun BudgetScreenContent(state: BudgetScreenState, modifier: Modifier = Modifier,
         Column(Modifier.widthIn(max = 960.dp).fillMaxSize().systemBarsPadding().align(Alignment.TopCenter)) {
             JvyScreenHeader(stringResource(R.string.budgets), onBack,
                 state.timeRange?.toDisplay(LocalTimeFormatter.current)) {
-            com.ivy.design.system.JvySectionHelp("budgets",
-                    "A budget is a spending limit for a period.",
-                    "With a food budget of AED 500, spending AED 120 leaves AED 380 for this period.",
-                    "Open a budget to check the dates and categories it covers.")
+            com.ivy.design.system.JvySectionHelp(
+                HelpStrings.string.help_budget_title,
+                HelpStrings.string.help_budget_body,
+                HelpStrings.string.help_budget_example,
+                HelpStrings.string.help_budget_why,
+            )
                 if (state.budgets.isNotEmpty()) IconButton(onClick = { onEvent(BudgetScreenEvent.OnReorderModalVisible(true)) }) {
                     Icon(Icons.Outlined.Sort, stringResource(R.string.reorder))
                 }
@@ -79,7 +82,7 @@ fun BudgetScreenContent(state: BudgetScreenState, modifier: Modifier = Modifier,
                     item(span = { GridItemSpan(maxLineSpan) }) { BudgetInsightCard(state.insight, state.baseCurrency, overlappingLimits = state.appBudgetMax > 0 && state.categoryBudgetsTotal > 0) }
                     item(key = "budget-usage-chart", contentType = "chart", span = { GridItemSpan(maxLineSpan) }) {
                         val chart = remember(state.budgets) { ContextCharts.positions("budget-usage", "Which budgets need attention?",
-                            "Percent of each limit used in the period above. Overlapping budgets are compared separately, never added. Above 100% is over budget; refunds can reduce usage. A zero limit has no percentage.",
+                            "Each bar shows how much of one spending limit you used on the dates above. At 100%, you have used the full limit. Above 100%, you have gone over it. Check the longest bars before spending again.",
                             state.budgets.map { item -> MoneyPosition(item.budget.name, "%",
                                 ContextCharts.percentage(ContextCharts.amount(item.spentAmount), ContextCharts.amount(item.budget.amount))) }, first = "Used",
                             ink = com.ivy.base.analytics.Ink.SPENDING) }

@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,53 +57,55 @@ internal fun MoneyComingUpCard(
             .background(UI.colors.medium, JvyShapes.Card)
             .testTag("money_coming_up_card"),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (state.status == MoneyComingUpStatus.CONTENT) {
-                        Modifier.semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-                            .clickable(role = Role.Button) { expanded = !expanded }
-                    } else Modifier
-                )
-                .padding(JvySpacing.Group),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Money coming up",
-                    style = JvyTypography.SectionTitle,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "Next 30 days",
-                    style = UI.typo.c.style(
-                        color = UI.colors.gray,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (state.status == MoneyComingUpStatus.CONTENT) {
+                            Modifier.semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                                .clickable(role = Role.Button) { expanded = !expanded }
+                        } else Modifier
+                    )
+                    .padding(JvySpacing.Group),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Money coming up",
+                        style = JvyTypography.SectionTitle,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Next 30 days",
+                        style = UI.typo.c.style(
+                            color = UI.colors.gray,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                }
+                if (state.status == MoneyComingUpStatus.CONTENT) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                        contentDescription = null,
+                    )
+                }
             }
-            if (state.status == MoneyComingUpStatus.CONTENT) {
-                Icon(
-                    imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                    contentDescription = null,
-                )
-            }
-        }
 
-        androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = JvySpacing.Group)) {
-            com.ivy.design.system.JvySectionHelp("money coming up",
-                "This is an estimate based on scheduled payments over the next 30 days.",
-                "A bill due next week changes the forecast. It changes your account balance when you record the payment.",
-                "Check Upcoming payments to review the dates and amounts.",
-                linkLabel = "How is this calculated?")
+            com.ivy.design.system.JvySectionHelp(
+                HelpStrings.string.help_forecast_title,
+                HelpStrings.string.help_forecast_body,
+                HelpStrings.string.help_forecast_example,
+                HelpStrings.string.help_forecast_why,
+                info = true,
+            )
         }
         when (state.status) {
             MoneyComingUpStatus.LOADING -> Message("Loading forecast…")
             MoneyComingUpStatus.ERROR -> Message("Money coming up is unavailable")
             MoneyComingUpStatus.EMPTY -> {
                 SummaryRow(
-                    label = "Available after goals",
+                    label = "Available after money set aside",
                     amount = state.currentAvailable,
                     currency = currency,
                     hideBalance = hideBalance,

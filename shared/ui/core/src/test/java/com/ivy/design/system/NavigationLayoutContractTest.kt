@@ -116,9 +116,10 @@ class NavigationLayoutContractTest {
     }
 
     @Test fun `customization dialogs share the bounded form host`() {
-        listOf("HomeDashboardEditorDialog.kt", "HomeTrendEditorDialog.kt").forEach { file ->
-            assertTrue(source("feature/home/src/main/java/com/ivy/home/$file").contains("JvyFormDialogFrame("))
-        }
+        val home = "feature/home/src/main/java/com/ivy/home"
+        assertTrue(source("$home/HomeDashboardEditorDialog.kt").contains("JvyReorderFrame("))
+        assertTrue(source("shared/ui/core/src/main/java/com/ivy/design/system/JvyReorder.kt").contains("JvyFormDialogFrame("))
+        assertTrue(source("$home/HomeTrendEditorDialog.kt").contains("JvyFormDialogFrame("))
         assertTrue(source("feature/networth/src/main/java/com/ivy/networth/WealthEditors.kt").contains("JvyCloseButton(close)"))
     }
 

@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -57,9 +56,7 @@ fun BudgetScreenContent(state: BudgetScreenState, modifier: Modifier = Modifier,
                 HelpStrings.string.help_budget_example,
                 HelpStrings.string.help_budget_why,
             )
-                if (state.budgets.isNotEmpty()) IconButton(onClick = { onEvent(BudgetScreenEvent.OnReorderModalVisible(true)) }) {
-                    Icon(Icons.Outlined.Sort, stringResource(R.string.reorder))
-                }
+                if (state.budgets.isNotEmpty()) com.ivy.design.system.JvyReorderButton({ onEvent(BudgetScreenEvent.OnReorderModalVisible(true)) })
             }
             LazyVerticalGrid(columns = GridCells.Adaptive(if (LocalDensity.current.fontScale > 1.3f) 960.dp else 360.dp), modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = if (state.budgets.isEmpty()) 0.dp else 24.dp, vertical = 12.dp),
@@ -101,9 +98,7 @@ fun BudgetScreenContent(state: BudgetScreenState, modifier: Modifier = Modifier,
         }
         ReorderModalSingleType(visible = state.reorderModalVisible, initialItems = state.budgets,
             dismiss = { onEvent(BudgetScreenEvent.OnReorderModalVisible(false)) },
-            onReordered = { onEvent(BudgetScreenEvent.OnReorder(it)) }) { _, item ->
-            Text(item.budget.name, Modifier.fillMaxWidth().padding(16.dp), style = MaterialTheme.typography.titleSmall)
-        }
+            onReordered = { onEvent(BudgetScreenEvent.OnReorder(it)) }) { item -> item.budget.name }
         BudgetModal(state.budgetModalData, onCreate = { onEvent(BudgetScreenEvent.OnCreateBudget(it)) },
             onEdit = { onEvent(BudgetScreenEvent.OnEditBudget(it)) }, onDelete = { onEvent(BudgetScreenEvent.OnDeleteBudget(it)) },
             saving = state.saving, saveError = state.saveError,

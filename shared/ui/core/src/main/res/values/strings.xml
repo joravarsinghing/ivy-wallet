@@ -577,4 +577,15 @@
     <string name="jvy_schedule_income">Schedule income</string>
     <string name="jvy_schedule_transfer">Schedule transfer</string>
     <string name="jvy_future_dated">Future-dated</string>
+    <string name="jvy_home_account_summary">Account summary</string>
+    <string name="jvy_home_show_all_accounts">Show all accounts</string>
+    <string name="jvy_home_show_fewer_accounts">Show fewer accounts</string>
+    <string name="jvy_move_item_up">Move %1$s up</string>
+    <string name="jvy_move_item_down">Move %1$s down</string>
+    <string name="jvy_reorder_instructions">Drag a handle or use the arrows to change the order.</string>
+    <string name="jvy_home_reorder_instructions">Choose which cards to show and use the arrows to change their order.</string>
+    <string name="jvy_edit_home">Edit Home</string>
+    <string name="jvy_restore_defaults">Restore defaults</string>
+    <string name="jvy_show_home_card">Show %1$s</string>
+    <string name="jvy_drag_reorder_item">Drag %1$s to reorder</string>
 </resources>

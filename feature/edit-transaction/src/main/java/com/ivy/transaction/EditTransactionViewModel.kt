@@ -160,6 +160,7 @@ class EditTransactionViewModel @Inject constructor(
 
     private var title: String? = null
     private lateinit var baseUserCurrency: String
+    private var titleSuggestionJob: Job? = null
     private var tagSearchJob: Job? = null
     private var startedScreen: EditTransactionScreen? = null
     private var startedEntryId: UUID? = null
@@ -888,13 +889,14 @@ class EditTransactionViewModel @Inject constructor(
         !title.isNullOrBlank() || !description.isNullOrBlank()
 
     private fun updateTitleSuggestions(title: String? = loadedTransaction().title) {
-        viewModelScope.launch {
+        titleSuggestionJob?.cancel()
+        titleSuggestions = persistentSetOf()
+        if (title.isNullOrBlank()) return
+        val categoryId = category?.id?.value
+        val accountId = account?.id
+        titleSuggestionJob = viewModelScope.launch {
             titleSuggestions = ioThread {
-                smartTitleSuggestionsLogic.suggest(
-                    title = title,
-                    categoryId = category?.id?.value,
-                    accountId = account?.id
-                )
+                smartTitleSuggestionsLogic.suggest(title, categoryId, accountId)
             }.toPersistentSet()
         }
     }

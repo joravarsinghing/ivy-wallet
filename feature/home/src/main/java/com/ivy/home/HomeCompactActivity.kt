@@ -3,8 +3,6 @@ package com.ivy.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -148,7 +146,6 @@ private fun compactHistory(history: List<TransactionHistoryItem>, maxTransaction
 }
 
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 internal fun CompactActivityRow(
     transaction: Transaction,
     baseData: AppBaseData,
@@ -173,14 +170,16 @@ internal fun CompactActivityRow(
     val time = com.ivy.design.api.LocalTimeProvider.current
     val isOverdue = transaction.dueDate?.atZone(time.getZoneId())?.toLocalDate()
         ?.isBefore(time.localDateNow()) == true
-    val stacked = LocalDensity.current.fontScale > 1.3f || actionLabel != null || amount.length > 20
+    val stacked = LocalDensity.current.fontScale > 1.3f || amount.length > 20
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .fillMaxWidth(),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier.size(30.dp).background(color, CircleShape),
                 contentAlignment = Alignment.Center,
@@ -195,28 +194,29 @@ internal fun CompactActivityRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = transaction.title?.takeIf { it.isNotBlank() } ?: "Transaction",
-                    maxLines = if (stacked) 2 else 1,
+                    maxLines = if (stacked || actionLabel != null) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                     style = UI.typo.c.style(UI.colors.pureInverse, FontWeight.Bold),
                 )
                 Text(
                     text = account?.name ?: "Account",
-                    maxLines = if (stacked) 2 else 1,
+                    maxLines = if (stacked || actionLabel != null) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                     style = UI.typo.c.style(UI.colors.gray, FontWeight.Medium),
                 )
+                if (stacked) Text(amount, Modifier.padding(top = 4.dp),
+                    style = com.ivy.design.system.JvyTypography.AmountSmall, color = amountColor)
                 if (isOverdue) Text(stringResource(R.string.overdue),
                     style = com.ivy.design.system.JvyTypography.Supporting,
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!stacked) Text(amount, style = com.ivy.design.system.JvyTypography.AmountSmall, color = amountColor)
         }
-        if (stacked) FlowRow(Modifier.fillMaxWidth().padding(start = 42.dp, top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(amount, style = com.ivy.design.system.JvyTypography.AmountSmall, color = amountColor)
-            if (actionLabel != null && onAction != null) {
-                com.ivy.design.system.JvyTextButton(onAction) { Text(actionLabel) }
-            }
+        if (actionLabel != null && onAction != null) {
+            com.ivy.design.system.JvyTextButton(
+                onClick = onAction,
+                modifier = Modifier.align(Alignment.End).padding(end = 8.dp),
+            ) { Text(actionLabel) }
         }
     }
 }

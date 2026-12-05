@@ -45,6 +45,38 @@ class HomeDateScopePaparazziTest(@TestParameter window: JvyPreviewWindow) : JvyA
         node.children.forEach { addAll(text(it)) }
     }
 
+    @Test fun `account summary uses current native balances and respects privacy`() {
+        val fixture = listOf("Bank" to "AED", "Travel" to "EUR", "Cash" to "AED", "Savings" to "AED")
+            .map { (name, currency) ->
+                com.ivy.wallet.domain.action.account.CalcAccBalanceAct.Output(
+                    com.ivy.data.model.Account(
+                        id = com.ivy.data.model.AccountId(java.util.UUID.randomUUID()),
+                        name = com.ivy.data.model.primitive.NotBlankTrimmedString.unsafe(name),
+                        asset = checkNotNull(com.ivy.data.model.primitive.AssetCode.from(currency).getOrNull()),
+                        color = com.ivy.data.model.primitive.ColorInt(0), icon = null,
+                        includeInBalance = true, orderNum = 0.0,
+                    ), BigDecimal("725.00"),
+                )
+            }
+        var labels = emptyList<String>()
+        render {
+            IvyWalletPreview(if (window.dark) Theme.DARK else Theme.LIGHT) {
+                val view = LocalView.current
+                Column(Modifier.drawWithContent {
+                    drawContent()
+                    labels = text((view as RootForTest).semanticsOwner.unmergedRootSemanticsNode)
+                }) {
+                    HomeAccountSummary(fixture, hidden = false)
+                    HomeAccountSummary(fixture, hidden = true)
+                }
+            }
+        }
+        assertTrue(labels.any { it.contains("725.00 EUR") })
+        assertEquals(3, labels.count { it.contains("725.00") })
+        assertFalse(labels.contains("Savings"))
+        assertTrue(labels.contains("Show all accounts"))
+    }
+
     @Test fun `the same explicit date scope is composed on all three cards`() {
         var labels = emptyList<String>()
         render {

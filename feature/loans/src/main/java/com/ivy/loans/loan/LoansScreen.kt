@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -103,7 +102,7 @@ private fun BoxWithConstraintsScope.UI(
         initialItems = if (state.selectedTab == LoanTab.PENDING) state.pendingLoans else state.completedLoans,
         dismiss = { onEventHandler(LoanScreenEvent.OnReOrderModalShow(false)) },
         onReordered = { onEventHandler(LoanScreenEvent.OnReordered(it)) }
-    ) { _, item -> Text(item.loan.name, Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall) }
+    ) { item -> item.loan.name }
 
     if (state.loanModalData != null) {
         LoanModal(accounts = state.accounts,
@@ -142,9 +141,7 @@ fun LoanPlanningContent(state: LoanScreenState, modifier: Modifier = Modifier, o
                 HelpStrings.string.help_loans_example,
                 HelpStrings.string.help_loans_why,
             )
-            if (loans.isNotEmpty()) IconButton(onClick = { onEvent(LoanScreenEvent.OnReOrderModalShow(true)) }) {
-                Icon(Icons.Outlined.Sort, stringResource(R.string.reorder))
-            }
+            if (loans.isNotEmpty()) com.ivy.design.system.JvyReorderButton({ onEvent(LoanScreenEvent.OnReOrderModalShow(true)) })
         }
         LoanTabControls(state.selectedTab) { onEvent(LoanScreenEvent.OnTabChanged(it)) }
         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())

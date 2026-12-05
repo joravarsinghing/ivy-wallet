@@ -38,7 +38,7 @@
     <string name="help_backup_body">Export a Jvy backup and keep the ZIP somewhere private that you can reach from your next phone. To bring it back, tap Import from, then Jvy Wallet.</string>
     <string name="help_backup_why">A backup helps you recover your records if your phone is lost or replaced.</string>
     <string name="help_split_title">How do I split this bill?</string>
-    <string name="help_split_body">Enter the bill total, who paid, and who shared it with you. Jvy splits it evenly unless you enter exact shares. If you already entered the expense, tap Link existing expense.</string>
+    <string name="help_split_body">Enter the bill total and everyone who shared it. Mark yourself as Me, then choose who paid from the list. Jvy splits it evenly unless you enter exact shares. If you already entered the expense, tap Link existing expense.</string>
     <string name="help_split_example">You paid 120.00 AED for dinner with two friends. Each friend owes you 40.00 AED.</string>
     <string name="help_split_why">See who still owes you without adding a second copy of the expense.</string>
     <string name="help_claim_title">How do I track money I’ll get back?</string>

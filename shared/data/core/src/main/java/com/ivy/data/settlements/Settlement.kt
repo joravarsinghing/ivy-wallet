@@ -24,6 +24,9 @@ data class SettlementBalance(
 }
 
 @Serializable
+data class SettlementShare(val person: String?, val amount: Long)
+
+@Serializable
 data class Settlement(
     val id: String,
     val kind: SettlementKind,
@@ -37,6 +40,11 @@ data class Settlement(
     val tagIds: Set<String> = emptySet(),
     val transactionId: String? = null,
     val submitted: Boolean = false,
+    val selfName: String? = null,
+    val splitShares: List<SettlementShare> = emptyList(),
+    val categoryId: String? = null,
+    val merchant: String? = null,
+    val expenseDate: String? = null,
 ) {
     val settled: Boolean get() = balances.all { it.outstanding == 0L }
 
@@ -48,6 +56,8 @@ data class Settlement(
         require(UUID.fromString(id).toString() == id)
         require(title.isNotBlank() && total > 0 && balances.isNotEmpty())
         settlementCurrencyScale(currency)
+        expenseDate?.let(java.time.LocalDate::parse)
+        categoryId?.let { require(UUID.fromString(it).toString() == it) }
         require(payer == null || payer.isNotBlank())
         require(balances.all { it.from?.isNotBlank() != false && it.to?.isNotBlank() != false })
         when (kind) {
@@ -85,6 +95,18 @@ data class Settlement(
                 require(kind == SettlementKind.REIMBURSEMENT && index == 0 && balance.to == null)
                 require(balance.payments.filter { it.allocated }.all { it.transactionId != null })
             }
+        }
+        if (splitShares.isNotEmpty()) {
+            require(kind == SettlementKind.SHARED_BILL && splitShares.count { it.person == null } == 1)
+            require(splitShares.all { it.person?.isNotBlank() != false })
+            require(splitShares.map { it.person?.lowercase() }.distinct().size == splitShares.size)
+            require(splitShares.any { it.person == payer })
+            require(splitShares.fold(total) { left, share ->
+                require(share.amount in 0..left)
+                left - share.amount
+            } == 0L)
+            require(splitShares.filter { it.person != payer && it.amount > 0 }
+                .map { it.person to it.amount }.toMap() == balances.associate { it.from to it.amount })
         }
         val links = transactionLinks
         require(links.size == links.toSet().size)

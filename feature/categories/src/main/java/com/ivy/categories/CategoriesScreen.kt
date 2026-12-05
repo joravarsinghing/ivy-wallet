@@ -76,7 +76,7 @@ import com.ivy.wallet.ui.theme.components.BalanceRow
 import com.ivy.wallet.ui.theme.components.CircleButtonFilled
 import com.ivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.ivy.wallet.ui.theme.components.IvyIcon
-import com.ivy.wallet.ui.theme.components.ReorderButton
+import com.ivy.design.system.JvyReorderButton
 import com.ivy.wallet.ui.theme.components.ReorderModalSingleType
 import com.ivy.wallet.ui.theme.findContrastTextColor
 import com.ivy.wallet.ui.theme.modal.IvyModal
@@ -128,7 +128,7 @@ private fun BoxWithConstraintsScope.UI(
         CircleButtonFilled(icon = R.drawable.ic_sort_by_alpha_24,
             onClick = { onEvent(CategoriesScreenEvent.OnSortOrderModalVisible(visible = true)) }, clickAreaPadding = 12.dp)
         Spacer(Modifier.width(8.dp))
-        ReorderButton { onEvent(CategoriesScreenEvent.OnReorderModalVisible(true)) }
+        JvyReorderButton({ onEvent(CategoriesScreenEvent.OnReorderModalVisible(true)) })
     }, footer = {
         com.ivy.design.system.JvyPrimaryAction(stringResource(R.string.add_category), {
             onEvent(CategoriesScreenEvent.OnCategoryModalVisible(CategoryModalData(category = null)))
@@ -180,19 +180,7 @@ private fun BoxWithConstraintsScope.UI(
         onReordered = {
             onEvent(CategoriesScreenEvent.OnReorder(it))
         }
-    ) { _, item ->
-        Text(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 24.dp)
-                .padding(vertical = 8.dp),
-            text = item.category.name.value,
-            style = UI.typo.b1.style(
-                color = item.category.color.value.toComposeColor(),
-                fontWeight = FontWeight.Bold
-            )
-        )
-    }
+    ) { item -> item.category.name.value }
 
     CategoryModal(
         modal = state.categoryModalData,

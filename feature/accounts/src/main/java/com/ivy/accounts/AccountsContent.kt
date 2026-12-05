@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -85,9 +84,8 @@ fun BoxWithConstraintsScope.AccountsContent(
                         Text(stringResource(R.string.accounts), style = MaterialTheme.typography.headlineMedium)
                         Text("Your everyday money, in one place", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = { onEvent(AccountsEvent.OnReorderModalVisible(true)) }, enabled = state.accountsData.size > 1) {
-                        Icon(Icons.Outlined.SwapVert, "Reorder accounts")
-                    }
+                    com.ivy.design.system.JvyReorderButton(
+                        { onEvent(AccountsEvent.OnReorderModalVisible(true)) }, enabled = state.accountsData.size > 1)
                 }
             }
             if (!state.hideTotalBalance) item(key = "totals", contentType = "totals") {
@@ -132,9 +130,7 @@ fun BoxWithConstraintsScope.AccountsContent(
         }
     ReorderModalSingleType(visible = state.reorderVisible, initialItems = state.accountsData,
         dismiss = { onEvent(AccountsEvent.OnReorderModalVisible(false)) },
-        onReordered = { onEvent(AccountsEvent.OnReorder(it)) }) { _, item ->
-        Text(item.account.name.value, Modifier.fillMaxWidth().padding(end = 24.dp, top = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium)
-    }
+        onReordered = { onEvent(AccountsEvent.OnReorder(it)) }) { item -> item.account.name.value }
 }
 
 @Composable

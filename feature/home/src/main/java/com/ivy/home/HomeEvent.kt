@@ -41,8 +41,6 @@ sealed interface HomeEvent {
 
     data object OpenDashboardEditor : HomeEvent
     data object CloseDashboardEditor : HomeEvent
-    data class ToggleDashboardCard(val card: HomeDashboardCardId) : HomeEvent
-    data object RestoreDashboardDefaults : HomeEvent
-    data class MoveDashboardCard(val card: HomeDashboardCardId, val offset: Int) : HomeEvent
+    data class SaveDashboard(val order: List<HomeDashboardCardId>, val visibleCards: Set<HomeDashboardCardId>) : HomeEvent
     data object OpenSavedReports : HomeEvent
 }

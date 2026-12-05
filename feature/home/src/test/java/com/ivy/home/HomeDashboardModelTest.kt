@@ -13,6 +13,7 @@ class HomeDashboardModelTest {
                 HomeDashboardCardId.MONEY_TRENDS,
                 HomeDashboardCardId.SPENDING_BREAKDOWN,
                 HomeDashboardCardId.RECENT_ACTIVITY,
+                HomeDashboardCardId.ACCOUNT_SUMMARY,
                 HomeDashboardCardId.SAFE_TO_SPEND,
                 HomeDashboardCardId.MONEY_COMING_UP,
                 HomeDashboardCardId.SAVED_REPORTS,

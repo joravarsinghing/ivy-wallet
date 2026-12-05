@@ -1,0 +1,68 @@
+package com.ivy.home
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.ivy.design.system.*
+import com.ivy.navigation.TransactionsScreen
+import com.ivy.navigation.navigation
+import com.ivy.ui.R
+import com.ivy.ui.money.formatDecimalMoney
+import com.ivy.wallet.domain.action.account.CalcAccBalanceAct
+import com.ivy.wallet.domain.data.IvyCurrency
+import com.ivy.wallet.ui.theme.components.ItemIconSDefaultIcon
+
+@Composable
+internal fun HomeAccountSummary(accounts: List<CalcAccBalanceAct.Output>, hidden: Boolean) {
+    val nav = navigation()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val visible = if (expanded) accounts else accounts.take(3)
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = 8.dp),
+        shape = JvyShapes.Card,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column {
+            Text(stringResource(R.string.jvy_home_account_summary),
+                Modifier.padding(start = JvySpacing.Group, top = JvySpacing.Group, bottom = 4.dp),
+                style = JvyTypography.SectionTitle)
+            visible.forEach { (account, balance) ->
+                val currency = account.asset.code
+                val amount = if (hidden) FinancialVisibility.REDACTED else financialText(
+                    formatDecimalMoney(balance, currency, maxOf(2, IvyCurrency.getDecimalPlaces(currency)))
+                )
+                val stacked = LocalDensity.current.fontScale > 1.3f || amount.length > 20
+                Row(
+                    Modifier.fillMaxWidth().clickable {
+                        nav.navigateTo(TransactionsScreen(accountId = account.id.value, categoryId = null))
+                    }.heightIn(min = JvySpacing.TouchTarget)
+                        .padding(horizontal = JvySpacing.Group, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ItemIconSDefaultIcon(iconName = account.icon?.id, defaultIcon = R.drawable.ic_custom_account_s,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f)) {
+                        Text(account.name.value, style = MaterialTheme.typography.titleSmall)
+                        if (stacked) Text(amount, style = JvyTypography.AmountSmall)
+                    }
+                    if (!stacked) Text(amount, style = JvyTypography.AmountSmall)
+                }
+            }
+            if (accounts.size > 3) {
+                JvyTextButton({ expanded = !expanded }, Modifier.padding(horizontal = 8.dp)) {
+                    Text(stringResource(if (expanded) R.string.jvy_home_show_fewer_accounts else R.string.jvy_home_show_all_accounts))
+                }
+            }
+        }
+    }
+}

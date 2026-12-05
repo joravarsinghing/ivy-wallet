@@ -2,6 +2,10 @@ package com.ivy.wallet.ui.edit.core
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,11 +56,21 @@ fun ColumnScope.Title(
     onNext: () -> Unit,
 ) {
     var titleFocused by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
+    var keyboardWasVisible by remember { mutableStateOf(false) }
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    LaunchedEffect(keyboardVisible) {
+        if (keyboardWasVisible && !keyboardVisible) typing = false
+        keyboardWasVisible = keyboardVisible
+    }
     IvyTitleTextField(
         modifier = Modifier
             .padding(horizontal = JvySpacing.PageGutter)
             .focusRequester(titleFocus)
-            .onFocusChanged { titleFocused = it.isFocused },
+            .onFocusChanged {
+                titleFocused = it.isFocused
+                if (!it.isFocused) typing = false
+            },
         dividerModifier = Modifier
             .padding(horizontal = 24.dp),
         value = titleTextFieldValue,
@@ -73,18 +87,24 @@ fun ColumnScope.Title(
         ),
         keyboardActions = KeyboardActions(
             onNext = {
+                typing = false
                 onNext()
             }
         )
     ) {
+        val changed = it.text != titleTextFieldValue.text
         setTitleTextFieldValue(it)
-        onTitleChanged(it.text)
+        if (changed) {
+            typing = it.text.isNotBlank()
+            onTitleChanged(it.text)
+        }
     }
 
     val coroutineScope = rememberCoroutineScope()
     Suggestions(
-        suggestions = if (titleFocused) suggestions - titleTextFieldValue.text else emptySet(),
+        suggestions = if (titleFocused && typing) suggestions else emptySet(),
     ) { suggestion ->
+        typing = false
         setTitleTextFieldValue(selectEndTextFieldValue(suggestion))
         onTitleChanged(suggestion)
 

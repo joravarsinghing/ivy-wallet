@@ -34,21 +34,8 @@ data class TimePeriod(
          * 3. startDateOfMonth = 10, today = Nov. 10
          * return Nov. 10 - Dec. 9
          */
-        fun currentMonth(startDayOfMonth: Int): TimePeriod {
-            val dateNowUTC = dateNowUTC()
-            val dayToday = dateNowUTC.dayOfMonth
-
-            // Examples month = Nov. startDate = 7; Period = from Nov (7) till Dec (6)
-            // => new period starts if today => startDayOfMonth
-            val newPeriodStarted = dayToday >= startDayOfMonth
-
-            val periodDate = if (newPeriodStarted) {
-                // new monthly period has already started then observe it => current month
-                dateNowUTC
-            } else {
-                // new monthly period hasn't yet started then observe the ongoing one => previous month
-                dateNowUTC.minusMonths(1)
-            }
+        fun currentMonth(startDayOfMonth: Int, today: LocalDate = dateNowUTC()): TimePeriod {
+            val periodDate = currentBudgetCycleMonth(today, startDayOfMonth)
 
             return TimePeriod(
                 month = Month.fromMonthValue(
@@ -212,4 +199,9 @@ data class TimePeriod(
             month.name
         }
     }
+}
+
+internal fun currentBudgetCycleMonth(today: LocalDate, startDayOfMonth: Int): LocalDate {
+    val start = startDayOfMonth.coerceIn(1, today.lengthOfMonth())
+    return if (today.dayOfMonth >= start) today else today.minusMonths(1)
 }

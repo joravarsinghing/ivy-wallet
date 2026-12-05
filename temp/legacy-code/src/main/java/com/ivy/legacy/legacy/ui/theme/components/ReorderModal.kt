@@ -6,11 +6,7 @@ import android.view.ViewGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -29,10 +25,13 @@ import androidx.recyclerview.widget.RecyclerView
 import com.ivy.design.l0_system.UI
 import com.ivy.legacy.utils.numberBetween
 import com.ivy.legacy.utils.swap
+import com.ivy.design.system.JvyReorderFrame
+import com.ivy.design.system.JvyReorderRow
+import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyTypography
+import androidx.compose.material3.MaterialTheme
 import com.ivy.ui.R
 import com.ivy.wallet.domain.data.Reorderable
-import com.ivy.design.system.JvyButton
-import com.ivy.design.system.JvyFormDialogFrame
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
 @Suppress("UNCHECKED_CAST", "ParameterNaming")
@@ -43,7 +42,7 @@ fun <T : Reorderable> BoxScope.ReorderModalSingleType(
     dismiss: () -> Unit,
     onUpdateItemOrderNum: (item: T, newOrderNum: Double) -> Unit = { _, _ -> },
     onReordered: ((List<T>) -> Unit)? = null,
-    ItemContent: @Composable (Int, T) -> Unit
+    itemLabel: (T) -> String
 ) {
     ReorderModal<T>(
         visible = visible,
@@ -57,9 +56,7 @@ fun <T : Reorderable> BoxScope.ReorderModalSingleType(
                 listAny as? List<T> ?: error("List<T> cast exception.")
             )
         },
-        ItemContent = { index, itemAny ->
-            ItemContent(index, itemAny as T)
-        }
+        itemLabel = { itemLabel(it as T) }
     )
 }
 
@@ -76,7 +73,7 @@ fun <T : Reorderable> BoxScope.ReorderModal(
         newOrderNum: Double
     ) -> Unit = { _, _, _ -> },
     onReordered: ((List<Any>) -> Unit)? = null,
-    ItemContent: @Composable RowScope.(Int, Any) -> Unit
+    itemLabel: (Any) -> String
 ) {
     if (!visible) return
 
@@ -84,24 +81,21 @@ fun <T : Reorderable> BoxScope.ReorderModal(
     val orderNumUpdates = remember { mutableMapOf<T, Double>() }
 
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        JvyFormDialogFrame(
+        JvyReorderFrame(
             title = stringResource(R.string.reorder),
             onClose = dismiss,
             scrollBody = false,
-            bodyPadding = PaddingValues(),
-            footer = {
-                JvyButton(
-                    onClick = {
-                        orderNumUpdates.forEach { (item, newOrderNum) ->
-                            onUpdateItemOrderNum(items, item, newOrderNum)
-                        }
-                        onReordered?.invoke(items)
-                        dismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("reorder_done"),
-                ) { Text(stringResource(R.string.save)) }
+            onSave = {
+                orderNumUpdates.forEach { (item, newOrderNum) ->
+                    onUpdateItemOrderNum(items, item, newOrderNum)
+                }
+                onReordered?.invoke(items)
+                dismiss()
             },
         ) {
+            Text(stringResource(R.string.jvy_reorder_instructions),
+                Modifier.padding(horizontal = JvySpacing.PageGutter), style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             val colorMedium = UI.colors.medium
             AndroidView(
                 modifier = Modifier.fillMaxWidth(),
@@ -110,7 +104,7 @@ fun <T : Reorderable> BoxScope.ReorderModal(
                         val itemTouchHelper = itemTouchHelper<T>(colorMedium = colorMedium)
                         adapter = Adapter<T>(
                             itemTouchHelper = itemTouchHelper,
-                            ItemContent = ItemContent,
+                            itemLabel = itemLabel,
                             addItemOrderNumUpdate = { item, newOrderNum ->
                                 orderNumUpdates[item] = newOrderNum
                             },
@@ -130,7 +124,7 @@ fun <T : Reorderable> BoxScope.ReorderModal(
 @Suppress("UNCHECKED_CAST")
 private class Adapter<T : Reorderable>(
     private val itemTouchHelper: ItemTouchHelper,
-    private val ItemContent: @Composable RowScope.(Int, Any) -> Unit,
+    private val itemLabel: (Any) -> String,
     private val addItemOrderNumUpdate: (item: T, orderNum: Double) -> Unit,
     private val onReorderInternalList: (List<Any>) -> Unit
 ) : RecyclerView.Adapter<Adapter<T>.ItemViewHolder>() {
@@ -183,61 +177,40 @@ private class Adapter<T : Reorderable>(
     override fun onBindViewHolder(holder: ItemViewHolder, position: Int) {
         holder.display(
             item = data[position],
-            ItemContent = ItemContent,
+            itemLabel = itemLabel,
             position = position
         )
     }
 
     override fun getItemCount() = data.size
 
-    inner class ItemViewHolder(
-        itemView: View,
-    ) : RecyclerView.ViewHolder(itemView) {
-
-        fun display(
-            item: Any,
-            ItemContent: @Composable RowScope.(Int, Any) -> Unit,
-            position: Int
-        ) {
+    inner class ItemViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        fun display(item: Any, itemLabel: (Any) -> String, position: Int) {
             (itemView as ComposeView).setContent {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                val label = itemLabel(item)
+                JvyReorderRow(
+                    label = label,
+                    canMoveUp = item is Reorderable && data.getOrNull(position - 1) is Reorderable,
+                    canMoveDown = item is Reorderable && data.getOrNull(position + 1) is Reorderable,
+                    onMove = { delta -> moveBy(bindingAdapterPosition, delta) },
+                    leading = if (item is Reorderable) {
+                        {
+                            IvyIcon(
+                                modifier = Modifier.size(JvySpacing.TouchTarget)
+                                    .pointerInput(Unit) {
+                                        detectTapGestures(onPress = { itemTouchHelper.startDrag(this@ItemViewHolder) })
+                                    }
+                                    .testTag("reorder_drag_handle")
+                                    .padding(10.dp),
+                                contentDescription = stringResource(R.string.jvy_drag_reorder_item, label),
+                                icon = R.drawable.ic_drag_handle,
+                                tint = UI.colors.gray,
+                            )
+                        }
+                    } else null,
                 ) {
-                    if (item as? T != null) {
-                        Spacer(Modifier.width(24.dp))
-
-                        IvyIcon(
-                            modifier = Modifier
-                                .pointerInput(Unit) {
-                                    detectTapGestures(
-                                        onPress = {
-                                            itemTouchHelper.startDrag(this@ItemViewHolder)
-                                        }
-                                    )
-                                }
-                                .testTag("reorder_drag_handle"),
-                            icon = R.drawable.ic_drag_handle,
-                            tint = UI.colors.gray,
-                            contentDescription = "Drag to reorder item ${position + 1}"
-                        )
-
-                        Spacer(Modifier.width(4.dp))
-                    }
-
-                    Row(Modifier.weight(1f)) { ItemContent(bindingAdapterPosition, item) }
-                    if (item is Reorderable) Column {
-                        androidx.compose.material3.IconButton(
-                            onClick = { moveBy(bindingAdapterPosition, -1) },
-                            enabled = position > 0 && data.getOrNull(position - 1) is Reorderable) {
-                            androidx.compose.material3.Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.jvy_move_up))
-                        }
-                        androidx.compose.material3.IconButton(
-                            onClick = { moveBy(bindingAdapterPosition, 1) },
-                            enabled = position < data.lastIndex && data.getOrNull(position + 1) is Reorderable) {
-                            androidx.compose.material3.Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.jvy_move_down))
-                        }
-                    }
+                    Text(label, Modifier.padding(vertical = JvySpacing.Related), style = MaterialTheme.typography.titleSmall,
+                        color = UI.colors.pureInverse)
                 }
             }
         }
@@ -309,6 +282,7 @@ private fun <T : Reorderable> itemTouchHelper(
             val adapter = recyclerView.adapter<T>()
             if (movedItem != null && finalTo != null) {
                 adapter.onItemMoved(movedItem!!, finalTo!!)
+                recyclerView.post { adapter.notifyItemRangeChanged(0, adapter.itemCount) }
             }
             adapter.onReorderInternalList()
 
@@ -322,19 +296,6 @@ private fun <T : Reorderable> itemTouchHelper(
 @Suppress("UNCHECKED_CAST")
 private fun <T : Reorderable> RecyclerView.adapter() = adapter as? Adapter<T>
     ?: error("Adapter not set or wrong adapter set to recyclerview.")
-
-@Composable
-fun ReorderButton(
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    CircleButtonFilled(
-        modifier = modifier
-            .testTag("reorder_button"),
-        icon = R.drawable.ic_reorder,
-        onClick = onClick
-    )
-}
 
 @Suppress("UNCHECKED_CAST")
 private fun <T : Reorderable> calculateOrderNum(

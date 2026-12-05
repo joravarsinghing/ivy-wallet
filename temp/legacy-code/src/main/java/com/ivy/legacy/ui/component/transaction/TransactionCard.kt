@@ -22,12 +22,17 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import com.ivy.design.system.JvyTypography
+import com.ivy.design.system.JvySpacing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
@@ -52,8 +57,6 @@ import com.ivy.design.api.LocalTimeProvider
 import com.ivy.design.l0_system.BlueLight
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
-import com.ivy.design.l1_buildingBlocks.IvyText
-import com.ivy.design.l1_buildingBlocks.SpacerHor
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.data.AppBaseData
 import com.ivy.legacy.datamodel.Account
@@ -114,14 +117,14 @@ fun TransactionCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .padding(top = 12.dp)
+            .padding(top = 6.dp)
             .clip(UI.shapes.r4)
             .clickable {
                 if (baseData.accounts.find { it.id == transaction.accountId } != null) {
                     onClick(transaction)
                 }
             }
-            .background(UI.colors.medium, UI.shapes.r4)
+            .background(MaterialTheme.colorScheme.surfaceVariant, UI.shapes.r4)
             .testTag("transaction_card")
     ) {
         // TODO: Optimize this
@@ -133,93 +136,70 @@ fun TransactionCard(
             baseData.accounts.find { it.id == transaction.toAccountId }?.currency
                 ?: baseData.baseCurrency
 
-        Spacer(Modifier.height(20.dp))
-
-        TransactionHeaderRow(
-            transaction = transaction,
-            categories = baseData.categories,
-            accounts = baseData.accounts,
-            shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions
-        )
-
-        val now = LocalTimeProvider.current.utcNow()
-        if (transaction.dateTime?.isAfter(now) == true) {
-            Text(stringResource(R.string.jvy_future_dated),
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                style = com.ivy.design.system.JvyTypography.Supporting)
-        }
-        if (transaction.dueDate != null) {
-            Spacer(Modifier.height(12.dp))
-            val timeFormatter = LocalTimeFormatter.current
-            val timeProvider = LocalTimeProvider.current
-            Text(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                text = stringResource(
-                    R.string.due_on,
-                    with(timeFormatter) {
-                        transaction.dueDate!!.formatLocal(
-                            TimeFormatter.Style.DateOnly(
-                                includeWeekDay = true
-                            )
-                        )
-                    }
-                ).uppercase(),
-                style = UI.typo.nC.style(
-                    color = if (transaction.dueDate!!.isAfter(timeProvider.utcNow())) {
-                        Orange
-                    } else {
-                        UI.colors.gray
-                    },
-                    fontWeight = FontWeight.Bold
-                )
-            )
-        }
-
-        if (transaction.title.isNotNullOrBlank()) {
-            Spacer(
-                Modifier.height(
-                    if (transaction.dueDate != null) 8.dp else 12.dp
-                )
-            )
-            Text(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                text = transaction.title!!,
-                style = UI.typo.b1.style(
-                    fontWeight = FontWeight.ExtraBold,
-                    color = UI.colors.pureInverse
-                )
-            )
-        }
-
         val description = getTransactionDescription(transaction)
-        if (!description.isNullOrBlank()) {
-            Spacer(Modifier.height(if (transaction.title.isNotNullOrBlank()) 4.dp else 8.dp))
-            Text(
-                text = description,
-                modifier = Modifier.padding(horizontal = 24.dp),
-                style = UI.typo.nC.style(
-                    color = UI.colors.gray,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+        val title = transaction.title?.takeIf(String::isNotBlank)
+        val typeLabel = stringResource(when (transaction.type) {
+            TransactionType.INCOME -> R.string.income
+            TransactionType.EXPENSE -> R.string.expense
+            TransactionType.TRANSFER -> R.string.transfer
+        })
+        val primary = title ?: description ?: typeLabel
+        val now = LocalTimeProvider.current.utcNow()
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group, vertical = 8.dp)) {
+            val amountText = com.ivy.design.system.financialText(
+                "${transaction.amount.toDouble().format(transactionCurrency)} $transactionCurrency"
             )
+            val stacked = maxWidth < 280.dp || LocalDensity.current.fontScale > 1.3f || amountText.length > 20
+            val amountColor = when (transaction.type) {
+                TransactionType.INCOME -> com.ivy.design.system.JvyFinanceColors.asset()
+                TransactionType.EXPENSE -> MaterialTheme.colorScheme.error
+                TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IvyIcon(
+                    modifier = Modifier.size(32.dp)
+                        .background(when (transaction.type) {
+                            TransactionType.INCOME -> MaterialTheme.colorScheme.secondaryContainer
+                            TransactionType.EXPENSE -> MaterialTheme.colorScheme.errorContainer
+                            TransactionType.TRANSFER -> MaterialTheme.colorScheme.surfaceVariant
+                        }, CircleShape),
+                    icon = when (transaction.type) {
+                        TransactionType.INCOME -> R.drawable.ic_income
+                        TransactionType.EXPENSE -> R.drawable.ic_expense
+                        TransactionType.TRANSFER -> R.drawable.ic_transfer
+                    },
+                    tint = amountColor,
+                    contentDescription = typeLabel,
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(primary, style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface, maxLines = if (stacked) 2 else 1,
+                        overflow = TextOverflow.Ellipsis)
+                    if (stacked) Text(amountText, style = JvyTypography.AmountSmall, color = amountColor)
+                }
+                if (!stacked) Text(amountText, style = JvyTypography.AmountSmall, color = amountColor)
+            }
         }
 
-        if (transaction.dueDate != null) {
-            Spacer(Modifier.height(12.dp))
-        } else {
-            Spacer(Modifier.height(16.dp))
+        if (title != null && !description.isNullOrBlank()) {
+            Text(description, Modifier.padding(horizontal = JvySpacing.Group),
+                style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (transaction.dateTime?.isAfter(now) == true) {
+            Text(stringResource(R.string.jvy_future_dated), Modifier.padding(horizontal = JvySpacing.Group),
+                style = JvyTypography.Supporting)
+        }
+        transaction.dueDate?.let { dueDate ->
+            val timeFormatter = LocalTimeFormatter.current
+            Text(stringResource(R.string.due_on, with(timeFormatter) {
+                dueDate.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = true))
+            }), Modifier.padding(horizontal = JvySpacing.Group), style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-        TypeAmountCurrency(
-            transactionType = transaction.type,
-            dueDate = with(LocalTimeConverter.current) {
-                transaction.dueDate?.toLocalDateTime()
-            },
-            currency = transactionCurrency,
-            amount = transaction.amount.toDouble()
-        )
+        TransactionHeaderRow(transaction, baseData.categories, baseData.accounts,
+            shouldShowAccountSpecificColorInTransactions)
 
         if (transaction.type == TransactionType.TRANSFER && toAccountCurrency != transactionCurrency) {
             val precision = IvyCurrency.getDecimalPlaces(toAccountCurrency)
@@ -231,7 +211,7 @@ fun TransactionCard(
                 transaction.toAmount.toDouble().format(toAccountCurrency)
             }
             Text(
-                modifier = Modifier.padding(start = 68.dp),
+                modifier = Modifier.padding(horizontal = JvySpacing.Group),
                 text = com.ivy.design.system.financialText("$receivingAmount $toAccountCurrency"),
                 style = UI.typo.nB2.style(
                     color = Gray,
@@ -287,7 +267,7 @@ fun TransactionCard(
             TransactionTags(transaction.tags)
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -339,55 +319,30 @@ private fun TransactionHeaderRow(
         categories = categories
     )
 
-    if (transaction.type == TransactionType.TRANSFER) {
-        Column(
-            modifier = Modifier.padding(horizontal = 20.dp),
-        ) {
-            if (category != null) {
-                CategoryBadgeDisplay(category, nav)
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-            TransferHeader(
-                accounts = accounts,
-                transaction = transaction,
-                shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions
-            )
-        }
-    } else {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (category != null) {
-                CategoryBadgeDisplay(category, nav)
-            }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(horizontal = JvySpacing.Group),
+    ) {
+        if (category != null) CategoryBadgeDisplay(category, nav)
 
-            val account = account(
-                accountId = transaction.accountId,
-                accounts = accounts
-            )
-
-            val accountBackgroundColor = if (shouldShowAccountSpecificColorInTransactions) {
-                account?.color?.toComposeColor() ?: UI.colors.pure
-            } else {
-                UI.colors.pure
-            }
-
+        val accountIds = if (transaction.type == TransactionType.TRANSFER)
+            listOf(transaction.accountId, transaction.toAccountId)
+        else listOf(transaction.accountId)
+        accountIds.forEachIndexed { index, id ->
+            val account = account(accountId = id, accounts = accounts)
+            val name = account?.name ?: stringResource(R.string.deleted)
+            val label = if (transaction.type == TransactionType.TRANSFER) {
+                val direction = stringResource(if (index == 0) R.string.from else R.string.to)
+                "$direction $name"
+            } else name
             TransactionBadge(
-                text = account?.name ?: stringResource(R.string.deleted),
-                backgroundColor = accountBackgroundColor,
+                text = label,
+                backgroundColor = if (shouldShowAccountSpecificColorInTransactions)
+                    account?.color?.toComposeColor() ?: UI.colors.pure else UI.colors.pure,
                 icon = account?.icon,
-                defaultIcon = R.drawable.ic_custom_account_s
+                defaultIcon = R.drawable.ic_custom_account_s,
             ) {
-                account?.let {
-                    nav.navigateTo(
-                        TransactionsScreen(
-                            accountId = account.id,
-                            categoryId = null
-                        )
-                    )
-                }
+                account?.let { nav.navigateTo(TransactionsScreen(accountId = it.id, categoryId = null)) }
             }
         }
     }
@@ -446,82 +401,18 @@ private fun TransactionBadge(
     onClick: () -> Unit
 ) {
     Row(
-        modifier = Modifier
-            .clip(UI.shapes.rFull)
-            .background(backgroundColor, UI.shapes.rFull)
-            .clickable {
-                onClick()
-            }
-            .padding(end = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier.clip(UI.shapes.rFull).clickable(onClick = onClick)
+            .heightIn(min = JvySpacing.TouchTarget).widthIn(min = JvySpacing.TouchTarget)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        SpacerHor(width = 8.dp)
-
-        val contrastColor = findContrastTextColor(backgroundColor)
-
         ItemIconSDefaultIcon(
-            iconName = icon,
-            defaultIcon = defaultIcon,
-            tint = contrastColor
+            modifier = Modifier.size(22.dp).clip(CircleShape).background(backgroundColor).clearAndSetSemantics {},
+            iconName = icon, defaultIcon = defaultIcon, tint = findContrastTextColor(backgroundColor),
         )
-
-        SpacerHor(width = 4.dp)
-
-        IvyText(
-            text = text,
-            typo = UI.typo.c.style(
-                color = contrastColor,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
-        SpacerHor(width = 20.dp)
-    }
-}
-
-@Composable
-private fun TransferHeader(
-    accounts: List<Account>,
-    transaction: Transaction,
-    shouldShowAccountSpecificColorInTransactions: Boolean
-) {
-    val account = remember(accounts, transaction) {
-        accounts.find { transaction.accountId == it.id }
-    }
-    val toAccount = remember(accounts, transaction) {
-        accounts.find { transaction.toAccountId == it.id }
-    }
-
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val stacked = maxWidth < 480.dp || LocalDensity.current.fontScale > 1.3f
-        if (stacked) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TransferAccountLabel(account, shouldShowAccountSpecificColorInTransactions)
-                IvyIcon(icon = R.drawable.ic_arrow_right, modifier = Modifier
-                    .align(Alignment.CenterHorizontally).rotate(90f).clearAndSetSemantics {})
-                TransferAccountLabel(toAccount, shouldShowAccountSpecificColorInTransactions)
-            }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { TransferAccountLabel(account, shouldShowAccountSpecificColorInTransactions) }
-                IvyIcon(icon = R.drawable.ic_arrow_right, modifier = Modifier.clearAndSetSemantics {})
-                Box(Modifier.weight(1f)) { TransferAccountLabel(toAccount, shouldShowAccountSpecificColorInTransactions) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TransferAccountLabel(account: Account?, showAccountColor: Boolean) {
-    val background = if (showAccountColor && account != null) account.color.toComposeColor() else UI.colors.pure
-    val foreground = findContrastTextColor(background)
-    Row(Modifier.fillMaxWidth().clip(com.ivy.design.system.JvyShapes.Control)
-        .background(background).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        ItemIconSDefaultIcon(iconName = account?.icon, defaultIcon = R.drawable.ic_custom_account_s,
-            tint = foreground, modifier = Modifier.clearAndSetSemantics {})
-        Spacer(Modifier.width(8.dp))
-        Text(account?.name ?: stringResource(R.string.deleted), modifier = Modifier.weight(1f),
-            style = com.ivy.design.system.JvyTypography.Supporting.copy(color = foreground, fontWeight = FontWeight.SemiBold))
+        Text(text, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -575,7 +466,7 @@ fun TypeAmountCurrency(
                         // Normal Expense
                         AmountTypeStyle(
                             icon = R.drawable.ic_expense,
-                            gradient = Gradient.black(),
+                            gradient = GradientRed,
                             iconTint = White,
                             textColor = UI.colors.pureInverse
                         )

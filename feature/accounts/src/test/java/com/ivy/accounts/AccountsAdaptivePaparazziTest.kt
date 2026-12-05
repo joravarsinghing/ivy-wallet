@@ -19,6 +19,8 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.ivy.base.legacy.Theme
 import com.ivy.design.system.JvyButton
 import com.ivy.design.system.JvyFormDialogFrame
+import com.ivy.design.system.JvyReorderFrame
+import com.ivy.design.system.JvyReorderRow
 import com.ivy.legacy.IvyWalletPreview
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertTrue
@@ -51,6 +53,32 @@ class AccountsAdaptivePaparazziTest(@TestParameter private val window: Window) {
     @Test fun hiddenBalances() = snapshot(hidden = true)
     @Test fun emptyAccounts() = snapshot(empty = true)
     @Test fun compactAccounts() = snapshot(compact = true)
+
+    @Test fun chartHelpHasRoomBelowItsLastLine() {
+        paparazzi.snapshot {
+            IvyWalletPreview(Theme.DARK) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, window.font)) {
+                    JvyFormDialogFrame("Where your everyday money is", onClose = {}) {
+                        Text("Each bar shows how much is in one account. Switch currencies to compare accounts that use the same money.")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun sharedReorderRows() {
+        paparazzi.snapshot {
+            IvyWalletPreview(Theme.DARK) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, window.font)) {
+                    JvyReorderFrame("Reorder", onClose = {}, onSave = {}) {
+                        listOf("Everyday checking", "Cash", "Emergency fund").forEachIndexed { index, name ->
+                            JvyReorderRow(name, index > 0, index < 2, onMove = {}) { Text(name) }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     @Test fun reorderFooterStaysVisibleWithMoreRowsThanFit() {
         var listBounds = Rect.Zero

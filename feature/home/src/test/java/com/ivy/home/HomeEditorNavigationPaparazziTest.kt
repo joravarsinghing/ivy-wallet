@@ -15,7 +15,7 @@ class HomeEditorNavigationPaparazziTest(@TestParameter window: JvyPreviewWindow)
 
     @Test fun homeEditorKeepsCloseAndActionsVisible() = render {
         IvyWalletPreview(theme) {
-            HomeDashboardEditorContent(defaultHomeDashboardCards.map { it.id }.toSet(), {}, {}, {})
+            HomeDashboardEditorContent(defaultVisibleHomeDashboardCards, defaultHomeDashboardCards, {}, { _, _ -> })
         }
     }
 

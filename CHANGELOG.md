@@ -4,6 +4,27 @@ Notable Jvy Wallet changes are recorded here. APK numbers identify successful
 builds; the milestones below were not all published as separate GitHub releases.
 The current distribution channel is **prerelease**, not device-certified stable.
 
+## 0.7.6 — 2026-12-05
+
+Android version code **238**.
+
+- Added an optional account summary card to Home and a configurable Android
+  Budget spending widget with light, dark, and AMOLED styles.
+- Limited transaction title suggestions to three while editing. Made
+  transaction rows more compact and gave expenses a red direction icon.
+- Standardized reorder controls across screens. Improved planned payment
+  action layout and bottom spacing in help dialogs.
+- Redesigned shared bill entry and history, with clearer person controls,
+  a **Me** marker, and separate settlement actions.
+- Added a reimbursement ledger with payer grouping and filters. Claims can
+  store multiple receipt images with individual proof IDs and a **Save copy**
+  action. Excel and CSV exports support filtered claims. ZIP includes both
+  formats and the original receipt images.
+- Existing claims require no database migration. Receipt images are stored
+  locally and are excluded from regular wallet backups.
+- Signed APK, release lint, affected unit tests, and upgrade identity checks
+  against v0.7.5 passed. An on-device upgrade and receipt-picker test are pending.
+
 ## 0.7.0 — 2026-11-08
 
 Android version code: **232**. Includes the earlier unpublished milestones below.

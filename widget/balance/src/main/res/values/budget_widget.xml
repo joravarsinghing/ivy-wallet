@@ -1,0 +1,22 @@
+<resources>
+    <dimen name="budget_widget_corner_radius">24dp</dimen>
+    <string name="budget_widget_name">Budget spending</string>
+    <string name="budget_widget_configure">Configure budget widget</string>
+    <string name="budget_widget_left">Left in this budget</string>
+    <string name="budget_widget_over">Over this budget</string>
+    <string name="budget_widget_hidden">Amounts hidden</string>
+    <string name="budget_widget_choose">Choose a budget</string>
+    <string name="budget_widget_unavailable">Budget amount unavailable</string>
+    <string name="budget_widget_loading">Loading budget…</string>
+    <string name="budget_widget_period_note">Shows what you have left in this budget for the current budgeting period. Your account balance may be different.</string>
+    <string name="budget_widget_privacy_note">Widget amounts stay hidden when App Lock or Hide balance is on.</string>
+    <string name="budget_widget_empty">Create a budget in Jvy Wallet first.</string>
+    <string name="budget_widget_open">Open Jvy Wallet</string>
+    <string name="budget_widget_theme">Widget theme</string>
+    <string name="budget_widget_system">System / Material You</string>
+    <string name="budget_widget_light">Light</string>
+    <string name="budget_widget_dark">Dark</string>
+    <string name="budget_widget_amoled">AMOLED</string>
+    <string name="budget_widget_transparency">Background transparency · %1$d%%</string>
+    <string name="budget_widget_save_error">Could not save this widget. Try again.</string>
+</resources>

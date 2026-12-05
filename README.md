@@ -17,7 +17,7 @@
 
 <img src="docs/assets/marketing/01-home-dashboard.png" alt="Jvy Wallet dashboard screenshot" width="290" />
 
-<sub>Latest published APK: v0.7.0 (8 November 2026), build 232 — prerelease; physical-device acceptance is still in progress.</sub>
+<sub>Latest signed build in this branch is v0.7.6 (238). Check GitHub Releases for published APKs.</sub>
 
 </div>
 
@@ -37,7 +37,7 @@ You enter or import your financial records; Jvy calculates from them. It does **
 
 ## Getting started
 
-1. **Install the APK.** Open [the latest GitHub release](https://github.com/joravarsinghing/ivy-wallet/releases/latest), download `Jvy_wallet_v0.7.0.apk` (or the file named for a newer published version), and open it on Android 9 or newer. Android may ask you to allow installation from your browser or file manager.
+1. **Install the APK.** Open [the latest GitHub release](https://github.com/joravarsinghing/ivy-wallet/releases/latest), download the numbered `Jvy_wallet_v*.apk`, and open it on Android 9 or newer. Android may ask you to allow installation from your browser or file manager.
 2. **Choose your main currency.** Pick the currency in which you want your wallet-wide summaries. You can maintain accounts in other currencies too.
 3. **Add your accounts.** Create a cash account, bank account, or any other account you want to track. Enter or adjust its opening balance using the provided balance controls; don't record an opening balance again as salary.
 4. **Record a transaction.** Add an expense, income or transfer, selecting its account, category and date. Your ledger and summaries update from saved transactions.
@@ -54,7 +54,8 @@ You enter or import your financial records; Jvy calculates from them. It does **
 | **Customizable dashboard** | Reorder cards, hide cards you don't need and restore the default layout. |
 | **Accounts** | Manage multiple accounts and currencies, inspect account activity, and distinguish balance from money reserved for goals. |
 | **Transactions and transfers** | Track income, expenses and money moving between accounts with categories, descriptions and dates. |
-| **Budgets** | Set spending limits for one or more categories and monitor usage and remaining allowances. |
+| **Budgets** | Set spending limits and see how much is left, including from the optional Android home-screen widget. |
+| **Shared costs and reimbursements** | Split a bill, track who owes whom, organize claims by payer and category, and export claims with receipt evidence. |
 | **Planned payments** | Prepare for one-time and recurring bills or income without prematurely changing your ledger. |
 | **Goals** | Create savings targets, reserve real money across eligible accounts and see funding and deadline guidance. |
 | **Loans** | Track money borrowed or lent, remaining principal and recorded repayments. |
@@ -67,7 +68,7 @@ You enter or import your financial records; Jvy calculates from them. It does **
 
 ## Screenshots
 
-These Jvy Wallet screenshots use fictional financial data.
+These screenshots use fictional financial data and show an earlier version of Jvy Wallet. See the [changelog](CHANGELOG.md) for newer features and layout changes.
 
 <table>
 <tr>
@@ -124,7 +125,7 @@ Open **Accounts** to add or edit accounts, inspect their activity, and review th
 
 Open **Plan → Budgets**, choose **Add**, set a limit and select the categories it covers. Watch the budget's progress and remaining amount as real categorized expenses are recorded. Multiple budgets may overlap: treat each as its own limit rather than adding their displayed totals together. If a budget goes over its limit, the app reflects that instead of hiding the overspend.
 
-**Example:** `Dining out · AED 500` for your budgeting period. When you record AED 125 of dining expenses, you can see how much of that limit has been used.
+**Example:** `Dining out · AED 500` for your budgeting period. When you record AED 125 of dining expenses, you can see how much of that limit has been used. To see what is left from your Android home screen, add the **Budget spending** widget and choose a saved budget. The widget offers light, dark, and AMOLED styles with adjustable transparency.
 
 ### 5. Save toward goals and protect money
 
@@ -156,7 +157,13 @@ Open **More → Reports**, apply the transaction filters and date range you want
 
 Spending and cash-flow views use your **applied transaction filters**. Wealth, Debt and Goals summarize their **current workspaces**, independently of those transaction filters. Charts provide exact values alongside visuals and don't draw made-up history where observations are missing. More contextual charts also appear in accounts, budgets, transactions, planned payments, loans and net-worth views.
 
-### 10. Use multiple currencies
+### 10. Track shared bills and reimbursements
+
+Open **Plan → Splits & reimbursements** to split a bill or track money someone agreed to pay back. When splitting a bill, choose who paid and mark your own name as **Me** so Jvy shows the right amount under what you owe or are owed. Record a settlement when money actually changes hands. A claim can also track a charge made on someone else's card without adding a purchase to your wallet.
+
+For a work claim, choose **Track a reimbursement**, enter the payer or company, and add the merchant, expense date, and category if useful. Open the saved claim to attach multiple receipt images, or use **Save copy** to download one later. In **Reimbursements**, group by payer or filter claims before exporting. Excel includes an expense sheet, a proof register, and a payer/category summary. CSV is available for a flat list. Choose ZIP when you want the spreadsheet, CSV, and original images together.
+
+### 11. Use multiple currencies
 
 Set a main currency in **Settings** and give each account its correct currency. Visit **Exchange rates** to see the quote provider, provider date and time of last successful update. Tap **Refresh** when you want newer reference quotes; stale/offline conditions are labelled. Manual rate overrides are preserved when automatic quotes refresh.
 
@@ -176,11 +183,13 @@ For an unlisted app, **Other app / AI conversion** offers a copyable schema and 
 
 In **Settings**, use the available export/backup actions to save a **CSV ledger** or a **complete native Jvy/Ivy backup**. Native JSON/ZIP is the appropriate format for restoring the app's richer data; **CSV is not a complete backup**. Keep the original export until you've checked the import counts, accounts, transactions, transfers, goals, loans and net-worth values.
 
+**Receipt images** stay in private app storage and are excluded from native backups. Export a reimbursement ZIP before changing phones or clearing app data if you want to keep the images.
+
 **Important:** Native backup files are **not automatically encrypted**. Protect them in private or encrypted storage. Backups of financial data intentionally do **not** transfer your app PIN/recovery credentials.
 
 ### Update without risking your records
 
-Before an APK update, create and verify a complete native backup. The v0.7.0 signed APK uses package `com.ivy.wallet`; an owner-signed installation with the **same certificate** may be eligible for an in-place update, but physical in-place acceptance remains pending. A `com.ivy.wallet.debug` build is a **separate app**. An original Ivy Wallet installation with a different signature cannot be replaced directly by Jvy, even if the package ID matches.
+Before an APK update, create and verify a complete native backup. Signed release APKs use package `com.ivy.wallet`. The v0.7.6 build has the same signing certificate as v0.7.5 and a higher version code. The package, certificate, and version code were verified from both APKs. An on-device upgrade test is still pending. A `com.ivy.wallet.debug` build is a **separate app**. An original Ivy Wallet installation with a different signature cannot be replaced directly by Jvy, even if the package ID matches.
 
 **Never uninstall the existing app or clear storage just to work around a signing conflict.** First preserve a complete backup and validate its restore in a separate installation/device/profile. After updating or restoring, reconcile balances and key records before relying on them. [Latest release and update notes](https://github.com/joravarsinghing/ivy-wallet/releases/latest).
 
@@ -223,9 +232,9 @@ Supported Ivy Wallet native JSON/ZIP backup restore and CSV import paths are ava
 Yes, for the everyday ledger and planning tools. Exchange-rate lookups and external web links require connectivity.
 
 </details>
-<details><summary><strong>Is v0.7.0 a stable, fully device-tested release?</strong></summary>
+<details><summary><strong>What has been verified for v0.7.6?</strong></summary>
 
-No. It is a published prerelease. Focused tests, compilation and APK checks passed, but on-device upgrade, accessibility, performance and cohort acceptance are not complete. Keep backups and report reproducible problems.
+The signed build, release lint, affected unit tests and APK identity checks passed. On-device upgrade and Samsung receipt-picker behavior still need verification.
 
 </details>
 

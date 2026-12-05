@@ -36,10 +36,19 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
         }
     }
 
+    @Test fun editAnExistingSplitWithNamedSelf() = render {
+        val bill = createSettlement(SettlementKind.SHARED_BILL, "Dinner", "AED", "250", "Jalaj",
+            listOf("Jyoti", "Jalaj"), null, "", false, "", emptySet(), null, selfName = "Joravar")
+        JvySubsectionScaffold("Edit split", {}) {
+            SettlementForm(SettlementKind.SHARED_BILL, context, listOf("Jyoti", "Jalaj"), false,
+                null, { _, _ -> emptyList() }, editing = bill) {}
+        }
+    }
+
     @Test fun addClaim() = render {
         JvySubsectionScaffold("Add reimbursement", {}) {
             SettlementForm(SettlementKind.REIMBURSEMENT, context, listOf("Dad", "Company"), false,
-                null, { _, _ -> emptyList() }, {})
+                null, { _, _ -> emptyList() }) {}
         }
     }
 }

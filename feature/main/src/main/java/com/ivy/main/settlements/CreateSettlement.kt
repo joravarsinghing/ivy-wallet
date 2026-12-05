@@ -16,13 +16,28 @@ internal fun createSettlement(
     notes: String,
     tags: Set<String>,
     transactionId: String?,
+    selfName: String? = null,
 ): Settlement {
     require(title.isNotBlank()) { "Enter a name for this record." }
     require(runCatching { settlementCurrencyScale(currency) }.isSuccess) { "Enter a valid currency code, such as AED." }
     val total = minor(amount, currency)?.takeIf { it > 0 } ?: error("Enter an amount greater than zero.")
-    val payer = paidBy?.trim()?.takeIf { it.isNotEmpty() }
+    val me = selfName?.trim()?.takeIf(String::isNotEmpty)
+    var payer = paidBy?.trim()?.takeIf { it.isNotEmpty() }
+    val shares = if (kind == SettlementKind.SHARED_BILL) {
+        val names = participants.map(String::trim)
+        require(me == null || names.none { it.equals(me, ignoreCase = true) }) {
+            "Your name is already in the split. Keep one row for yourself."
+        }
+        if (payer != null) {
+            payer = names.firstOrNull { it.equals(payer, ignoreCase = true) }
+                ?: error("Choose the person who paid from the split.")
+        }
+        splitShares(total, names, exact, currency)
+    } else emptyList()
     val balances = when (kind) {
-        SettlementKind.SHARED_BILL -> splitBalances(total, payer, participants, exact, currency)
+        SettlementKind.SHARED_BILL -> shares.filter { it.person != payer && it.amount > 0 }
+            .map { SettlementBalance(it.person, payer, it.amount) }
+            .also { require(it.isNotEmpty()) { "Give at least one other person a share to track." } }
         SettlementKind.REIMBURSEMENT -> {
             val company = reimburser.trim()
             require(company.isNotEmpty()) { "Enter who will reimburse you." }
@@ -32,23 +47,18 @@ internal fun createSettlement(
         }
     }
     return Settlement(UUID.randomUUID().toString(), kind, title.trim(), currency, total, payer, balances,
-        System.currentTimeMillis(), notes.trim(), tags, transactionId).also(Settlement::validate)
+        System.currentTimeMillis(), notes.trim(), tags, transactionId, selfName = me, splitShares = shares).also(Settlement::validate)
 }
 
-private fun splitBalances(
+private fun splitShares(
     total: Long,
-    payer: String?,
-    participants: List<String>,
+    names: List<String>,
     exact: List<String>?,
     currency: String,
-): List<SettlementBalance> {
-    val names = participants.map(String::trim)
+): List<SettlementShare> {
     require(names.all(String::isNotEmpty)) { "Enter a name for each person in the split." }
     require(names.distinctBy(String::lowercase).size == names.size) { "Each person should appear only once." }
     val roster = listOf(null) + names
-    require(payer == null || names.any { it.equals(payer, ignoreCase = true) }) {
-        "Add the person who paid to the split."
-    }
     val amounts = if (exact == null) {
         require(total >= roster.size) { "The bill total is too small to split equally." }
         splitEvenly(total, roster.size)
@@ -63,7 +73,17 @@ private fun splitBalances(
                 require(remainder == 0L) { "The shares must add up to the bill total." }
             }
     }
-    return roster.zip(amounts).filter { (person, share) -> !person.equals(payer, ignoreCase = true) && share > 0 }
-        .map { (person, share) -> SettlementBalance(person, payer, share) }
-        .also { require(it.isNotEmpty()) { "Give at least one other person a share to track." } }
+    return roster.zip(amounts).map { (person, share) -> SettlementShare(person, share) }
 }
+
+internal fun Settlement.editableSplitShares(): List<SettlementShare> {
+    if (splitShares.isNotEmpty()) return splitShares
+    val inferred = balances.map { SettlementShare(it.from, it.amount) } +
+        SettlementShare(payer, total - balances.sumOf { it.amount })
+    return inferred.sortedBy { it.person != null }.let { people ->
+        if (people.any { it.person == null }) people else listOf(SettlementShare(null, 0L)) + people
+    }
+}
+
+internal fun Settlement.canEditStructure(): Boolean =
+    transactionId == null && balances.all { it.payments.isEmpty() && it.dueOn == null }

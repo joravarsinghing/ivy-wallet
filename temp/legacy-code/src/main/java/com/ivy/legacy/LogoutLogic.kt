@@ -19,6 +19,7 @@ import com.ivy.data.db.dao.write.WriteSavedAnalyticsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
 import com.ivy.data.repository.AccountRepository
 import com.ivy.data.repository.AtomicWriteRepository
+import com.ivy.data.settlements.ReceiptStore
 import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.ExchangeRatesRepository
 import com.ivy.data.repository.TagRepository
@@ -53,10 +54,12 @@ class LogoutLogic @Inject constructor(
     private val settlements: com.ivy.data.settlements.SettlementRepository,
     private val wealthDao: WealthDao,
     private val atomicWrite: AtomicWriteRepository,
+    private val receipts: ReceiptStore,
 ) {
     suspend fun logout() {
         ioThread {
             deleteAllData()
+            receipts.clear()
             dataStore.edit {
                 it.clear()
             }

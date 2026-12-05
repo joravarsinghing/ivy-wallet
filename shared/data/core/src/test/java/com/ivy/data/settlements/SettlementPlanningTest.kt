@@ -1,6 +1,11 @@
 package com.ivy.data.settlements
 
+import com.ivy.base.di.KotlinxSerializationModule
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.math.BigDecimal
@@ -33,6 +38,24 @@ class SettlementPlanningTest {
         assertEquals(10_000L, updated.balances.first().outstanding)
         assertEquals(40_000L, updated.committedMinorUnits { it.transactionId != null })
         assertEquals(listOf(depositId, combinedDepositId), updated.transactionLinks)
+    }
+
+    @Test fun splitIdentityMetadataIsOptionalInStoredRecordsAndBackups() {
+        val json = KotlinxSerializationModule.provideJson()
+        val split = Settlement(
+            id = UUID.randomUUID().toString(), kind = SettlementKind.SHARED_BILL,
+            title = "Dinner", currency = "AED", total = 10_000L, payer = "Maya",
+            balances = listOf(SettlementBalance(null, "Maya", 5_000L)), createdAt = 1L,
+            selfName = "Joravar", splitShares = listOf(SettlementShare(null, 5_000L), SettlementShare("Maya", 5_000L)),
+        )
+        val encoded = json.encodeToString(split)
+        assertEquals(split, json.decodeFromString<Settlement>(encoded).also(Settlement::validate))
+
+        val oldPayload = JsonObject(json.parseToJsonElement(encoded).jsonObject - setOf("selfName", "splitShares"))
+        val restored = json.decodeFromString<Settlement>(oldPayload.toString()).also(Settlement::validate)
+        assertEquals(split.balances, restored.balances)
+        assertNull(restored.selfName)
+        assertEquals(emptyList<SettlementShare>(), restored.splitShares)
     }
 
     @Test fun overpaymentIsRejected() {

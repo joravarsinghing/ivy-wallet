@@ -1,5 +1,12 @@
 package com.ivy.main.settlements
 
+import android.content.Context
+import android.net.Uri
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.ivy.data.repository.CategoryRepository
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,6 +38,7 @@ internal data class LedgerChoice(
     val account: String,
     val date: java.time.Instant,
     val type: TransactionType,
+    val categoryId: String? = null,
 )
 
 internal data class PaymentAccount(val id: UUID, val name: String, val currency: String)
@@ -43,6 +51,7 @@ internal data class SettlementContext(
     val hideAmounts: Boolean,
     val accounts: List<PaymentAccount>,
     val deposit: LedgerChoice? = null,
+    val categories: Map<String, String> = emptyMap(),
 )
 
 @HiltViewModel
@@ -53,9 +62,14 @@ internal class SettlementsViewModel @Inject constructor(
     private val tags: TagDao,
     private val transactions: TransactionDao,
     private val preferences: SharedPrefs,
+    private val categoryRepository: CategoryRepository,
+    private val receipts: ReceiptStore,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
     val records = repository.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     var context by mutableStateOf<SettlementContext?>(null)
+        private set
+    var receiptRevision by mutableStateOf(0)
         private set
     var busy by mutableStateOf(false)
         private set
@@ -77,6 +91,7 @@ internal class SettlementsViewModel @Inject constructor(
             preferences.getBoolean(SharedPrefs.HIDE_CURRENT_BALANCE, false),
             accounts.findAll().map { PaymentAccount(it.id, it.name, it.currency?.ifBlank { base } ?: base) },
             deposit = deposit,
+            categories = categoryRepository.findAll().associate { it.id.value.toString() to it.name.value },
         )
     }
 
@@ -97,13 +112,83 @@ internal class SettlementsViewModel @Inject constructor(
             .getOrNull()?.takeIf { it > 0 } ?: return null
         return LedgerChoice(transaction.id.toString(), transaction.title.orEmpty().ifBlank {
             if (transaction.type == TransactionType.EXPENSE) "Expense" else "Deposit"
-        }, currency, amount, account.name, date, transaction.type)
+        }, currency, amount, account.name, date, transaction.type, transaction.categoryId?.toString())
     }
 
     fun save(record: Settlement, done: () -> Unit) = run("Couldn’t save this record. Try again.") {
         repository.create(record)
         done()
     }
+
+    fun editStructure(original: Settlement, replacement: Settlement, done: () -> Unit) =
+        run("Couldn’t update this record. Check its payments and try again.") {
+            repository.update(original.id) { current ->
+                check(current == original && current.canEditStructure() && replacement.transactionId == null)
+                replacement.copy(id = current.id, createdAt = current.createdAt, submitted = current.submitted)
+            }
+            done()
+        }
+
+    fun editDetails(record: Settlement, details: ClaimDetails, done: () -> Unit) =
+        run("Couldn’t save these details. Try again.") {
+            repository.update(record.id) { details.applyTo(it) }
+            done()
+        }
+
+    suspend fun listReceipts(id: String) = receipts.list(id)
+
+    fun addReceipts(record: Settlement, uris: List<Uri>) = run("Couldn’t attach these images. Try supported images under 15 MB each, up to 20 per claim.") {
+        check(record.kind == SettlementKind.REIMBURSEMENT && repository.read().any { it.id == record.id })
+        receipts.add(record.id, uris)
+        receiptRevision++
+    }
+
+    fun removeReceipt(record: Settlement, receipt: ClaimReceipt) = run("Couldn’t remove this image.") {
+        receipts.remove(record.id, receipt)
+        receiptRevision++
+    }
+
+    fun downloadReceipt(record: Settlement, receipt: ClaimReceipt, uri: Uri) = run("Couldn’t save this image.") {
+        writeDocument(uri) { receipts.copy(record.id, receipt, it) }
+    }
+
+    fun exportClaims(ids: List<String>, format: ClaimExportFormat, uri: Uri) = run("Couldn’t export the reimbursement ledger.") {
+        val categories = categoryRepository.findAll().associate { it.id.value.toString() to it.name.value }
+        val tagNames = tags.findAll().associate { it.id.toString() to it.name }
+        val recordsById = repository.read().associateBy { it.id }
+        val claims = ids.distinct().mapNotNull { recordsById[it]?.takeIf { row -> row.kind == SettlementKind.REIMBURSEMENT } }
+            .map { record ->
+                val category = record.categoryId?.let(categories::get) ?: "Uncategorized"
+                ExportClaim(record, category, record.tagIds.mapNotNull(tagNames::get).joinToString(), receipts.list(record.id))
+            }
+        check(claims.isNotEmpty())
+        val report = ReimbursementExport(claims)
+        writeDocument(uri) { output ->
+            when (format) {
+                ClaimExportFormat.EXCEL -> report.writeExcel(output)
+                ClaimExportFormat.CSV -> report.writeCsv(output)
+                ClaimExportFormat.BUNDLE -> report.writeBundle(output, receipts::copy)
+            }
+        }
+    }
+
+    private suspend fun writeDocument(uri: Uri, write: suspend (java.io.OutputStream) -> Unit) = withContext(Dispatchers.IO) {
+        require(uri.scheme == "content")
+        checkNotNull(appContext.contentResolver.openOutputStream(uri, "wt")).use { write(it) }
+    }
+
+    fun removePayment(record: Settlement, balanceIndex: Int, paymentIndex: Int, done: () -> Unit) =
+        run("Couldn’t remove this payment. Reopen the record and try again.") {
+            repository.update(record.id) { current ->
+                check(current == record)
+                val balances = current.balances.toMutableList()
+                val balance = balances[balanceIndex]
+                val payments = balance.payments.toMutableList().apply { removeAt(paymentIndex) }
+                balances[balanceIndex] = balance.copy(payments = payments)
+                current.copy(balances = balances)
+            }
+            done()
+        }
 
     fun saveDeposit(record: Settlement, done: () -> Unit) = run("Couldn’t save the breakdown. Check that this deposit is still available.") {
         repository.createDepositBreakdown(record)
@@ -131,6 +216,7 @@ internal class SettlementsViewModel @Inject constructor(
 
     fun delete(record: Settlement, done: () -> Unit) = run("Couldn’t delete this record. Try again.") {
         repository.delete(record.id)
+        receipts.deleteClaim(record.id)
         done()
     }
 

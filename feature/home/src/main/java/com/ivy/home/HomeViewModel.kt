@@ -98,6 +98,8 @@ class HomeViewModel @Inject constructor(
     private val calcIncomeExpenseAct: CalcIncomeExpenseAct,
     private val calcTrnsIncomeExpenseAct: LegacyCalcTrnsIncomeExpenseAct,
     private val calcWalletBalanceAct: CalcWalletBalanceAct,
+    private val accountRepository: com.ivy.data.repository.AccountRepository,
+    private val calcAccountBalance: com.ivy.wallet.domain.action.account.CalcAccBalanceAct,
     private val settingsAct: SettingsAct,
     private val accountsAct: AccountsAct,
     private val categoryRepository: CategoryRepository,
@@ -144,6 +146,7 @@ class HomeViewModel @Inject constructor(
     )
     private var history by mutableStateOf<ImmutableList<TransactionHistoryItem>>(persistentListOf())
     private var stats by mutableStateOf(IncomeExpensePair.zero())
+    private var accountBalances by mutableStateOf<ImmutableList<com.ivy.wallet.domain.action.account.CalcAccBalanceAct.Output>>(persistentListOf())
     private var balance by mutableStateOf(BigDecimal.ZERO)
     private var buffer by mutableStateOf(
         BufferInfo(
@@ -193,6 +196,7 @@ class HomeViewModel @Inject constructor(
             history = getHistory(),
             stats = getStats(),
             balance = getBalance(),
+            accountBalances = accountBalances,
             buffer = getBuffer(),
             upcoming = getUpcoming(),
             overdue = getOverdue(),
@@ -330,12 +334,7 @@ class HomeViewModel @Inject constructor(
                 HomeEvent.CloseTrendEditor -> trend = trend.copy(editorVisible = false)
                 HomeEvent.OpenDashboardEditor -> dashboardEditorVisible = true
                 HomeEvent.CloseDashboardEditor -> dashboardEditorVisible = false
-                is HomeEvent.ToggleDashboardCard -> toggleDashboardCard(event.card)
-                HomeEvent.RestoreDashboardDefaults -> restoreDashboardDefaults()
-                is HomeEvent.MoveDashboardCard -> {
-                    dashboardOrder = moveHomeCard(dashboardOrder, event.card, event.offset)
-                    dataStore.edit { it[HOME_DASHBOARD_ORDER_KEY] = dashboardOrder.joinToString(",") { card -> card.stableId } }
-                }
+                is HomeEvent.SaveDashboard -> saveDashboard(event.order, event.visibleCards)
                 HomeEvent.OpenSavedReports -> nav.navigateTo(ReportScreen)
             }
         }
@@ -396,6 +395,7 @@ class HomeViewModel @Inject constructor(
                 if (baseData.baseCurrency != settings.baseCurrency) {
                     // All three cards must discard old-currency values before relabeling.
                     timelineGeneration.next()
+                    accountBalances = persistentListOf()
                     trend = trend.copy(points = persistentListOf(), loading = true, window = null)
                     history = persistentListOf()
                     stats = IncomeExpensePair.zero()
@@ -421,6 +421,9 @@ class HomeViewModel @Inject constructor(
         )
 
         balance = balanceAmount
+        accountBalances = accountRepository.findAll().sortedBy { it.orderNum }.map { account ->
+            calcAccountBalance(com.ivy.wallet.domain.action.account.CalcAccBalanceAct.Input(account))
+        }.toImmutableList()
         loadTrend(settings.baseCurrency, accounts)
 
         return Triple(settings, timeRange, balanceAmount)
@@ -513,15 +516,19 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun loadDashboardPreferences() {
         val preferences = dataStore.data.first()
-        dashboardOrder = normalizedHomeCardOrder(preferences[HOME_DASHBOARD_ORDER_KEY].orEmpty().split(','))
+        val storedOrder = preferences[HOME_DASHBOARD_ORDER_KEY]
+        val storedIds = storedOrder.orEmpty().split(',')
+        dashboardOrder = normalizedHomeCardOrder(storedIds)
         val stored = preferences[HOME_DASHBOARD_CARDS_KEY]
             ?.mapNotNull { value ->
                 HomeDashboardCardId.entries.firstOrNull { it.stableId == value }
             }
             ?.toSet()
         visibleDashboardCards = stored ?: defaultVisibleHomeDashboardCards
-        if (preferences[HOME_DASHBOARD_ORDER_KEY] == null) {
-            visibleDashboardCards = visibleDashboardCards + HomeDashboardCardId.RECENT_ACTIVITY
+        val accountSummary = HomeDashboardCardId.ACCOUNT_SUMMARY
+        if (storedOrder == null) visibleDashboardCards = visibleDashboardCards + HomeDashboardCardId.RECENT_ACTIVITY
+        if (accountSummary.stableId !in storedIds) {
+            visibleDashboardCards = visibleDashboardCards + accountSummary
             dataStore.edit {
                 it[HOME_DASHBOARD_ORDER_KEY] = dashboardOrder.joinToString(",") { card -> card.stableId }
                 it[HOME_DASHBOARD_CARDS_KEY] = visibleDashboardCards.map { card -> card.stableId }.toSet()
@@ -529,21 +536,19 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private suspend fun toggleDashboardCard(card: HomeDashboardCardId) {
-        val updated = toggleHomeDashboardCard(visibleDashboardCards, card)
-        visibleDashboardCards = updated
-        dataStore.edit { preferences ->
-            preferences[HOME_DASHBOARD_CARDS_KEY] = updated.map { it.stableId }.toSet()
-        }
-    }
-
-    private suspend fun restoreDashboardDefaults() {
-        visibleDashboardCards = defaultVisibleHomeDashboardCards
-        dashboardOrder = defaultHomeDashboardCards.map { it.id }
-        dataStore.edit { preferences ->
-            preferences[HOME_DASHBOARD_ORDER_KEY] = dashboardOrder.joinToString(",") { it.stableId }
-            preferences[HOME_DASHBOARD_CARDS_KEY] =
-                defaultVisibleHomeDashboardCards.map { it.stableId }.toSet()
+    private suspend fun saveDashboard(order: List<HomeDashboardCardId>, visibleCards: Set<HomeDashboardCardId>) {
+        try {
+            dataStore.edit { preferences ->
+                preferences[HOME_DASHBOARD_ORDER_KEY] = order.joinToString(",") { it.stableId }
+                preferences[HOME_DASHBOARD_CARDS_KEY] = visibleCards.map { it.stableId }.toSet()
+            }
+            androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+                dashboardOrder = order
+                visibleDashboardCards = visibleCards
+                dashboardEditorVisible = false
+            }
+        } catch (_: java.io.IOException) {
+            toaster.show("Could not save Home changes. Try again.")
         }
     }
 

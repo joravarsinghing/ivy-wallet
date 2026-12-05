@@ -133,6 +133,7 @@ fun BoxWithConstraintsScope.HomeUi(
                 onEvent(HomeEvent.SetExpanded(it))
             },
             balance = uiState.balance,
+            accountBalances = uiState.accountBalances,
             protectedBuffer = uiState.buffer.amount + uiState.moneyComingUp.sharedReservations,
             visibleDashboardCards = uiState.visibleDashboardCards,
             dashboardOrder = uiState.dashboardOrder,
@@ -225,11 +226,9 @@ fun BoxWithConstraintsScope.HomeUi(
     if (uiState.dashboardEditorVisible) {
         HomeDashboardEditorDialog(
             visibleCards = uiState.visibleDashboardCards,
-            onCardToggle = { onEvent(HomeEvent.ToggleDashboardCard(it)) },
-            onClose = { onEvent(HomeEvent.CloseDashboardEditor) },
-            onRestoreDefaults = { onEvent(HomeEvent.RestoreDashboardDefaults) },
             cards = uiState.dashboardOrder.map(::HomeDashboardCardDefinition),
-            onMove = { card, offset -> onEvent(HomeEvent.MoveDashboardCard(card, offset)) },
+            onClose = { onEvent(HomeEvent.CloseDashboardEditor) },
+            onSave = { order, visible -> onEvent(HomeEvent.SaveDashboard(order, visible)) },
         )
     }
 }
@@ -287,6 +286,7 @@ fun HomeLazyColumn(
     onHomePeriodSelected: (HomePeriodSelection) -> Unit = {},
     onOpenPeriodChooser: () -> Unit = {},
     dashboardOrder: List<HomeDashboardCardId> = defaultHomeDashboardCards.map { it.id },
+    accountBalances: List<com.ivy.wallet.domain.action.account.CalcAccBalanceAct.Output> = emptyList(),
 ) {
     LazyColumn(
         modifier = modifier
@@ -353,6 +353,11 @@ fun HomeLazyColumn(
                 onSkipTransaction = onSkipTransaction,
                 onSkipAllTransactions = onSkipAllTransactions,
             )
+        }
+        HomeDashboardCardId.ACCOUNT_SUMMARY -> if (accountBalances.isNotEmpty()) {
+            item(key = "account-summary", contentType = "account-summary") {
+                HomeAccountSummary(accountBalances, hideBalance)
+            }
         }
         HomeDashboardCardId.SAFE_TO_SPEND -> item(key = "safe-to-spend", contentType = "outlook") {
             Spacer(Modifier.height(16.dp))

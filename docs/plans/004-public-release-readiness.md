@@ -1,5 +1,14 @@
 # Public release readiness — execution ledger
 
+## 2026-12-05 signed build
+
+The owner-requested v0.7.6 build (238) passed release lint and APK signature
+verification. It has the same package ID and signing certificate as v0.7.5
+(237). The affected unit suites passed, including reimbursement export and
+receipt cleanup checks. This records the signed build only. GitHub publication,
+on-device upgrade testing, and Samsung receipt-picker testing remain pending.
+See the [changelog](../../CHANGELOG.md).
+
 Approved direction: owner-signed GitHub APK; English-first; no automatic crash
 diagnostics; guard implicit-currency records instead of migrating their schema.
 Premium means reliable, accessible and understandable, not a paid tier.
@@ -19,7 +28,7 @@ Read-back confirmed `main` unchanged and the README untouched. GitHub release
 creation/asset upload remain blocked by proxy HTTP 403; a pushed tag is not
 reported as a published release. The publishing handoff records exact refs.
 
-Latest owner-requested APK: **0.7.0 / 232**, signed release built in **12m 12s**.
+November public-release candidate: **0.7.0 / 232**, signed release built in **12m 12s**.
 Signature continuity with 0.6.0, package/version, non-debuggable flag, alignment,
 checksum, privacy manifest flags and temporary-key cleanup verified. See
 [candidate evidence](../releases/0.7.0-candidate.md). This supersedes historical

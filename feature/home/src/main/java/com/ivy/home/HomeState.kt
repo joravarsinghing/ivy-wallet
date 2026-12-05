@@ -48,5 +48,6 @@ data class HomeState(
     val appliedPeriodSelection: HomePeriodSelection = HomePeriodSelection.CurrentCycle,
     val periodError: String? = null,
     val periodCapped: Boolean = false,
+    val accountBalances: ImmutableList<com.ivy.wallet.domain.action.account.CalcAccBalanceAct.Output> = persistentListOf(),
     val undoPaymentId: java.util.UUID? = null,
 )

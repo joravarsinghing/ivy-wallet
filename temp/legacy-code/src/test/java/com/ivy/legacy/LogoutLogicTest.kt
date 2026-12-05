@@ -10,6 +10,7 @@ import com.ivy.data.db.dao.write.WriteGoalAllocationDao
 import com.ivy.data.db.dao.write.WriteGoalDao
 import com.ivy.data.db.dao.write.WriteSavedAnalyticsDao
 import com.ivy.data.repository.AtomicWriteRepository
+import com.ivy.data.settlements.ReceiptStore
 import com.ivy.navigation.Navigation
 import com.ivy.navigation.OnboardingScreen
 import io.mockk.coEvery
@@ -41,6 +42,7 @@ class LogoutLogicTest {
             }
         }
         val navigation = Navigation()
+        val receipts = mockk<ReceiptStore>(relaxed = true)
         val logout = LogoutLogic(
             settlements = io.mockk.mockk(relaxed = true),
             sharedPrefs = mockk(relaxed = true),
@@ -64,11 +66,13 @@ class LogoutLogicTest {
             writeSavedAnalyticsDao = analytics,
             wealthDao = wealth,
             atomicWrite = atomicWrite,
+            receipts = receipts,
         )
 
         logout.logout()
 
         coVerifyAll { atomicWrite.run<Unit>(any()) }
+        coVerifyAll { receipts.clear() }
         assertEquals(OnboardingScreen, navigation.currentScreen)
     }
 }

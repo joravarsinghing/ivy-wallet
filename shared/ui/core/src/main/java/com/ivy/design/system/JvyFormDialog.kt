@@ -52,6 +52,9 @@ fun JvyFormDialogFrame(title: String, onClose: () -> Unit, footer: (@Composable 
                 if (footer != null) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Box(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.ActionInset)) { footer() }
+                } else {
+                    // Keep a visible inset even when a long help body is scrolling.
+                    Spacer(Modifier.height(JvySpacing.Group))
                 }
             }
         }

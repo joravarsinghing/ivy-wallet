@@ -21,6 +21,25 @@ class CreateSettlementTest {
         }
     }
 
+    @Test fun namedSelfIsCountedOnceAndThePayerIsMatchedIgnoringCase() {
+        val bill = createSettlement(SettlementKind.SHARED_BILL, "Dinner", "AED", "250", "jalaj",
+            listOf("Jyoti", "Jalaj"), null, "", false, "", emptySet(), null, selfName = "Joravar")
+        assertEquals("Joravar", bill.selfName)
+        assertEquals("Jalaj", bill.payer)
+        assertEquals(listOf(null, "Jyoti"), bill.balances.map { it.from })
+        assertEquals(8334L, bill.editableSplitShares().single { it.person == null }.amount)
+        assertEquals(3, bill.splitShares.size)
+        assertEquals(bill.total, bill.splitShares.sumOf { it.amount })
+        assertEquals(bill.splitShares, bill.copy(splitShares = emptyList()).editableSplitShares())
+    }
+
+    @Test fun addingMyNameAgainDoesNotCreateAnotherShare() {
+        assertThrows(IllegalArgumentException::class.java) {
+            createSettlement(SettlementKind.SHARED_BILL, "Dinner", "AED", "100", null,
+                listOf("Joravar", "Jyoti"), null, "", false, "", emptySet(), null, selfName = "joravar")
+        }
+    }
+
     @Test fun companyCanRepayDadDirectlyOrSendMoneyThroughYou() {
         fun claim(direct: Boolean) = createSettlement(SettlementKind.REIMBURSEMENT, "Supplies", "AED",
             "600", "Dad", emptyList(), null, "Company", direct, "", emptySet(), null)

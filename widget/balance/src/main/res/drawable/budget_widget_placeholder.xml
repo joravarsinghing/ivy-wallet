@@ -1,0 +1,4 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#27272b" />
+    <corners android:radius="@dimen/budget_widget_corner_radius" />
+</shape>

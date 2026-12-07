@@ -15,7 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReimbursementExportTest {
-    private val receipts = listOf(ClaimReceipt("receipt-1", "Fuel & car.jpg"), ClaimReceipt("receipt-2", "Payment.png"))
+    private val receipts = listOf(ClaimReceipt("receipt-1", "Fuel & car.jpg"), ClaimReceipt("receipt-2", "Payment.pdf"))
     private val claim = Settlement(UUID.randomUUID().toString(), SettlementKind.REIMBURSEMENT, "=SUM(1,2)",
         "AED", 17_000L, null, listOf(SettlementBalance("Company", null, 17_000L)), 1L,
         merchant = "A & B", expenseDate = "2026-11-23")
@@ -47,7 +47,7 @@ class ReimbursementExportTest {
         assertTrue(csv.contains("P-receipt-1, P-receipt-2"))
     }
 
-    @Test fun bundleIncludesAWorkbookCsvAndEachReferencedImage() = runBlocking {
+    @Test fun bundleIncludesAWorkbookCsvAndEachReferencedAttachment() = runBlocking {
         val output = ByteArrayOutputStream()
         export.writeBundle(output) { id, receipt, sink ->
             assertEquals(claim.id, id)

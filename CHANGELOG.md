@@ -4,6 +4,14 @@ Notable Jvy Wallet changes are recorded here. APK numbers identify successful
 builds; the milestones below were not all published as separate GitHub releases.
 The current distribution channel is **prerelease**, not device-certified stable.
 
+## 0.7.7 — 2026-12-07
+
+Android version code **239**.
+
+- Reimbursement claims now accept PDFs alongside images. Use **Attach files**
+  on a saved claim. PDFs keep their proof IDs in the Excel proof register and
+  are included in ZIP exports. **Save copy** exports individual PDFs.
+
 ## 0.7.6 — 2026-12-05
 
 Android version code **238**.

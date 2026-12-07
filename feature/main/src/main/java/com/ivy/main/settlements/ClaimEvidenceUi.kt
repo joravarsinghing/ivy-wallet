@@ -68,24 +68,27 @@ internal fun ClaimEvidence(
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.addReceipts(record, uris)
     }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+    val onSave: (Uri?) -> Unit = { uri ->
         val receipt = receipts.firstOrNull { it.id == downloadId }
         if (uri != null && receipt != null) vm.downloadReceipt(record, receipt, uri)
         downloadId = null
     }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"), onSave)
+    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf"), onSave)
     OutlinedCard(shape = JvyShapes.Card) {
         Column(Modifier.fillMaxWidth().padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-            Text("Receipt images", style = MaterialTheme.typography.titleMedium)
-            Text("Attach multiple images to this claim. Keep an export if you need the images on another phone.",
+            Text("Receipt attachments", style = MaterialTheme.typography.titleMedium)
+            Text("Attach PDFs or images. Export a ZIP to keep copies for another phone.",
                 style = JvyTypography.Supporting)
-            JvyOutlinedButton({ pick.launch(arrayOf("image/*")) }, enabled = !vm.busy) { Text("Attach images") }
+            JvyOutlinedButton({ pick.launch(arrayOf("application/pdf", "image/*")) }, enabled = !vm.busy) { Text("Attach files") }
             receipts.forEach { receipt ->
                 HorizontalDivider()
                 Text(receipt.name, style = MaterialTheme.typography.titleSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     JvyTextButton({
                         downloadId = receipt.id
-                        save.launch(receipt.exportName)
+                        val launcher = if (receipt.name.endsWith(".pdf")) savePdf else save
+                        launcher.launch(receipt.exportName)
                     }, enabled = !vm.busy) { Text("Save copy") }
                     JvyTextButton({ removingId = receipt.id }, enabled = !vm.busy) {
                         Text("Remove", color = MaterialTheme.colorScheme.error)
@@ -97,7 +100,7 @@ internal fun ClaimEvidence(
     val removing = receipts.firstOrNull { it.id == removingId }
     if (removing != null) AlertDialog(
         onDismissRequest = { removingId = null },
-        title = { Text("Remove this image?") },
+        title = { Text("Remove this attachment?") },
         text = { Text("This deletes the copy stored with this claim. Any exported copies stay where you saved them.") },
         confirmButton = { TextButton({ removingId = null; vm.removeReceipt(record, removing) }) { Text("Remove") } },
         dismissButton = { TextButton({ removingId = null }) { Text("Cancel") } },
@@ -135,7 +138,7 @@ internal fun ClaimExportActions(claimIds: List<String>, export: (List<String>, C
                     }) { Text(when (format) {
                         ClaimExportFormat.EXCEL -> "Excel workbook"
                         ClaimExportFormat.CSV -> "CSV ledger"
-                        ClaimExportFormat.BUNDLE -> "ZIP with workbook, CSV and images"
+                        ClaimExportFormat.BUNDLE -> "ZIP with workbook, CSV and attachments"
                     }) }
                 }
             }

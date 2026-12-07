@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.DataInputStream
 import java.io.File
 import java.io.OutputStream
 import java.util.UUID
@@ -31,7 +32,7 @@ class ReceiptStore @Inject constructor(@ApplicationContext context: Context) {
         lock.withLock {
             val directory = directory(claimId)
             val selected = uris.distinct()
-            require(selected.size + files(claimId).size <= MAX_RECEIPTS) { "A claim can hold up to $MAX_RECEIPTS images." }
+            require(selected.size + files(claimId).size <= MAX_RECEIPTS) { "A claim can hold up to $MAX_RECEIPTS attachments." }
             check(directory.isDirectory || directory.mkdirs())
             val added = mutableListOf<File>()
             try {
@@ -47,26 +48,14 @@ class ReceiptStore @Inject constructor(@ApplicationContext context: Context) {
                                     val read = input.read(buffer)
                                     if (read < 0) break
                                     bytes += read
-                                    require(bytes <= MAX_BYTES) { "Each image must be 15 MB or smaller." }
+                                    require(bytes <= MAX_BYTES) { "Each attachment must be 15 MB or smaller." }
                                     output.write(buffer, 0, read)
                                 }
                             }
                         }
-                        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeFile(temporary.path, options)
-                        require(options.outWidth > 0 && options.outHeight > 0) { "Choose a supported image file." }
+                        val extension = receiptExtension(temporary)
                         val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                             ?.use { if (it.moveToFirst()) it.getString(0) else null }
-                        val extension = when (options.outMimeType) {
-                            "image/jpeg" -> "jpg"
-                            "image/png" -> "png"
-                            "image/webp" -> "webp"
-                            "image/gif" -> "gif"
-                            "image/heif", "image/heic" -> "heic"
-                            "image/avif" -> "avif"
-                            "image/bmp" -> "bmp"
-                            else -> error("Choose a supported image file.")
-                        }
                         val base = name.orEmpty().substringBeforeLast('.').replace(Regex("[^\\p{L}\\p{N} ._-]"), "_")
                             .trim(' ', '.').take(48).ifBlank { "Receipt" }
                         val destination = File(directory, "${UUID.randomUUID()}--$base.$extension")
@@ -101,6 +90,27 @@ class ReceiptStore @Inject constructor(@ApplicationContext context: Context) {
 
     suspend fun clear(): Unit = withContext(Dispatchers.IO) {
         lock.withLock { check(root.deleteRecursively()) }
+    }
+
+    private fun receiptExtension(file: File): String {
+        val header = ByteArray(5)
+        if (file.length() >= header.size) {
+            DataInputStream(file.inputStream()).use { it.readFully(header) }
+            if (header.contentEquals("%PDF-".encodeToByteArray())) return "pdf"
+        }
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, options)
+        require(options.outWidth > 0 && options.outHeight > 0) { "Choose a PDF or supported image." }
+        return when (options.outMimeType) {
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            "image/gif" -> "gif"
+            "image/heif", "image/heic" -> "heic"
+            "image/avif" -> "avif"
+            "image/bmp" -> "bmp"
+            else -> error("Choose a PDF or supported image.")
+        }
     }
 
     private fun directory(id: String): File {

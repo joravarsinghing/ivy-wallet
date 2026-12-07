@@ -17,7 +17,7 @@
 
 <img src="docs/assets/marketing/01-home-dashboard.png" alt="Jvy Wallet dashboard screenshot" width="290" />
 
-<sub>Latest signed build in this branch is v0.7.6 (238). Check GitHub Releases for published APKs.</sub>
+<sub>Latest signed build in this branch is v0.7.7 (239). Check GitHub Releases for published APKs.</sub>
 
 </div>
 
@@ -161,7 +161,7 @@ Spending and cash-flow views use your **applied transaction filters**. Wealth, D
 
 Open **Plan → Splits & reimbursements** to split a bill or track money someone agreed to pay back. When splitting a bill, choose who paid and mark your own name as **Me** so Jvy shows the right amount under what you owe or are owed. Record a settlement when money actually changes hands. A claim can also track a charge made on someone else's card without adding a purchase to your wallet.
 
-For a work claim, choose **Track a reimbursement**, enter the payer or company, and add the merchant, expense date, and category if useful. Open the saved claim to attach multiple receipt images, or use **Save copy** to download one later. In **Reimbursements**, group by payer or filter claims before exporting. Excel includes an expense sheet, a proof register, and a payer/category summary. CSV is available for a flat list. Choose ZIP when you want the spreadsheet, CSV, and original images together.
+For a work claim, choose **Track a reimbursement**, enter the payer or company, and add the merchant, expense date, and category if useful. Open the saved claim to attach multiple PDFs and receipt images, or use **Save copy** to download one later. In **Reimbursements**, group by payer or filter claims before exporting. Excel includes an expense sheet, a proof register, and a payer/category summary. CSV is available for a flat list. Choose ZIP when you want the spreadsheet, CSV, and original attachments together.
 
 ### 11. Use multiple currencies
 
@@ -183,7 +183,7 @@ For an unlisted app, **Other app / AI conversion** offers a copyable schema and 
 
 In **Settings**, use the available export/backup actions to save a **CSV ledger** or a **complete native Jvy/Ivy backup**. Native JSON/ZIP is the appropriate format for restoring the app's richer data; **CSV is not a complete backup**. Keep the original export until you've checked the import counts, accounts, transactions, transfers, goals, loans and net-worth values.
 
-**Receipt images** stay in private app storage and are excluded from native backups. Export a reimbursement ZIP before changing phones or clearing app data if you want to keep the images.
+**Receipt attachments** stay in private app storage and are excluded from native backups. Export a reimbursement ZIP before changing phones or clearing app data if you want to keep the files.
 
 **Important:** Native backup files are **not automatically encrypted**. Protect them in private or encrypted storage. Backups of financial data intentionally do **not** transfer your app PIN/recovery credentials.
 

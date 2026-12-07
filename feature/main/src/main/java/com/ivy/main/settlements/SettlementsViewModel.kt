@@ -137,18 +137,18 @@ internal class SettlementsViewModel @Inject constructor(
 
     suspend fun listReceipts(id: String) = receipts.list(id)
 
-    fun addReceipts(record: Settlement, uris: List<Uri>) = run("Couldn’t attach these images. Try supported images under 15 MB each, up to 20 per claim.") {
+    fun addReceipts(record: Settlement, uris: List<Uri>) = run("Couldn’t attach these files. Choose PDFs or supported images up to 15 MB each, with up to 20 files per claim.") {
         check(record.kind == SettlementKind.REIMBURSEMENT && repository.read().any { it.id == record.id })
         receipts.add(record.id, uris)
         receiptRevision++
     }
 
-    fun removeReceipt(record: Settlement, receipt: ClaimReceipt) = run("Couldn’t remove this image.") {
+    fun removeReceipt(record: Settlement, receipt: ClaimReceipt) = run("Couldn’t remove this attachment.") {
         receipts.remove(record.id, receipt)
         receiptRevision++
     }
 
-    fun downloadReceipt(record: Settlement, receipt: ClaimReceipt, uri: Uri) = run("Couldn’t save this image.") {
+    fun downloadReceipt(record: Settlement, receipt: ClaimReceipt, uri: Uri) = run("Couldn’t save this attachment.") {
         writeDocument(uri) { receipts.copy(record.id, receipt, it) }
     }
 

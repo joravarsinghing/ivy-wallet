@@ -157,6 +157,56 @@ class BackupDataUseCaseAndroidTest {
     }
 
     @Test
+    fun futureTransactionsCannotFundAnExpenseLinkOrExactPayment() = runBlocking {
+        val repository = SettlementRepository(db, KotlinxSerializationModule.provideJson())
+        val account = AccountEntity("Bank", "AED", 0)
+        db.writeAccountDao.save(account)
+        val deposit = TransactionEntity(accountId = account.id, type = TransactionType.INCOME,
+            amount = 100.0, dateTime = Instant.now().plusSeconds(86_400))
+        val expense = deposit.copy(id = UUID.randomUUID(), type = TransactionType.EXPENSE)
+        db.writeTransactionDao.save(deposit)
+        db.writeTransactionDao.save(expense)
+        val claim = Settlement(UUID.randomUUID().toString(), SettlementKind.REIMBURSEMENT,
+            "Fuel", "AED", 10_000L, null, listOf(SettlementBalance("Employer", null, 10_000L)), 1L)
+        val rejectedExpense = runCatching { repository.create(claim.copy(transactionId = expense.id.toString())) }
+        org.junit.Assert.assertTrue(rejectedExpense.exceptionOrNull() is com.ivy.data.settlements.SettlementLinkException)
+        repository.create(claim)
+        val rejectedPayment = runCatching {
+            repository.recordPayment(claim.id, 0, SettlementPayment(10_000L, deposit.id.toString()), null)
+        }
+        org.junit.Assert.assertTrue(rejectedPayment.exceptionOrNull() is com.ivy.data.settlements.SettlementLinkException)
+        org.junit.Assert.assertEquals(listOf(claim), repository.read())
+        org.junit.Assert.assertTrue(repository.depositAllocations().isEmpty())
+    }
+
+    @Test
+    fun partialPaymentKeepsScheduledRemainderAndUndoPreservesLedger() = runBlocking {
+        val repository = SettlementRepository(db, KotlinxSerializationModule.provideJson())
+        val account = AccountEntity("Bank", "AED", 0)
+        val wrongCurrency = AccountEntity("Other bank", "USD", 0)
+        db.writeAccountDao.save(account)
+        db.writeAccountDao.save(wrongCurrency)
+        val balance = SettlementBalance(null, "Dad", 10_000L, dueOn = "2030-01-01")
+        val record = Settlement(UUID.randomUUID().toString(), SettlementKind.SHARED_BILL,
+            "Dinner", "AED", 20_000L, "Dad", listOf(balance), 1L)
+        repository.create(record)
+        val mismatch = runCatching { repository.recordPayment(record.id, 0, SettlementPayment(3_000L), wrongCurrency.id) }
+        org.junit.Assert.assertTrue(mismatch.exceptionOrNull() is com.ivy.data.settlements.SettlementLinkException)
+        repository.recordPayment(record.id, 0, SettlementPayment(3_000L), account.id, balance)
+
+        val paid = repository.read().single().balances.single()
+        org.junit.Assert.assertEquals(7_000L, paid.outstanding)
+        org.junit.Assert.assertEquals(balance.dueOn, paid.dueOn)
+        org.junit.Assert.assertEquals(30.0, db.transactionDao.findAll().single().amount, 0.0)
+        val stale = runCatching { repository.recordPayment(record.id, 0, SettlementPayment(3_000L), account.id, balance) }
+        org.junit.Assert.assertTrue(stale.exceptionOrNull() is com.ivy.data.settlements.SettlementLinkException)
+
+        repository.update(record.id) { it.copy(balances = listOf(paid.copy(payments = emptyList()))) }
+        org.junit.Assert.assertEquals(10_000L, repository.read().single().balances.single().outstanding)
+        org.junit.Assert.assertEquals(1, db.transactionDao.findAll().size)
+    }
+
+    @Test
     fun partOfAnExistingDepositSettlesAClaimAndRoundTripsInBackup() = runBlocking {
         val json = KotlinxSerializationModule.provideJson()
         val repository = SettlementRepository(db, json)

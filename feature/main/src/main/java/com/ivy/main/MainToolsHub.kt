@@ -18,7 +18,10 @@ internal data class ToolDestination(val title: String, val description: String, 
 internal val planningDestinations = listOf(
     ToolDestination("Budgets", "Give each spending category a sensible limit", Icons.Outlined.Tune, BudgetScreen),
     ToolDestination("Upcoming payments", "See bills and money coming in before they arrive", Icons.Outlined.EventNote, PlannedPaymentsScreen),
-    ToolDestination("Splits & reimbursements", "Split a bill or track money you expect back", Icons.Outlined.ReceiptLong, SettlementsScreen()),
+    ToolDestination("Bill splits", "Share a bill and see who owes whom", Icons.Outlined.Group,
+        SettlementsScreen(workspace = SettlementWorkspace.SPLITS)),
+    ToolDestination("Reimbursements", "Track claims, receipts, and money you expect back", Icons.Outlined.ReceiptLong,
+        SettlementsScreen(workspace = SettlementWorkspace.REIMBURSEMENTS)),
     ToolDestination("Savings goals", "Reserve money for things that matter to you", Icons.Outlined.Flag, GoalsScreen),
     ToolDestination("Loans & money owed", "Keep track of what you owe or have lent", Icons.Outlined.Handshake, LoansScreen),
 )

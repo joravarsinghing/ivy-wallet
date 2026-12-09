@@ -4,12 +4,18 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.ivy.data.settlements.ClaimReceipt
 import com.ivy.data.settlements.Settlement
 import com.ivy.design.system.*
@@ -55,6 +61,7 @@ internal fun ClaimDate(date: String?, onChange: (String?) -> Unit) {
         optional = true, emptyLabel = "Choose expense date", clearLabel = "Clear expense date")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ClaimEvidence(
     record: Settlement,
@@ -69,22 +76,26 @@ internal fun ClaimEvidence(
         if (uris.isNotEmpty()) vm.addReceipts(record, uris)
     }
     val onSave: (Uri?) -> Unit = { uri ->
-        val receipt = receipts.firstOrNull { it.id == downloadId }
-        if (uri != null && receipt != null) vm.downloadReceipt(record, receipt, uri)
+        val receiptId = downloadId
+        if (uri != null && receiptId != null) vm.downloadReceipt(record.id, receiptId, uri)
         downloadId = null
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"), onSave)
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf"), onSave)
     OutlinedCard(shape = JvyShapes.Card) {
         Column(Modifier.fillMaxWidth().padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-            Text("Receipt attachments", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.AttachFile, null, tint = MaterialTheme.colorScheme.primary)
+                Text("Receipt attachments", style = MaterialTheme.typography.titleMedium)
+            }
             Text("Attach PDFs or images. Export a ZIP to keep copies for another phone.",
                 style = JvyTypography.Supporting)
             JvyOutlinedButton({ pick.launch(arrayOf("application/pdf", "image/*")) }, enabled = !vm.busy) { Text("Attach files") }
             receipts.forEach { receipt ->
                 HorizontalDivider()
                 Text(receipt.name, style = MaterialTheme.typography.titleSmall)
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                     JvyTextButton({
                         downloadId = receipt.id
                         val launcher = if (receipt.name.endsWith(".pdf")) savePdf else save
@@ -108,8 +119,13 @@ internal fun ClaimEvidence(
 }
 
 @Composable
-internal fun ClaimExportActions(claimIds: List<String>, export: (List<String>, ClaimExportFormat, Uri) -> Unit) {
-    var open by remember { mutableStateOf(false) }
+internal fun ClaimExportActions(
+    claimIds: List<String>,
+    visibleClaimIds: List<String>,
+    export: (List<String>, ClaimExportFormat, Uri) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var currentStatus by rememberSaveable { mutableStateOf(false) }
     var pendingIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var pendingFormat by rememberSaveable { mutableStateOf<ClaimExportFormat?>(null) }
     val formats = ClaimExportFormat.entries
@@ -122,27 +138,42 @@ internal fun ClaimExportActions(claimIds: List<String>, export: (List<String>, C
             }
         }
     }
-    JvyOutlinedButton({ open = true }, enabled = claimIds.isNotEmpty()) { Text("Export reimbursements") }
-    if (open) AlertDialog(
-        onDismissRequest = { open = false },
-        title = { Text("Export matching claims") },
-        text = {
-            Column {
-                Text("Includes open and settled claims matching your filters. The files contain private financial details.")
+    JvyOutlinedButton({ currentStatus = false; open = true }, enabled = claimIds.isNotEmpty()) { Text("Export reimbursements") }
+    if (open) {
+        val close = { open = false }
+        Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
+            JvyFormDialogFrame("Export matching claims", close) {
+                Text("Exported files contain private financial details.")
+                Column {
+                    ExportScope("All matching claims (${claimIds.size})", !currentStatus) { currentStatus = false }
+                    ExportScope("Current status (${visibleClaimIds.size})", currentStatus) { currentStatus = true }
+                }
+                val selectedIds = if (currentStatus) visibleClaimIds else claimIds
                 formats.forEachIndexed { index, format ->
                     JvyTextButton({
-                        pendingIds = ArrayList(claimIds)
+                        pendingIds = ArrayList(selectedIds)
                         pendingFormat = format
-                        open = false
+                        close()
                         launchers[index].launch("JvyReimbursements_${LocalDate.now()}.${format.extension}")
-                    }) { Text(when (format) {
+                    }, enabled = selectedIds.isNotEmpty()) { Text(when (format) {
                         ClaimExportFormat.EXCEL -> "Excel workbook"
                         ClaimExportFormat.CSV -> "CSV ledger"
                         ClaimExportFormat.BUNDLE -> "ZIP with workbook, CSV and attachments"
                     }) }
                 }
             }
-        },
-        confirmButton = { TextButton({ open = false }) { Text("Cancel") } },
-    )
+        }
+    }
+}
+
+@Composable
+private fun ExportScope(label: String, selected: Boolean, choose: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = JvySpacing.TouchTarget)
+            .selectable(selected, role = Role.RadioButton, onClick = choose),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected, onClick = null)
+        Text(label, Modifier.padding(start = JvySpacing.Related))
+    }
 }

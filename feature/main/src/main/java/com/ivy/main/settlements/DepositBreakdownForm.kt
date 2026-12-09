@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -41,20 +42,32 @@ internal fun DepositBreakdownForm(
     ) {
         fun display(amount: Long) = if (hideAmounts) "•••• ${deposit.currency}" else
             formatDecimalMoney(BigDecimal.valueOf(amount, precision), deposit.currency, maxOf(2, precision))
-        Text(deposit.title, style = JvyTypography.SectionTitle)
-        Text("Bank deposit · ${display(deposit.amount)}", style = JvyTypography.AmountSmall)
+        Surface(Modifier.fillMaxWidth(), shape = JvyShapes.Card, color = MaterialTheme.colorScheme.surfaceVariant) {
+            Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                Text(deposit.title, style = MaterialTheme.typography.titleMedium)
+                Text("Bank deposit", style = JvyTypography.Supporting)
+                Text(display(deposit.amount), style = JvyTypography.Amount)
+            }
+        }
         com.ivy.design.system.JvyHelpNote(HelpStrings.string.help_deposit_existing)
         JvyDecimalField("Amount paid back for expenses", reimbursement, { reimbursement = it }, precision = precision)
-        OutlinedTextField(employer, { employer = it }, Modifier.fillMaxWidth(), singleLine = true,
+        OutlinedTextField(employer, { employer = it }, Modifier.fillMaxWidth(), singleLine = true, shape = JvyShapes.Control,
             label = { Text("Who paid you back?") })
-        OutlinedTextField(payer, { payer = it }, Modifier.fillMaxWidth(), singleLine = true,
+        OutlinedTextField(payer, { payer = it }, Modifier.fillMaxWidth(), singleLine = true, shape = JvyShapes.Control,
             label = { Text("Who do you need to pay back?") },
             supportingText = { Text("Enter the person whose card or cash you need to repay. Leave this blank if you paid the original cost.") })
         if (payer.isNotBlank()) JvyDecimalField("Amount you owe", owed, { owed = it }, precision = precision)
         if (portion != null && portion in 1..deposit.amount) {
-            Text("Remaining income · ${display(deposit.amount - portion)}", style = JvyTypography.AmountSmall)
-            Text("Reimbursement · ${display(portion)}")
-            if (payer.isNotBlank() && debt != null && debt in 1..portion) Text("You owe ${payer.trim()} · ${display(debt)}")
+            Surface(Modifier.fillMaxWidth(), shape = JvyShapes.Card, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                    Text("After this breakdown", style = MaterialTheme.typography.titleMedium)
+                    Text("Remaining income · ${display(deposit.amount - portion)}", style = JvyTypography.AmountSmall)
+                    Text("Reimbursement · ${display(portion)}")
+                    if (payer.isNotBlank() && debt != null && debt in 1..portion) {
+                        Text("You owe ${payer.trim()} · ${display(debt)}")
+                    }
+                }
+            }
         }
         if (portion != null && portion > deposit.amount) Text("Enter a reimbursement within the deposit total.",
             color = MaterialTheme.colorScheme.error)

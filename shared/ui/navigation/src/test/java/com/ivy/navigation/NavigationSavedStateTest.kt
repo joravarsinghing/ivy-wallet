@@ -35,6 +35,14 @@ class NavigationSavedStateTest {
         val partial = legacy.toMutableList().apply { this[3] = "8"; add("s2026-10-05T00:00:00Z"); add("n") }
         assertFalse(Navigation().restoreState(partial))
     }
+    @Test fun `legacy shared costs route still restores linked records`() {
+        val recordId = UUID.randomUUID()
+        val legacy = listOf("jvy-navigation-1", "1", UUID.randomUUID().toString(), "4",
+            "ssettlements", "n", "n", "s$recordId")
+        val nav = Navigation()
+        assertTrue(nav.restoreState(legacy))
+        assertEquals(SettlementsScreen(recordId = recordId), nav.currentScreen)
+    }
     private fun roundTrip(screen: Screen): Screen {
         val nav = Navigation().apply { navigateTo(screen) }
         val restored = Navigation()
@@ -49,6 +57,8 @@ class NavigationSavedStateTest {
             ExchangeRatesScreen, FeaturesScreen, ReleasesScreen,
             DisclaimerScreen, PollScreen, CSVScreen(true), CSVScreen(false), ImportScreen(true), ImportScreen(false),
             LoanDetailsScreen(UUID.randomUUID()), SettlementsScreen(),
+            SettlementsScreen(workspace = SettlementWorkspace.SPLITS),
+            SettlementsScreen(workspace = SettlementWorkspace.REIMBURSEMENTS),
             SettlementsScreen(purchaseId = account, tagId = category, recordId = UUID.randomUUID())).forEach { assertEquals(it, roundTrip(it)) }
     }
     @Test fun `transaction and planned editor route fields preserve nulls and free text`() {

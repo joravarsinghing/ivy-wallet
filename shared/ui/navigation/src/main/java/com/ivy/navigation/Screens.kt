@@ -131,10 +131,13 @@ data object SecurityScreen : Screen
 
 data object NetWorthScreen : Screen
 
+enum class SettlementWorkspace { SPLITS, REIMBURSEMENTS }
+
 data class SettlementsScreen(
     val purchaseId: UUID? = null,
     val tagId: UUID? = null,
     val recordId: UUID? = null,
+    val workspace: SettlementWorkspace? = null,
 ) : Screen
 
 data object LoansScreen : Screen {

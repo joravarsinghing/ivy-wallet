@@ -27,13 +27,16 @@ internal data class ExportClaim(
     val claimed get() = amount(record.total)
     val outstanding get() = amount(record.balances.first().outstanding)
     val received get() = claimed - outstanding
+    val recipient get() = record.balances.first().to ?: "You"
+    val owedToOriginalPayer get() = amount(record.balances.drop(1).sumOf { it.outstanding })
 
     private fun amount(minor: Long) = BigDecimal.valueOf(minor, settlementCurrencyScale(record.currency))
 }
 
 internal class ReimbursementExport(private val claims: List<ExportClaim>) {
     private val expenses = listOf(listOf("Date", "Category", "Vendor", "Description", "Payer", "Currency",
-        "Claimed", "Received", "Outstanding", "Status", "Tags", "Proof IDs", "Notes", "Claim ID")) +
+        "Claimed", "Received", "Outstanding", "Status", "Tags", "Proof IDs", "Notes", "Claim ID",
+        "Reimbursement recipient", "Still owed to original payer")) +
         claims.map { claim ->
             val record = claim.record
             listOf(record.expenseDate ?: Instant.ofEpochMilli(record.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().toString(),
@@ -44,7 +47,7 @@ internal class ReimbursementExport(private val claims: List<ExportClaim>) {
                     claim.outstanding.signum() == 0 -> "Reimbursed"
                     record.submitted -> "Submitted"
                     else -> "To submit"
-                }, claim.tags, claim.receipts.joinToString { it.proofId }, record.notes, record.id)
+                }, claim.tags, claim.receipts.joinToString { it.proofId }, record.notes, record.id, claim.recipient, claim.owedToOriginalPayer)
         }
 
     private val proof = listOf(listOf("Proof ID", "Claim ID", "Description", "Evidence file")) +

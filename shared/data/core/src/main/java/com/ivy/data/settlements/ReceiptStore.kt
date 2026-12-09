@@ -92,6 +92,15 @@ class ReceiptStore @Inject constructor(@ApplicationContext context: Context) {
         lock.withLock { check(root.deleteRecursively()) }
     }
 
+    suspend fun retryOrphanCleanup(activeIds: suspend () -> Set<String>): Unit = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val active = activeIds()
+            root.listFiles().orEmpty().filter { it.isDirectory && it.name !in active }.forEach {
+                it.deleteRecursively()
+            }
+        }
+    }
+
     private fun receiptExtension(file: File): String {
         val header = ByteArray(5)
         if (file.length() >= header.size) {

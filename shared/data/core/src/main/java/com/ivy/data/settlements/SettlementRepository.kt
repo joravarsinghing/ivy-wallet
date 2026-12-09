@@ -12,6 +12,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
 import javax.inject.Inject
 
+class SettlementLinkException(message: String) : IllegalArgumentException(message)
+
 class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, private val json: Json) {
     private val dao get() = db.settlementDao
 
@@ -54,11 +56,8 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
         require(record.kind == SettlementKind.REIMBURSEMENT && record.transactionId == null)
         val allocation = record.balances.first().payments.single()
         require(allocation.allocated && allocation.amount == record.total)
-        val deposit = checkNotNull(db.transactionDao.findById(UUID.fromString(requireNotNull(allocation.transactionId))))
-        val account = checkNotNull(db.accountDao.findById(deposit.accountId))
-        require(!deposit.isDeleted && deposit.dateTime?.isAfter(Instant.now()) == false && deposit.type == TransactionType.INCOME)
-        require(!account.isDeleted && accountCurrency(account.currency) == record.currency)
-        require(settlementMinorUnits(BigDecimal.valueOf(deposit.amount), record.currency) >= allocation.amount)
+        val depositAmount = postedLinkAmount(requireNotNull(allocation.transactionId), TransactionType.INCOME, record.currency)
+        if (depositAmount < allocation.amount) throw SettlementLinkException("The deposit amount changed. Check the breakdown amount.")
         create(record)
     }
 
@@ -66,19 +65,16 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
         records.forEach(Settlement::validate)
         val replaced = records.map { it.id }.toSet()
         val links = (read().filterNot { it.id in replaced } + records).flatMap { it.transactionLinks }
-        require(links.size == links.toSet().size) { "A transaction is linked to more than one bill or claim." }
+        if (links.size != links.toSet().size) throw SettlementLinkException("A transaction is already linked to a bill or claim.")
         dao.save(records.map { SettlementRow(it.id, json.encodeToString(it)) })
     }
 
     suspend fun create(record: Settlement) = db.withTransaction {
         check(dao.find(record.id) == null)
         record.transactionId?.let { id ->
-            val transaction = checkNotNull(db.transactionDao.findById(UUID.fromString(id)))
-            val account = checkNotNull(db.accountDao.findById(transaction.accountId))
-            require(!transaction.isDeleted && transaction.dateTime != null && transaction.type == TransactionType.EXPENSE)
-            require(!account.isDeleted && accountCurrency(account.currency) == record.currency)
-            val original = settlementMinorUnits(BigDecimal.valueOf(transaction.amount), record.currency)
-            require(if (record.kind == SettlementKind.SHARED_BILL) original == record.total else original >= record.total)
+            val original = postedLinkAmount(id, TransactionType.EXPENSE, record.currency)
+            val valid = if (record.kind == SettlementKind.SHARED_BILL) original == record.total else original >= record.total
+            if (!valid) throw SettlementLinkException("The expense amount changed. Select the expense again.")
         }
         restore(listOf(record))
     }
@@ -91,11 +87,22 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
     }
 
     /** A settlement and any newly recorded ledger movement are committed together. */
-    suspend fun recordPayment(id: String, balanceIndex: Int, payment: SettlementPayment, accountId: UUID?) =
+    suspend fun recordPayment(
+        id: String,
+        balanceIndex: Int,
+        payment: SettlementPayment,
+        accountId: UUID?,
+        expectedBalance: SettlementBalance? = null,
+    ) =
         db.withTransaction {
             val record = decode(checkNotNull(dao.find(id)))
-            val balance = record.balances[balanceIndex]
-            require(!payment.allocated && payment.amount in 1..balance.outstanding)
+            val balance = record.balances.getOrNull(balanceIndex)
+                ?: throw SettlementLinkException("This payment is no longer available. Reopen the record.")
+            if (expectedBalance != null && balance != expectedBalance) {
+                throw SettlementLinkException("The payment changed. Reopen the record and try again.")
+            }
+            require(!payment.allocated)
+            if (payment.amount !in 1..balance.outstanding) throw SettlementLinkException("The remaining balance changed. Check the amount.")
             require(accountId == null || payment.transactionId == null)
             val direction = when {
                 balance.from == null -> TransactionType.EXPENSE
@@ -104,8 +111,7 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
             }
             val tracked = when {
                 accountId != null -> {
-                    val account = checkNotNull(db.accountDao.findById(accountId))
-                    require(!account.isDeleted && accountCurrency(account.currency) == record.currency)
+                    checkPaymentAccount(accountId, record.currency)
                     val transactionId = UUID.randomUUID()
                     val prefix = when {
                         record.kind == SettlementKind.REIMBURSEMENT && direction == TransactionType.INCOME -> "Reimbursement"
@@ -121,16 +127,13 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
                     payment.copy(transactionId = transactionId.toString())
                 }
                 payment.transactionId != null -> {
-                    val transaction = checkNotNull(db.transactionDao.findById(UUID.fromString(payment.transactionId)))
-                    val account = checkNotNull(db.accountDao.findById(transaction.accountId))
-                    require(!transaction.isDeleted && transaction.dateTime != null && transaction.type == direction)
-                    require(!account.isDeleted && accountCurrency(account.currency) == record.currency)
-                    val ledgerAmount = settlementMinorUnits(BigDecimal.valueOf(transaction.amount), record.currency)
+                    val ledgerAmount = postedLinkAmount(payment.transactionId, requireNotNull(direction), record.currency)
                     if (ledgerAmount == payment.amount) {
                         payment
                     } else {
-                        require(record.kind == SettlementKind.REIMBURSEMENT && direction == TransactionType.INCOME)
-                        require(transaction.dateTime?.isAfter(Instant.now()) == false && payment.amount < ledgerAmount)
+                        if (record.kind != SettlementKind.REIMBURSEMENT || direction != TransactionType.INCOME || payment.amount >= ledgerAmount) {
+                            throw SettlementLinkException("The linked amount changed. Select the payment again.")
+                        }
                         payment.copy(allocated = true)
                     }
                 }
@@ -140,6 +143,24 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
             balances[balanceIndex] = balance.copy(payments = balance.payments + tracked)
             restore(listOf(record.copy(balances = balances)))
         }
+
+    private suspend fun postedLinkAmount(id: String, type: TransactionType, currency: String): Long {
+        val transaction = db.transactionDao.findById(UUID.fromString(id))
+        if (transaction == null || transaction.isDeleted || transaction.type != type ||
+            transaction.dateTime?.isAfter(Instant.now()) != false
+        ) throw SettlementLinkException("That transaction is no longer available as a posted payment.")
+        checkPaymentAccount(transaction.accountId, currency)
+        val amount = runCatching { settlementMinorUnits(BigDecimal.valueOf(transaction.amount), currency) }.getOrNull()
+        if (amount == null || amount <= 0L) throw SettlementLinkException("That transaction no longer has a valid amount.")
+        return amount
+    }
+
+    private suspend fun checkPaymentAccount(id: UUID, currency: String) {
+        val account = db.accountDao.findById(id)
+        if (account == null || account.isDeleted || accountCurrency(account.currency) != currency) {
+            throw SettlementLinkException("That account was removed or its currency changed. Choose another account.")
+        }
+    }
 
     private suspend fun accountCurrency(currency: String?) =
         currency?.takeUnless { it.isBlank() } ?: db.settingsDao.findFirstOrNull()?.currency ?: "USD"

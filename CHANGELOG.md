@@ -4,6 +4,17 @@ Notable Jvy Wallet changes are recorded here. APK numbers identify successful
 builds; the milestones below were not all published as separate GitHub releases.
 The current distribution channel is **prerelease**, not device-certified stable.
 
+## 0.7.8 — 2026-12-09
+
+Android version code **240**.
+
+- Gave Bill splits and Reimbursements separate Plan entries and clearer forms,
+  payment actions, and histories.
+- Rechecked linked transactions when saving and improved recovery for missing
+  records, interrupted receipt copies, and incomplete exports.
+- Added export status scope, matching counts, and reimbursement recipient
+  information.
+
 ## 0.7.7 — 2026-12-07
 
 Android version code **239**.

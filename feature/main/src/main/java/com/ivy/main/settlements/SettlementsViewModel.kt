@@ -76,9 +76,15 @@ internal class SettlementsViewModel @Inject constructor(
     var error by mutableStateOf<String?>(null)
         private set
 
+    var notice by mutableStateOf<String?>(null)
+        private set
+
     fun load(purchaseId: UUID?) = run("Couldn’t open shared bills and reimbursements.") {
         val base = settings.findFirstOrNull()?.currency ?: "USD"
-        val selected = purchaseId?.let { transactions.findById(it) }?.takeUnless { it.isDeleted }
+        receipts.retryOrphanCleanup { repository.read().mapTo(mutableSetOf()) { it.id } }
+        val selected = purchaseId?.let { transactions.findById(it) }?.takeIf {
+            !it.isDeleted && it.dateTime?.isAfter(java.time.Instant.now()) == false
+        }
         val purchase = selected?.takeIf { it.type == TransactionType.EXPENSE }?.let { choice(it, base) }
         val deposit = selected?.takeIf { it.type == TransactionType.INCOME &&
             it.dateTime?.isAfter(java.time.Instant.now()) == false }?.let { choice(it, base) }
@@ -89,7 +95,7 @@ internal class SettlementsViewModel @Inject constructor(
             if ((purchase == null && deposit == null) || purchaseId == null) emptySet()
             else tags.findTagsByAssociatedId(purchaseId).map { it.id.toString() }.toSet(),
             preferences.getBoolean(SharedPrefs.HIDE_CURRENT_BALANCE, false),
-            accounts.findAll().map { PaymentAccount(it.id, it.name, it.currency?.ifBlank { base } ?: base) },
+            accounts.findAll().filterNot { it.isDeleted }.map { PaymentAccount(it.id, it.name, it.currency?.ifBlank { base } ?: base) },
             deposit = deposit,
             categories = categoryRepository.findAll().associate { it.id.value.toString() to it.name.value },
         )
@@ -107,7 +113,8 @@ internal class SettlementsViewModel @Inject constructor(
     private suspend fun choice(transaction: TransactionEntity, base: String): LedgerChoice? {
         val date = transaction.dateTime ?: return null
         val account = accounts.findById(transaction.accountId) ?: return null
-        val currency = account.currency ?: base
+        if (account.isDeleted) return null
+        val currency = account.currency?.ifBlank { base } ?: base
         val amount = runCatching { settlementMinorUnits(BigDecimal.valueOf(transaction.amount), currency) }
             .getOrNull()?.takeIf { it > 0 } ?: return null
         return LedgerChoice(transaction.id.toString(), transaction.title.orEmpty().ifBlank {
@@ -148,33 +155,46 @@ internal class SettlementsViewModel @Inject constructor(
         receiptRevision++
     }
 
-    fun downloadReceipt(record: Settlement, receipt: ClaimReceipt, uri: Uri) = run("Couldn’t save this attachment.") {
-        writeDocument(uri) { receipts.copy(record.id, receipt, it) }
+    fun downloadReceipt(claimId: String, receiptId: String, uri: Uri) = run("Couldn’t save this attachment. Try Save copy again.") {
+        writeDocument(uri) { output ->
+            val receipt = receipts.list(claimId).first { it.id == receiptId }
+            receipts.copy(claimId, receipt, output)
+        }
+        notice = "Attachment saved."
     }
 
     fun exportClaims(ids: List<String>, format: ClaimExportFormat, uri: Uri) = run("Couldn’t export the reimbursement ledger.") {
-        val categories = categoryRepository.findAll().associate { it.id.value.toString() to it.name.value }
-        val tagNames = tags.findAll().associate { it.id.toString() to it.name }
-        val recordsById = repository.read().associateBy { it.id }
-        val claims = ids.distinct().mapNotNull { recordsById[it]?.takeIf { row -> row.kind == SettlementKind.REIMBURSEMENT } }
-            .map { record ->
-                val category = record.categoryId?.let(categories::get) ?: "Uncategorized"
-                ExportClaim(record, category, record.tagIds.mapNotNull(tagNames::get).joinToString(), receipts.list(record.id))
-            }
-        check(claims.isNotEmpty())
-        val report = ReimbursementExport(claims)
         writeDocument(uri) { output ->
+            val categories = categoryRepository.findAll().associate { it.id.value.toString() to it.name.value }
+            val tagNames = tags.findAll().associate { it.id.toString() to it.name }
+            val recordsById = repository.read().associateBy { it.id }
+            val claims = ids.distinct().mapNotNull { recordsById[it]?.takeIf { row -> row.kind == SettlementKind.REIMBURSEMENT } }
+                .map { record ->
+                    val category = record.categoryId?.let(categories::get) ?: "Uncategorized"
+                    ExportClaim(record, category, record.tagIds.mapNotNull(tagNames::get).joinToString(), receipts.list(record.id))
+                }
+            check(claims.size == ids.distinct().size && claims.isNotEmpty())
+            val report = ReimbursementExport(claims)
             when (format) {
                 ClaimExportFormat.EXCEL -> report.writeExcel(output)
                 ClaimExportFormat.CSV -> report.writeCsv(output)
                 ClaimExportFormat.BUNDLE -> report.writeBundle(output, receipts::copy)
             }
         }
+        notice = "Reimbursement export saved."
     }
 
     private suspend fun writeDocument(uri: Uri, write: suspend (java.io.OutputStream) -> Unit) = withContext(Dispatchers.IO) {
         require(uri.scheme == "content")
-        checkNotNull(appContext.contentResolver.openOutputStream(uri, "wt")).use { write(it) }
+        val resolver = appContext.contentResolver
+        try {
+            checkNotNull(resolver.openOutputStream(uri, "wt")).use { write(it) }
+        } catch (failure: Exception) {
+            withContext(kotlinx.coroutines.NonCancellable) {
+                runCatching { android.provider.DocumentsContract.deleteDocument(resolver, uri) }
+            }
+            throw failure
+        }
     }
 
     fun removePayment(record: Settlement, balanceIndex: Int, paymentIndex: Int, done: () -> Unit) =
@@ -201,7 +221,7 @@ internal class SettlementsViewModel @Inject constructor(
 
     fun pay(record: Settlement, index: Int, payment: SettlementPayment, accountId: UUID?, done: () -> Unit) =
         run("Couldn’t record this payment. Check the account and remaining balance, then try again.") {
-            repository.recordPayment(record.id, index, payment, accountId)
+            repository.recordPayment(record.id, index, payment, accountId, record.balances.getOrNull(index))
             done()
         }
 
@@ -216,8 +236,14 @@ internal class SettlementsViewModel @Inject constructor(
 
     fun delete(record: Settlement, done: () -> Unit) = run("Couldn’t delete this record. Try again.") {
         repository.delete(record.id)
-        receipts.deleteClaim(record.id)
         done()
+        try {
+            receipts.deleteClaim(record.id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            notice = "Record deleted. Jvy will retry removing its attachments next time you open this section."
+        }
     }
 
     fun clearError() { error = null }
@@ -225,12 +251,15 @@ internal class SettlementsViewModel @Inject constructor(
     private fun run(message: String, action: suspend () -> Unit) {
         if (busy) return
         error = null
+        notice = null
         busy = true
         viewModelScope.launch {
             try {
                 action()
             } catch (cancellation: CancellationException) {
                 throw cancellation
+            } catch (failure: SettlementLinkException) {
+                error = failure.message ?: message
             } catch (_: Exception) {
                 error = message
             } finally {

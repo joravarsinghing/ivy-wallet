@@ -46,7 +46,7 @@
     <string name="help_claim_example">Your dad paid for fuel. If work pays him directly, record the payment outside your accounts. If work pays you, open this claim and link the deposit. If it includes salary, enter just the amount paid back for expenses. Record what you send your dad once you pay him back.</string>
     <string name="help_claim_why">Keep track of who still needs to be paid, even if you used someone else’s card.</string>
     <string name="help_deposit_title">How do I split up this deposit?</string>
-    <string name="help_deposit_body">Already tracked the claim? Open it in Shared costs, tap Record money received, and link the deposit there. Otherwise, use this screen. Enter the part paid back for expenses. Jvy shows the amount left as income. If you still owe the person who paid, enter their name and the amount.</string>
+    <string name="help_deposit_body">Already tracked the claim? Open it in Plan → Reimbursements, tap Record reimbursement received, and link the deposit there. Otherwise, use this screen. Enter the part paid back for expenses. Jvy shows the amount left as income. If you still owe the person who paid, enter their name and the amount.</string>
     <string name="help_deposit_example">Your employer deposits 1,100.00 AED. If 100.00 AED pays you back for fuel, enter 100.00 AED here. Jvy shows 1,000.00 AED as income.</string>
     <string name="help_deposit_why">See what you actually earned and what you still owe without adding another deposit.</string>
     <string name="help_payment_title">How do I record a repayment?</string>

@@ -59,6 +59,19 @@ class ReimbursementExportTest {
         receipts.forEach { assertEquals(it.id, files.getValue("evidence/${it.exportName}").decodeToString()) }
     }
 
+    @Test fun exportsRecipientAndMoneyStillOwedToOriginalPayer() {
+        val passThrough = claim.copy(payer = "Dad", balances = listOf(
+            SettlementBalance("Company", null, 17_000L),
+            SettlementBalance(null, "Dad", 17_000L),
+        ))
+        val direct = passThrough.copy(balances = listOf(SettlementBalance("Company", "Dad", 17_000L)))
+        val report = ReimbursementExport(listOf(passThrough, direct).map { ExportClaim(it, "Fuel", "", emptyList()) })
+        val csv = ByteArrayOutputStream().apply { report.writeCsv(this) }.toString("UTF-8")
+        assertTrue(csv.contains("Reimbursement recipient"))
+        assertTrue(csv.contains("\"You\",\"170.00\""))
+        assertTrue(csv.contains("\"Dad\",\"0.00\""))
+    }
+
     private fun zip(bytes: ByteArray): Map<String, ByteArray> = buildMap {
         ZipInputStream(ByteArrayInputStream(bytes)).use { input ->
             while (true) {

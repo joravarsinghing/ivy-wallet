@@ -6,6 +6,7 @@ import com.ivy.data.db.entity.TagEntity
 import com.ivy.data.settlements.SettlementKind
 import com.ivy.data.settlements.SettlementPayment
 import com.ivy.design.system.JvySubsectionScaffold
+import com.ivy.navigation.SettlementWorkspace
 import com.ivy.ui.testing.JvyAdaptivePreviewTest
 import com.ivy.ui.testing.JvyPreviewWindow
 import org.junit.Test
@@ -23,9 +24,20 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
         })
     }
 
+    private val bill = createSettlement(SettlementKind.SHARED_BILL, "Dinner", "AED", "250", "Jalaj",
+        listOf("Jyoti", "Jalaj"), null, "", false, "", emptySet(), null, selfName = "Joravar")
+
+    @Test fun openSplits() = render {
+        JvySubsectionScaffold("Bill splits", {}) {
+            SettlementList(listOf(claim, bill), context, false, {}, null, {}, false, {}, {},
+                workspace = SettlementWorkspace.SPLITS)
+        }
+    }
+
     @Test fun openRecords() = render {
-        JvySubsectionScaffold("Shared costs", {}) {
-            SettlementList(listOf(claim), context, false, {}, null, {}, null, false, {}, {})
+        JvySubsectionScaffold("Reimbursements", {}) {
+            SettlementList(listOf(claim, bill), context, false, {}, null, {}, false, {}, {},
+                workspace = SettlementWorkspace.REIMBURSEMENTS)
         }
     }
 
@@ -37,8 +49,6 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
     }
 
     @Test fun editAnExistingSplitWithNamedSelf() = render {
-        val bill = createSettlement(SettlementKind.SHARED_BILL, "Dinner", "AED", "250", "Jalaj",
-            listOf("Jyoti", "Jalaj"), null, "", false, "", emptySet(), null, selfName = "Joravar")
         JvySubsectionScaffold("Edit split", {}) {
             SettlementForm(SettlementKind.SHARED_BILL, context, listOf("Jyoti", "Jalaj"), false,
                 null, { _, _ -> emptyList() }, editing = bill) {}

@@ -76,6 +76,12 @@ class MainDestinationTest {
         assertEquals(200.dp, mainNavigationRailWidth(720.dp, 2f))
         assertEquals(0.dp, mainNavigationRailWidth(360.dp, 2f))
     }
+    @Test fun `dock uses an inset on regular phones and falls back for constrained layouts`() {
+        assertTrue(mainUsesFloatingDock(360.dp, 1f))
+        assertFalse(mainUsesFloatingDock(320.dp, 1f))
+        assertFalse(mainUsesFloatingDock(360.dp, 2f))
+        assertFalse(mainUsesFloatingDock(720.dp, 1f))
+    }
     @Test fun `larger text reserves more room for navigation labels`() {
         assertEquals(80.dp, mainBottomNavigationHeight(1f))
         assertEquals(112.dp, mainBottomNavigationHeight(2f))

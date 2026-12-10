@@ -26,8 +26,11 @@ class PaymentReversalTest {
     private val atomic = mockk<AtomicWriteRepository> {
         coEvery { run<Any?>(any()) } coAnswers { firstArg<suspend () -> Any?>().invoke() }
     }
+    private val settlements = mockk<com.ivy.data.settlements.SettlementRepository> {
+        coEvery { read() } returns emptyList()
+    }
     private fun logic(writer: WriteTransactionDao = transactions) = PlannedPaymentsLogic(
-        rules, transactions, mockk(), mockk(), mockk(), mockk(), rules, writer, clock, atomic,
+        rules, transactions, mockk(), mockk(), mockk(), mockk(), rules, writer, clock, atomic, settlements,
     )
 
     private val occurrence = TransactionEntity(
@@ -94,6 +97,31 @@ class PaymentReversalTest {
         assertEquals(transfer.toAccountId, updated.toAccountId)
         assertNull(updated.recurringRuleId)
         assertTrue(rules.findAll().isEmpty())
+    }
+
+    @Test fun undoOnlyReversesTheMatchingPostingAndCanBeUsedOnce() = runTest {
+        val logic = logic()
+        logic.ensureSchedule(occurrence.toLegacyDomain())
+        transactions.save(occurrence)
+        logic.payOrGetLegacy(occurrence.toLegacyDomain()) {}
+        assertFalse(logic.undoPostedPayment(PostedPaymentUndo(occurrence.id, now.minusSeconds(1))))
+        assertEquals(now, transactions.findById(occurrence.id)?.dateTime)
+        val undo = PostedPaymentUndo(occurrence.id, now)
+        assertTrue(logic.undoPostedPayment(undo))
+        assertFalse(logic.undoPostedPayment(undo))
+        assertEquals(occurrence, transactions.findAll().single())
+    }
+
+    @Test fun undoLeavesPaymentsLinkedToASettlementPosted() = runTest {
+        val logic = logic()
+        transactions.save(occurrence)
+        logic.payOrGetLegacy(occurrence.toLegacyDomain()) {}
+        val linked = mockk<com.ivy.data.settlements.Settlement> {
+            every { transactionLinks } returns listOf(occurrence.id.toString())
+        }
+        coEvery { settlements.read() } returns listOf(linked)
+        assertFalse(logic.undoPostedPayment(PostedPaymentUndo(occurrence.id, now)))
+        assertEquals(now, transactions.findById(occurrence.id)?.dateTime)
     }
 
     @Test fun normalPostedIncomeCannotBeReversedIntoASchedule() = runTest {

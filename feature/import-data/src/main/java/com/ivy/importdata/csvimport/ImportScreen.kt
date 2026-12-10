@@ -147,20 +147,20 @@ private fun BoxWithConstraintsScope.UI(
                         }
                     },
                 ) {
+                    androidx.compose.material3.Text(stringResource(R.string.backup_review_contents),
+                        style = com.ivy.design.system.JvyTypography.SectionTitle)
                     androidx.compose.material3.Text(stringResource(R.string.backup_review_format, preview.format.name))
-                    androidx.compose.material3.Text(
-                        stringResource(R.string.backup_review_counts, preview.transactions, preview.accounts, preview.categories)
-                    )
-                    if (preview.settlements > 0) androidx.compose.material3.Text(
-                        stringResource(R.string.backup_review_settlements, preview.settlements)
-                    )
-                    androidx.compose.material3.Text(
-                        preview.currency?.let { stringResource(R.string.backup_review_currency, it) }
-                            ?: stringResource(R.string.backup_review_no_currency)
-                    )
-                    androidx.compose.material3.Text(
-                        stringResource(R.string.backup_review_merge)
-                    )
+                    androidx.compose.material3.Text(stringResource(R.string.backup_review_counts, preview.transactions, preview.accounts, preview.categories))
+                    androidx.compose.material3.Text(stringResource(R.string.backup_review_planning,
+                        preview.plannedPayments, preview.budgets, preview.goals, preview.loans))
+                    androidx.compose.material3.Text(stringResource(R.string.backup_review_other,
+                        preview.settlements, preview.netWorthItems, preview.tags, preview.savedReports))
+                    androidx.compose.material3.Text(preview.currency?.let { stringResource(R.string.backup_review_currency, it) }
+                        ?: stringResource(R.string.backup_review_no_currency))
+                    androidx.compose.material3.Text(stringResource(R.string.backup_review_effect),
+                        style = com.ivy.design.system.JvyTypography.SectionTitle)
+                    androidx.compose.material3.Text(stringResource(R.string.backup_review_merge))
+                    androidx.compose.material3.Text(stringResource(R.string.backup_review_receipts))
                 }
             }
         }

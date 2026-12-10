@@ -1,5 +1,6 @@
 package com.ivy.wallet.ui.theme.modal
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -123,7 +124,7 @@ fun BoxScope.IvyModal(
     Box(Modifier.fillMaxSize().background(mediumBlur())
         .testTag("modal_outside_blur")
         .clickable(enabled = dismissEnabled, onClick = requestClose).zIndex(1000f))
-    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(com.ivy.design.system.JvySpacing.ModalMargin)
+    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(JvySpacing.ModalMargin)
         .zIndex(1001f), contentAlignment = Alignment.Center) {
         androidx.compose.material3.Surface(
             modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
@@ -136,7 +137,7 @@ fun BoxScope.IvyModal(
                     com.ivy.design.system.JvyDialogHeader(title, requestClose,
                         closeEnabled = dismissEnabled)
                 } else {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    Row(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Related, vertical = JvySpacing.Tight),
                         horizontalArrangement = Arrangement.End) {
                         com.ivy.design.system.JvyCloseButton(requestClose,
                             Modifier.testTag("modal_close_button"), enabled = dismissEnabled)
@@ -145,14 +146,14 @@ fun BoxScope.IvyModal(
                 Column(Modifier.weight(1f, fill = false).thenIf(scrollState != null) {
                     verticalScroll(scrollState!!)
                 }.thenIf(title != null) {
-                    padding(top = com.ivy.design.system.JvySpacing.Related,
-                        bottom = com.ivy.design.system.JvySpacing.Group)
+                    padding(top = JvySpacing.Related,
+                        bottom = JvySpacing.Group)
                 }) { Content() }
                 androidx.compose.material3.HorizontalDivider()
-                FlowRow(Modifier.fillMaxWidth().padding(horizontal = com.ivy.design.system.JvySpacing.PageGutter,
-                    vertical = com.ivy.design.system.JvySpacing.ActionInset),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter,
+                    vertical = JvySpacing.ActionInset),
+                    horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                     SecondaryActions?.invoke()
                     PrimaryAction()
                 }
@@ -237,7 +238,7 @@ fun ModalActionsRow(
                     density = LocalDensity.current,
                     endY = 16.dp
                 )
-                .padding(top = 8.dp, bottom = 12.dp)
+                .padding(top = JvySpacing.Related, bottom = JvySpacing.ActionInset)
                 .padding(bottom = navBarPadding)
                 .zIndex(1100f)
         ) {

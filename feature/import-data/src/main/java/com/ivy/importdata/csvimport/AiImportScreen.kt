@@ -25,7 +25,7 @@ import com.ivy.importdata.R
 @Composable
 internal fun AiImportEntryCard(onOpen: () -> Unit) {
     OutlinedCard(Modifier.padding(horizontal = 24.dp, vertical = 12.dp).fillMaxWidth(), shape = JvyShapes.Card) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             Text(stringResource(R.string.ai_import_entry_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.ai_import_entry_body), style = JvyTypography.Supporting)
             JvyOutlinedButton(onOpen, Modifier.fillMaxWidth()) { Text(stringResource(R.string.ai_import_open)) }
@@ -47,15 +47,15 @@ internal fun AiImportScreenContent(
     Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
             JvyScreenHeader(stringResource(if (preview == null) R.string.ai_import_title else R.string.ai_import_review_title), onBack, backModifier = backModifier)
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                 error?.let { message -> item(key = "error") {
-                    OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                         Text(stringResource(R.string.ai_import_error_title), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium)
                         Text(message, style = JvyTypography.Supporting, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     } }
                 } }
                 if (preview == null) item(key = "privacy") {
-                    OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                         Text(stringResource(R.string.ai_import_privacy_title), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.ai_import_privacy_body), style = JvyTypography.Supporting)
                     } }
@@ -89,15 +89,15 @@ internal fun AiImportScreenContent(
                     }
                     if (schemaVisible) item(key = "schema") {
                         Surface(shape = JvyShapes.Control, color = MaterialTheme.colorScheme.surfaceVariant) {
-                            SelectionContainer { Text(AiImportContract.schema, Modifier.padding(16.dp).fillMaxWidth(), style = JvyTypography.Supporting) }
+                            SelectionContainer { Text(AiImportContract.schema, Modifier.padding(JvySpacing.Group).fillMaxWidth(), style = JvyTypography.Supporting) }
                         }
                     }
                 } else {
                     item(key = "counts") {
-                        OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                             Text(stringResource(R.string.ai_import_counts), style = MaterialTheme.typography.titleMedium)
                             preview.counts.filterValues { it > 0 }.forEach { (name, count) ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                                     Text(name, Modifier.weight(1f), style = JvyTypography.Body)
                                     Text(count.toString(), style = JvyTypography.AmountSmall)
                                 }

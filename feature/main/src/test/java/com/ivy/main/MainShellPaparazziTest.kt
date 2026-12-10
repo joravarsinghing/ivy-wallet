@@ -3,7 +3,6 @@ package com.ivy.main
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -30,11 +29,10 @@ class MainShellPaparazziTest(@TestParameter private val window: Window) {
                 IvyMaterial3Theme(dark = window == Window.Fold || window == Window.FoldLargeText, isTrueBlack = false) {
                     Surface(Modifier.fillMaxSize()) {
                         BoxWithConstraints(Modifier.fillMaxSize()) {
-                            val rail = mainNavigationRailWidth(maxWidth, LocalDensity.current.fontScale)
-                            MainContentWindow(rail) { MainToolsHubContent(planning, {}, tabs = tabs) }
-                            MainNavigation(if (planning) MainTab.PLAN else MainTab.MORE, {}, rail,
-                                Modifier.align(if (rail.value == 0f) Alignment.BottomCenter else Alignment.CenterStart),
-                                tabs.map(mainDestinationByTab::getValue))
+                            MainShellLayout(if (planning) MainTab.PLAN else MainTab.MORE, {},
+                                tabs.map(mainDestinationByTab::getValue)) {
+                                MainToolsHubContent(planning, {}, tabs = tabs)
+                            }
                         }
                     }
                 }

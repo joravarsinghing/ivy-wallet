@@ -42,6 +42,14 @@ All Material display roles are deliberately capped at the page-heading size. Do 
 
 Money uses zero letter spacing and tabular figures (`tnum`). Keep an amount and its currency visually together where space allows. At large text sizes, wrap or stack supporting content rather than ellipsizing a financial value or shrinking the font. Mixed explanatory sentences use the interface family; standalone amounts use Open Sans. Never reduce helper copy below 14sp to fit another card.
 
+## Spacing
+
+Use `JvySpacing` for shared layout rhythm. Use 4dp between tightly paired
+text, 8dp between related controls, 16dp for card interiors and card-to-card
+gaps, and 24dp for page gutters and section changes. Use the shared dialog
+frame for body, footer, and system insets. Keep touch targets at least 48dp.
+The parent owns the gap between cards so adjacent widgets do not double it.
+
 ## Color and surfaces
 
 Use theme roles, not raw hex values in features. Muted logo red is the default accent for selection, focus and primary actions. Settings can supply an opaque sRGB accent. Resolve it through the shared color scheme for the current theme, and use the corresponding foreground role for every filled control. Darken or lighten the chosen shade against its actual surface and retain at least 4.5:1 for normal text. Cards are neutral, with subtle borders/dividers and no default shadow stack. Support light, dark and AMOLED.
@@ -151,6 +159,11 @@ root selection; leave Android's system Back gesture intact.
 - **More:** the directory for Money, Planning, and App settings. Keep each listed feature reachable when its tab is removed. Settings owns appearance, wallet currency, sharing and app information.
 
 Contextual tools menus (for example Net worth date, rates and CSV export) are allowed; they must not become another global app menu. Keep existing deep-link/screen entrypoints valid even when a redundant shortcut disappears.
+
+The root shell measures the action row and navigation before laying out
+screen content. Each screen supplies its normal list gutter. On phones at
+least 360dp wide, use the inset dock at standard text sizes. Narrow phones
+and large text retain a full-width bar, and wide screens use the rail.
 
 ### One subsection navigation contract
 

@@ -1,5 +1,6 @@
 package com.ivy.widget.balance
 
+import com.ivy.design.system.JvySpacing
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -55,7 +56,7 @@ fun WalletBalanceWidgetContent(
         ) {
             if (appLocked) {
                 Text(
-                    modifier = GlanceModifier.padding(8.dp),
+                    modifier = GlanceModifier.padding(JvySpacing.Related),
                     text = resources.getString(R.string.app_locked),
                     style = TextStyle(
                         fontSize = 25.sp,
@@ -133,7 +134,7 @@ fun IncomeExpenseSection(
         val resources = LocalContext.current.resources
         Row(
             GlanceModifier
-                .padding(10.dp)
+                .padding(JvySpacing.Related)
                 .defaultWeight()
                 .background(ImageProvider(R.drawable.income_shape_widget_background)),
             verticalAlignment = Alignment.CenterVertically,
@@ -151,7 +152,7 @@ fun IncomeExpenseSection(
         Spacer(GlanceModifier.width(8.dp))
         Row(
             GlanceModifier
-                .padding(10.dp)
+                .padding(JvySpacing.Related)
                 .defaultWeight()
                 .background(ImageProvider(R.drawable.expense_shape_widget_background)),
             verticalAlignment = Alignment.CenterVertically,

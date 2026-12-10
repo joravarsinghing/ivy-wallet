@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -90,7 +91,7 @@ fun HomeSpendingBreakdownCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = JvySpacing.PageGutter)
             .clip(com.ivy.design.system.JvyShapes.Card)
             .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant)
             .clickable(enabled = dateWindow != null, onClick = {
@@ -101,7 +102,7 @@ fun HomeSpendingBreakdownCard(
                 role = Role.Button
                 contentDescription = "View full expense breakdown chart"
             }
-            .padding(16.dp),
+            .padding(JvySpacing.Group),
     ) {
         HomeCardHeading(heading = {
             Text(
@@ -145,7 +146,7 @@ private fun SpendingBreakdownRow(
     hideBalance: Boolean,
 ) {
     val color = row.color.toComposeColor()
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(9.dp).background(color, CircleShape))
             Spacer(Modifier.size(8.dp))

@@ -1,5 +1,6 @@
 package com.ivy.networth
 
+import com.ivy.design.system.JvySpacing
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -156,7 +157,7 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
         val expanded = maxWidth >= 840.dp
         val wrapControls = largeText || maxWidth < 360.dp
         Row(Modifier.widthIn(max = 1280.dp).fillMaxSize().align(Alignment.TopCenter)) {
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = if (embedded) 144.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(JvySpacing.PageGutter), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                 item(key = "heading", contentType = "heading") {
                     if (!embedded) com.ivy.design.system.JvyScreenHeader("Net worth", onBack,
                         "Your bigger financial picture", horizontalPadding = 0.dp, actions = headerActions)
@@ -170,7 +171,7 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
                         headerActions()
                     }
                 }
-                item(key = "tabs", contentType = "tabs") { FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (wrapControls) 2 else 4, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item(key = "tabs", contentType = "tabs") { FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (wrapControls) 2 else 4, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                     listOf("Overview", "I own", "I owe", "Progress").forEachIndexed { index, name -> FilterChip(selected = tab == index, onClick = { tab = index }, label = { Text(name) }, colors = wealthChipColors()) }
                 } }
                 if (tab == 0 && workspace != null) item(key = "summary", contentType = "summary") { Summary(workspace.current, vm.hidden) }
@@ -178,13 +179,13 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
                     TextButton(onClick = { guide = true }, modifier = Modifier.fillMaxWidth()) { Text("New to net worth? Let me walk you through it") }
                 }
                 if (workspace?.candidates?.isNotEmpty() == true) item(key = "candidates", contentType = "review") {
-                    OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                         Text("Start with accounts already in Jvy", style = MaterialTheme.typography.titleMedium)
                         Text("Use your existing balances instead of typing the same money or loan twice.")
                         Button(onClick = { review = true }, modifier = Modifier.fillMaxWidth()) { Text("Check my existing accounts & loans") }
                     } }
                 }
-                item(key = "add", contentType = "actions") { FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (wrapControls) 1 else 2, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item(key = "add", contentType = "actions") { FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (wrapControls) 1 else 2, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                     Button(onClick = { adding = true; addDebt = false }, enabled = workspace != null && !vm.loading, modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary)) { Text("Add what I own") }
                     OutlinedButton(onClick = { adding = true; addDebt = true }, enabled = workspace != null && !vm.loading, modifier = Modifier.weight(1f),
@@ -199,7 +200,7 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
                     when (tab) {
                         0 -> {
                             if (workspace.current.issues.isNotEmpty()) item(key = "issues", contentType = "message") {
-                                OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                                 Text("Let's finish your picture", style = MaterialTheme.typography.titleMedium)
                                 Text(if (workspace.current.issues.size == 1) "Your picture needs one more check. This total only includes what's entered so far."
                                     else "Your picture needs ${workspace.current.issues.size} more checks. This total only includes what's entered so far.", style = MaterialTheme.typography.bodySmall)
@@ -210,10 +211,10 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
                             val allocation = workspace.current.lines.filter { it.item.parentId == null && it.included && (it.reportingAmount?.signum() ?: -1) >= 0 }.groupBy { it.item.kind }
                             val assetMix = wealthAssetMix
                             if (assetMix != null) item(key = "asset-mix-chart", contentType = "chart") {
-                                JvyAnalyticsCard(assetMix, horizontalPadding = 0.dp, hidden = vm.hidden)
+                                JvyAnalyticsCard(assetMix, horizontalPadding = 0.dp, verticalPadding = 0.dp, hidden = vm.hidden)
                             }
                             if (assetMix == null && allocation.isNotEmpty()) item(key = "allocation", contentType = "allocation") {
-                                OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                                 HelpHeading("Where your value comes from", WealthHelp.ASSETS)
                                 allocation.entries.forEach { entry ->
                                 val amount = entry.value.mapNotNull { it.reportingAmount }.fold(BigDecimal.ZERO, BigDecimal::add)
@@ -224,7 +225,7 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
                             item(key = "changes-heading", contentType = "help-heading") { HelpHeading("What changed since last month", WealthHelp.HISTORY) }
                             if (workspace.changes.isEmpty()) item(key = "changes-empty", contentType = "message") { Text("Keep your values up to date. Once we have a complete picture for this month and last month, you'll see what changed.", style = MaterialTheme.typography.bodySmall) }
                             WealthCharts.changes(workspace)?.let { chart -> item(key = "wealth-change-chart", contentType = "chart") {
-                                JvyAnalyticsCard(chart, horizontalPadding = 0.dp, hidden = vm.hidden)
+                                JvyAnalyticsCard(chart, horizontalPadding = 0.dp, verticalPadding = 0.dp, hidden = vm.hidden)
                             }
                             }
                             item(key = "principal-explainer", contentType = "action") { TextButton(onClick = { repaymentsHelp = true }) { Text("How loan repayments affect net worth") } }
@@ -241,10 +242,10 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
                         }
                         3 -> {
                             item(key = "history-heading", contentType = "help-heading") { HelpHeading("Your progress over time", WealthHelp.HISTORY) }
-                            item(key = "history-range", contentType = "tabs") { Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(3, 6, 12, 24, 0).forEach { m -> FilterChip(selected = vm.months == m, onClick = { vm.range(m) }, label = { Text(if (m == 0) "All" else "$m months") }, colors = wealthChipColors()) } } }
+                            item(key = "history-range", contentType = "tabs") { Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) { listOf(3, 6, 12, 24, 0).forEach { m -> FilterChip(selected = vm.months == m, onClick = { vm.range(m) }, label = { Text(if (m == 0) "All" else "$m months") }, colors = wealthChipColors()) } } }
                             item(key = "history-chart", contentType = "chart") { WealthChart(workspace.history, workspace.current.currency, vm.hidden) }
                             items(workspace.history, key = { "history-${it.date}" }, contentType = { "history" }) { point ->
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
                                     Text(point.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(if (point.result.lines.isEmpty()) "No observations" else money(point.result.netWorth, point.result.currency, vm.hidden), style = JvyTypography.AmountSmall)
                                     if (!point.result.complete && point.result.lines.isNotEmpty()) Text("Known subtotal · incomplete", style = MaterialTheme.typography.bodySmall)
@@ -326,7 +327,7 @@ private fun ItemDetail(line: WealthLine, workspace: WealthWorkspace, vm: NetWort
             .maxWithOrNull(compareBy<WealthPolicy> { it.effectiveDate }.thenBy { java.time.Instant.parse(it.recordedAt) }.thenBy { it.id })
         Text("Last value recorded: ${line.valuationDate ?: "Not entered yet"}")
         val itemHistory = remember(workspace, line.item.id) { WealthCharts.history(workspace, line.item.id) }
-        JvyAnalyticsCard(itemHistory, horizontalPadding = 0.dp, hidden = vm.hidden)
+        JvyAnalyticsCard(itemHistory, horizontalPadding = 0.dp, verticalPadding = 0.dp, hidden = vm.hidden)
         TextButton(onClick = { calculationDetails = !calculationDetails }) { Text(if (calculationDetails) "Hide calculation details" else "How was this amount worked out?") }
         if (calculationDetails) {
         Text("Your share before currency conversion", style = MaterialTheme.typography.bodySmall)
@@ -394,5 +395,5 @@ private fun ItemDetail(line: WealthLine, workspace: WealthWorkspace, vm: NetWort
 @Composable
 private fun WealthChart(history: List<WealthHistoryPoint>, currency: String, hidden: Boolean) {
     val chart = remember(history, currency) { WealthCharts.history(history, currency) }
-    JvyAnalyticsCard(chart, horizontalPadding = 0.dp, hidden = hidden)
+    JvyAnalyticsCard(chart, horizontalPadding = 0.dp, verticalPadding = 0.dp, hidden = hidden)
 }

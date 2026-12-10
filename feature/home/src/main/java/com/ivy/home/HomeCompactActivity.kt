@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.clickable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -60,11 +62,11 @@ fun HomeCompactActivity(
     val planned = overdue.trns + upcoming.trns
     Column(modifier = modifier.fillMaxWidth()) {
         if (showPlanned && planned.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                .clip(com.ivy.design.system.JvyShapes.Card).background(UI.colors.medium).padding(vertical = 18.dp)) {
-                Text(stringResource(R.string.planned_payments_inline), Modifier.padding(horizontal = 20.dp),
+            Column(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter)
+                .clip(com.ivy.design.system.JvyShapes.Card).background(UI.colors.medium).padding(vertical = JvySpacing.Group)) {
+                Text(stringResource(R.string.planned_payments_inline), Modifier.padding(horizontal = JvySpacing.Group),
                     style = UI.typo.b1.style(UI.colors.pureInverse, FontWeight.ExtraBold))
-                Spacer(Modifier.size(12.dp))
+                Spacer(Modifier.height(JvySpacing.Related))
                 planned.take(3).forEach { transaction ->
                     CompactActivityRow(transaction = transaction, baseData = baseData, hideBalance = hideBalance,
                         actionLabel = when (transaction.type) {
@@ -77,21 +79,21 @@ fun HomeCompactActivity(
                         onSkip = { onSkipTransaction(transaction) })
                 }
                 if (overdue.trns.isNotEmpty()) Text("Skip all overdue",
-                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp).clickable { onSkipAllTransactions(overdue.trns) },
+                    Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related).clickable { onSkipAllTransactions(overdue.trns) },
                     style = UI.typo.c.style(UI.colors.gray, FontWeight.Bold))
             }
-            Spacer(Modifier.size(16.dp))
+            if (showRecent) Spacer(Modifier.height(JvySpacing.Group))
         }
         if (showRecent) Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = JvySpacing.PageGutter)
                 .clip(com.ivy.design.system.JvyShapes.Card)
                 .background(UI.colors.medium)
-                .padding(vertical = 18.dp),
+                .padding(vertical = JvySpacing.Group),
         ) {
             HomeCardHeading(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group),
                 heading = {
                     Text("Recent activity", style = UI.typo.b1.style(UI.colors.pureInverse, FontWeight.ExtraBold))
                     Text(dateWindow?.let { stringResource(R.string.home_chart_range_caption, it.displayLabel()) }
@@ -111,7 +113,7 @@ fun HomeCompactActivity(
                         is TransactionHistoryDateDivider -> {
                             Text(
                                 text = "${item.date.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${item.date.dayOfMonth}",
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
                                 style = UI.typo.c.style(UI.colors.gray, FontWeight.Bold),
                             )
                         }
@@ -127,7 +129,7 @@ fun HomeCompactActivity(
             if (recent.isEmpty()) {
                 Text(
                     text = stringResource(R.string.home_activity_period_empty),
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    modifier = Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Group),
                     style = UI.typo.c.style(UI.colors.gray, FontWeight.Medium),
                 )
             }
@@ -184,9 +186,9 @@ internal fun CompactActivityRow(
             .fillMaxWidth(),
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
         ) {
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier.size(30.dp).background(color, CircleShape),

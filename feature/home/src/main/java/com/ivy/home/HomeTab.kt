@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -87,12 +88,12 @@ fun BoxWithConstraintsScope.HomeUi(
     var skipAllModalVisible by rememberSaveable { mutableStateOf(false) }
 
     val paymentFeedback = remember { androidx.compose.material3.SnackbarHostState() }
-    LaunchedEffect(uiState.undoPaymentId) {
-        val id = uiState.undoPaymentId ?: return@LaunchedEffect
+    LaunchedEffect(uiState.paymentUndo) {
+        val payment = uiState.paymentUndo ?: return@LaunchedEffect
         val result = paymentFeedback.showSnackbar("Payment recorded", actionLabel = "Undo",
             withDismissAction = true)
         onEvent(if (result == androidx.compose.material3.SnackbarResult.ActionPerformed)
-            HomeEvent.UndoPayment(id) else HomeEvent.DismissPaymentFeedback(id))
+            HomeEvent.UndoPayment(payment) else HomeEvent.DismissPaymentFeedback(payment))
     }
 
     val baseCurrency = uiState.baseData.baseCurrency
@@ -193,7 +194,7 @@ fun BoxWithConstraintsScope.HomeUi(
     }
 
     androidx.compose.material3.SnackbarHost(paymentFeedback,
-        Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp))
+        Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = JvySpacing.Group))
 
     ChoosePeriodModal(
         modal = choosePeriodModal,
@@ -293,21 +294,21 @@ fun HomeLazyColumn(
             .fillMaxSize()
             .testTag("home_lazy_column"),
         state = listState,
-        contentPadding = PaddingValues(bottom = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 224.dp else 176.dp),
+        contentPadding = PaddingValues(bottom = JvySpacing.Section),
     ) {
         item(key = "current_position", contentType = "header") {
             HomeCurrentHeader(name, baseData.baseCurrency, balance, hideBalance,
                 if (hideBalance) onHiddenBalanceClick else onBalanceClick)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(JvySpacing.Group))
         }
         item(key = "home_period", contentType = "controls") {
             HomeTimelineControls(periodSelection, appliedPeriodSelection, trend.window, trend.loading,
                 periodError, periodCapped, onOpenPeriodChooser, onHomePeriodSelected,
                 { onHomePeriodSelected(periodSelection) })
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(JvySpacing.Group))
             HomePeriodSummary(stats, baseData.baseCurrency, hideBalance || hideIncome, trend.window,
                 if (hideBalance) onHiddenBalanceClick else onHiddenIncomeClick)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(JvySpacing.Group))
         }
         item(key = "dashboard_customize", contentType = "toolbar") {
             HomeDashboardToolbar(onOpenEditor = onOpenDashboardEditor)
@@ -316,7 +317,7 @@ fun HomeLazyColumn(
         dashboardOrder.filter { it in visibleDashboardCards }.forEach { dashboardCard ->
         when (dashboardCard) {
         HomeDashboardCardId.MONEY_TRENDS -> item(key = "trend", contentType = "chart") {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(JvySpacing.Group))
 
             HomeTrendCard(
                 state = trend,
@@ -330,7 +331,7 @@ fun HomeLazyColumn(
         }
 
         HomeDashboardCardId.SPENDING_BREAKDOWN -> item(key = "spending", contentType = "breakdown") {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(JvySpacing.Group))
             HomeSpendingBreakdownCard(
                 state = spendingBreakdown,
                 dateWindow = trend.window,
@@ -340,7 +341,7 @@ fun HomeLazyColumn(
         }
 
         HomeDashboardCardId.RECENT_ACTIVITY -> item(key = "activity", contentType = "activity") {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(JvySpacing.Group))
             HomeCompactActivity(
                 baseData = baseData,
                 upcoming = upcoming,
@@ -356,30 +357,31 @@ fun HomeLazyColumn(
         }
         HomeDashboardCardId.ACCOUNT_SUMMARY -> if (accountBalances.isNotEmpty()) {
             item(key = "account-summary", contentType = "account-summary") {
+                Spacer(Modifier.height(JvySpacing.Group))
                 HomeAccountSummary(accountBalances, hideBalance)
             }
         }
         HomeDashboardCardId.SAFE_TO_SPEND -> item(key = "safe-to-spend", contentType = "outlook") {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(JvySpacing.Group))
             androidx.compose.material3.Text(stringResource(R.string.jvy_home_today_upcoming),
-                Modifier.padding(horizontal = 24.dp), style = com.ivy.design.system.JvyTypography.SectionTitle)
-                Spacer(Modifier.height(16.dp))
+                Modifier.padding(horizontal = JvySpacing.PageGutter), style = com.ivy.design.system.JvyTypography.SectionTitle)
+                Spacer(Modifier.height(JvySpacing.Group))
                 SafeToSpendCard(balance, protectedBuffer, baseData.baseCurrency, hideBalance = hideBalance)
         }
         HomeDashboardCardId.MONEY_COMING_UP -> item(key = "money-coming-up", contentType = "outlook") {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(JvySpacing.Group))
                 MoneyComingUpCard(moneyComingUp, baseData.baseCurrency, hideBalance)
         }
         HomeDashboardCardId.SAVED_REPORTS -> if (savedAnalytics.isNotEmpty())
             item(key = "saved_reports", contentType = "reports") {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(JvySpacing.Group))
                 HomeSavedReportsCard(savedAnalytics, onOpenSavedReports)
             }
         }
         }
         item(key = "journey", contentType = "journey") { CustomerJourney(customerJourneyCards = customerJourneyCards, onDismiss = onDismiss) }
         if (upcoming.trns.isNotEmpty() || overdue.trns.isNotEmpty()) item(key = "planned-actions", contentType = "outlook") {
-            Spacer(Modifier.height(com.ivy.design.system.JvySpacing.Group))
+            Spacer(Modifier.height(JvySpacing.Group))
             HomeCompactActivity(baseData, upcoming, overdue, emptyList(), hideBalance, onPayOrGet,
                 onSkipTransaction, onSkipAllTransactions, showRecent = false)
         }

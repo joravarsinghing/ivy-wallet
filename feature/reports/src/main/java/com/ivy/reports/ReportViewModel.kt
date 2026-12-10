@@ -34,7 +34,6 @@ import com.ivy.data.repository.TransactionRepository
 import com.ivy.data.repository.mapper.TransactionMapper
 import com.ivy.data.temp.migration.getTransactionType
 import com.ivy.data.temp.migration.getValue
-import com.ivy.domain.RootScreen
 import com.ivy.domain.features.Features
 import com.ivy.domain.usecase.csv.ExportCsvUseCase
 import com.ivy.frp.filterSuspend
@@ -54,6 +53,7 @@ import com.ivy.wallet.domain.action.settings.BaseCurrencyAct
 import com.ivy.wallet.domain.action.transaction.CalcTrnsIncomeExpenseAct
 import com.ivy.wallet.domain.action.transaction.TrnsWithDateDivsAct
 import com.ivy.wallet.domain.deprecated.logic.PlannedPaymentsLogic
+import com.ivy.wallet.domain.deprecated.logic.PostedPaymentUndo
 import com.ivy.wallet.domain.pure.data.IncomeExpenseTransferPair
 import com.ivy.wallet.domain.pure.exchange.ExchangeData
 import com.ivy.wallet.domain.pure.transaction.trnCurrency
@@ -726,22 +726,21 @@ class ReportViewModel @Inject constructor(
             viewModelScope.launch {
                 loading = true
 
-                exportCsvUseCase.exportToFile(
-                    outputFile = fileUri,
-                    exportScope = {
-                        filterTransactions(
-                            baseCurrency = baseCurrency,
-                            accounts = accounts,
-                            filter = filter
-                        )
+                try {
+                    val result = exportCsvUseCase.exportToFile(outputFile = fileUri) {
+                        filterTransactions(baseCurrency = baseCurrency, accounts = accounts, filter = filter)
                     }
-                )
-
-                (context as RootScreen).shareCSVFile(
-                    fileUri = fileUri
-                )
-
-                loading = false
+                    val message = if (result.isRight()) com.ivy.ui.R.string.jvy_export_saved
+                        else com.ivy.ui.R.string.jvy_export_failed
+                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    android.widget.Toast.makeText(context, com.ivy.ui.R.string.jvy_export_failed,
+                        android.widget.Toast.LENGTH_LONG).show()
+                } finally {
+                    loading = false
+                }
             }
         }
     }
@@ -754,11 +753,34 @@ class ReportViewModel @Inject constructor(
         overdueExpanded = expanded
     }
 
+    var paymentUndo by mutableStateOf<PostedPaymentUndo?>(null)
+        private set
+
+    fun dismissPaymentUndo(payment: PostedPaymentUndo) {
+        if (paymentUndo == payment) paymentUndo = null
+    }
+
+    suspend fun undoPayment(payment: PostedPaymentUndo): Boolean {
+        val entry = readyEntry
+        return try {
+            val restored = plannedPaymentsLogic.undoPostedPayment(payment)
+            if (restored && readyEntry == entry) start()
+            restored
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private suspend fun payOrGet(transaction: Transaction) {
         uiThread {
+            val entry = readyEntry
             plannedPaymentsLogic.payOrGet(
                 transaction = transaction
-            ) {
+            ) { posted ->
+                if (readyEntry != entry) return@payOrGet
+                paymentUndo = PostedPaymentUndo(posted.id.value, posted.time)
                 start()
                 setFilter(filter)
             }
@@ -768,7 +790,10 @@ class ReportViewModel @Inject constructor(
     @Deprecated("Uses legacy Transaction")
     private suspend fun payOrGetLegacy(transaction: com.ivy.base.legacy.Transaction) {
         uiThread {
-            plannedPaymentsLogic.payOrGetLegacy(transaction = transaction) {
+            val entry = readyEntry
+            plannedPaymentsLogic.payOrGetLegacy(transaction = transaction) { posted ->
+                if (readyEntry != entry) return@payOrGetLegacy
+                posted.dateTime?.let { paymentUndo = PostedPaymentUndo(posted.id, it) }
                 start()
                 setFilter(filter)
             }

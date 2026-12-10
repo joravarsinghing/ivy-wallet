@@ -57,7 +57,7 @@ internal fun MoneyComingUpCard(
             .background(UI.colors.medium, JvyShapes.Card)
             .testTag("money_coming_up_card"),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = JvySpacing.Group), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 modifier = Modifier
                     .weight(1f)
@@ -67,7 +67,7 @@ internal fun MoneyComingUpCard(
                                 .clickable(role = Role.Button) { expanded = !expanded }
                         } else Modifier
                     )
-                    .padding(JvySpacing.Group),
+                    .padding(vertical = JvySpacing.Group),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -75,7 +75,7 @@ internal fun MoneyComingUpCard(
                         text = "Money coming up",
                         style = JvyTypography.SectionTitle,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(JvySpacing.Tight))
                     Text(
                         text = "Next 30 days",
                         style = UI.typo.c.style(
@@ -143,9 +143,9 @@ internal fun MoneyComingUpCard(
                     )
                 }
                 if (expanded) {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(JvySpacing.Tight))
                     Text(
-                        modifier = Modifier.padding(horizontal = 24.dp),
+                        modifier = Modifier.padding(horizontal = JvySpacing.Group),
                         text = "Events",
                         style = UI.typo.c.style(
                             color = UI.colors.gray,
@@ -162,7 +162,7 @@ internal fun MoneyComingUpCard(
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(JvySpacing.Group))
     }
 }
 
@@ -177,11 +177,12 @@ private fun SummaryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Tight),
+        horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
+            modifier = Modifier.weight(1f),
             text = label,
             style = UI.typo.b2.style(fontWeight = FontWeight.Medium),
         )
@@ -203,14 +204,14 @@ private fun EventRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 3.dp),
+            .padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Tight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = event.date.formatDateOnly(),
             style = UI.typo.c.style(color = UI.colors.gray),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(JvySpacing.Related))
         Text(
             modifier = Modifier.weight(1f),
             text = if (event.type == PlannedCashflowType.INCOME) "Income" else "Expense",
@@ -253,7 +254,7 @@ private fun HiddenAwareAmount(
 @Composable
 private fun Message(text: String) {
     Text(
-        modifier = Modifier.padding(horizontal = 24.dp),
+        modifier = Modifier.padding(horizontal = JvySpacing.Group),
         text = text,
         style = UI.typo.b2.style(
             color = UI.colors.gray,

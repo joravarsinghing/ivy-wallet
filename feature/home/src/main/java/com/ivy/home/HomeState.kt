@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.wallet.domain.deprecated.logic.PostedPaymentUndo
 import androidx.compose.runtime.Immutable
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.TransactionHistoryItem
@@ -49,5 +50,5 @@ data class HomeState(
     val periodError: String? = null,
     val periodCapped: Boolean = false,
     val accountBalances: ImmutableList<com.ivy.wallet.domain.action.account.CalcAccBalanceAct.Output> = persistentListOf(),
-    val undoPaymentId: java.util.UUID? = null,
+    val paymentUndo: PostedPaymentUndo? = null,
 )

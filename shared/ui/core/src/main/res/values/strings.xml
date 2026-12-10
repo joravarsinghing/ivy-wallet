@@ -594,4 +594,9 @@
         <item quantity="one">Filters, %d active</item>
         <item quantity="other">Filters, %d active</item>
     </plurals>
+    <string name="jvy_export_saved">Export saved</string>
+    <string name="jvy_backup_saved">Backup saved</string>
+    <string name="jvy_payment_recorded">Payment recorded</string>
+    <string name="jvy_payment_undo">Undo</string>
+    <string name="jvy_payment_undo_unavailable">Couldn’t undo this payment. Check the transaction before trying again.</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.ivy.security.ui
 
+import com.ivy.design.system.JvySpacing
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.appcompat.app.AppCompatActivity
@@ -114,7 +115,7 @@ internal fun SecuritySettingsContent(
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().systemBarsPadding().imePadding()
-                .verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                .verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(JvySpacing.Section)) {
                 com.ivy.design.system.JvyScreenHeader("Security", onBack, horizontalPadding = 0.dp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     JvyLogo(Modifier.size(56.dp))
@@ -123,7 +124,7 @@ internal fun SecuritySettingsContent(
                     }
                 }
                 SecuritySection {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                         Icon(Icons.Outlined.Lock, null, tint = MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f)) {
                             Text("How you unlock", style = MaterialTheme.typography.titleMedium)
@@ -148,7 +149,7 @@ internal fun SecuritySettingsContent(
                 if (vm.message.isNotBlank()) Text(vm.message, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 SecuritySection {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                         Icon(Icons.Outlined.Key, null, tint = MaterialTheme.colorScheme.secondary)
                         Text("A backup way in", style = MaterialTheme.typography.titleMedium)
                     }
@@ -170,7 +171,7 @@ internal fun SecuritySettingsContent(
                             this.selected = selected == mode
                         }, shape = JvyShapes.Control,
                             colors = CardDefaults.outlinedCardColors(containerColor = if (selected == mode) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.padding(JvySpacing.Related), verticalAlignment = Alignment.CenterVertically) {
                                 RadioButton(selected == mode, null)
                                 Column(Modifier.weight(1f)) { Text(mode.label(), style = MaterialTheme.typography.titleSmall); Text(mode.description(), style = MaterialTheme.typography.bodySmall) }
                             }
@@ -199,7 +200,7 @@ internal fun SecuritySettingsContent(
 @Composable
 private fun SecuritySection(content: @Composable ColumnScope.() -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth(), shape = JvyShapes.Card) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related), content = content)
     }
 }
 

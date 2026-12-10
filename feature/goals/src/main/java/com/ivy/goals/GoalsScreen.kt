@@ -73,7 +73,7 @@ fun BoxWithConstraintsScope.GoalsScreenContent(state: GoalScreenState, modifier:
             }
             LazyVerticalGrid(columns = GridCells.Adaptive(if (LocalDensity.current.fontScale > 1.3f) 960.dp else 360.dp), modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = if (goals.isEmpty()) 0.dp else 24.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                verticalArrangement = Arrangement.spacedBy(JvySpacing.Group), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                 if (state.error != null && modal == null) item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.padding(horizontal = if (goals.isEmpty()) JvySpacing.PageGutter else 0.dp)) {
                         Text(state.error, color = MaterialTheme.colorScheme.error, style = JvyTypography.Supporting)
@@ -122,7 +122,7 @@ fun BoxWithConstraintsScope.GoalsScreenContent(state: GoalScreenState, modifier:
 @Composable
 private fun ReservedSummary(amount: Double, currency: String, count: Int) {
     Surface(shape = JvyShapes.Card, color = MaterialTheme.colorScheme.surfaceVariant) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             Text("Reserved for goals", style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(money(amount, currency), style = JvyTypography.Amount, color = MaterialTheme.colorScheme.onSurface)
             Text("$count active ${if (count == 1) "goal" else "goals"} · Excluded from Safe to Spend.",
@@ -138,7 +138,7 @@ private fun GoalCard(goal: Goal, accounts: List<GoalAccount>, date: java.time.Lo
     Card(onClick, Modifier.fillMaxWidth(), shape = JvyShapes.Card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurface)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             Text(goal.name, style = MaterialTheme.typography.titleMedium)
             Text(goal.type.label, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Reserved ${money(guidance.reservedAmount.toDouble(), goal.currency)}", style = JvyTypography.AmountSmall)

@@ -172,7 +172,13 @@ class BackupDataUseCase @Inject constructor(
         validatePlanningData(data)
         val currencies = data.settings.map { it.currency.uppercase(java.util.Locale.ROOT) }.distinct()
         require(currencies.size <= 1) { "The backup has conflicting wallet currencies." }
-        WalletBackupPreview(payload, format, data.transactions.size, data.accounts.size, data.categories.size, currencies.singleOrNull(), data.settlements.size)
+        WalletBackupPreview(
+            payload = payload, format = format, transactions = data.transactions.size,
+            accounts = data.accounts.size, categories = data.categories.size, currency = currencies.singleOrNull(),
+            settlements = data.settlements.size, plannedPayments = data.plannedPaymentRules.size, budgets = data.budgets.size,
+            goals = data.goals.size, loans = data.loans.size, netWorthItems = data.wealth?.items.orEmpty().size,
+            tags = data.tags.size, savedReports = data.savedAnalytics.size,
+        )
     }
 
     suspend fun importBackupFile(

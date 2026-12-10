@@ -444,30 +444,6 @@ class RootActivity : AppCompatActivity(), RootScreen {
         }
     }
 
-    override fun shareCSVFile(fileUri: Uri) {
-        val intent = Intent.createChooser(
-            Intent().apply {
-                action = Intent.ACTION_SEND
-                putExtra(Intent.EXTRA_STREAM, fileUri)
-                type = "text/csv"
-            },
-            null
-        )
-        startActivity(intent)
-    }
-
-    override fun shareZipFile(fileUri: Uri) {
-        val intent = Intent.createChooser(
-            Intent().apply {
-                action = Intent.ACTION_SEND
-                putExtra(Intent.EXTRA_STREAM, fileUri)
-                type = "application/zip"
-            },
-            null
-        )
-        startActivity(intent)
-    }
-
     override val isDebug: Boolean
         get() = BuildConfig.DEBUG
     override val buildVersionName: String

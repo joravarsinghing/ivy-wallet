@@ -60,10 +60,10 @@ internal fun MainToolsHubContent(
             "Planning" to planningDestinations,
             "App settings" to appDestinations,
         )
-        LazyColumn(Modifier.widthIn(max = 1200.dp).fillMaxSize().align(Alignment.TopCenter), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 128.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyColumn(Modifier.widthIn(max = 1200.dp).fillMaxSize().align(Alignment.TopCenter), contentPadding = PaddingValues(JvySpacing.PageGutter), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
             item(key = "heading", contentType = "heading") {
                 Text(if (planning) "Make a plan" else "More", style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(JvySpacing.Related))
                 Text(if (planning) "Manage budgets, upcoming payments, and goals." else "Find your money tools and app settings.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!planning) item(key = "edit-navigation") {
@@ -76,12 +76,12 @@ internal fun MainToolsHubContent(
             groups.forEach { (heading, entries) ->
                 item(key = heading, contentType = "section") { Text(heading, style = MaterialTheme.typography.titleLarge) }
                 items(entries.chunked(if (wide) 2 else 1), key = { it.first().title }, contentType = { "tool-row" }) { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                         row.forEach { item ->
                             OutlinedCard(onClick = { if (item.screen == null) onAccounts() else open(item.screen) }, modifier = Modifier.weight(1f)) {
-                                Row(Modifier.padding(16.dp).heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Row(Modifier.padding(JvySpacing.Group).heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                                     Icon(item.icon, null, tint = MaterialTheme.colorScheme.primary)
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
                                         Text(item.title, style = MaterialTheme.typography.titleMedium)
                                         Text(item.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         val pinned = when (item.screen) {

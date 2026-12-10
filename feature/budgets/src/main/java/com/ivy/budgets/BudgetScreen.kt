@@ -60,13 +60,13 @@ fun BudgetScreenContent(state: BudgetScreenState, modifier: Modifier = Modifier,
             }
             LazyVerticalGrid(columns = GridCells.Adaptive(if (LocalDensity.current.fontScale > 1.3f) 960.dp else 360.dp), modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = if (state.budgets.isEmpty()) 0.dp else 24.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                verticalArrangement = Arrangement.spacedBy(JvySpacing.Group), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                 if (state.budgets.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                     JvyEmptyState(stringResource(R.string.no_budgets), stringResource(R.string.no_budgets_text),
                         Icons.Outlined.AccountBalanceWallet, actionLabel = stringResource(R.string.add_budget), onAction = add)
                 } else {
                     if (state.categoryBudgetsTotal > 0 || state.appBudgetMax > 0) item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
                             if (state.categoryBudgetsTotal > 0) Text(financialText(stringResource(R.string.for_categories, state.categoryBudgetsTotal.format(state.baseCurrency), state.baseCurrency)),
                                 style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (state.appBudgetMax > 0) Text(financialText(stringResource(R.string.app_budget, state.appBudgetMax.format(state.baseCurrency), state.baseCurrency)),
@@ -114,7 +114,7 @@ private fun BudgetItem(item: DisplayBudget, currency: String, onClick: () -> Uni
         else if (item.spentAmount > 0) 1f else 0f
     val accent = if (exceeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
     OutlinedCard(onClick, Modifier.fillMaxWidth(), shape = JvyShapes.Card) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             Text(item.budget.name, style = MaterialTheme.typography.titleMedium)
             Text(determineBudgetType(item.budget.parseCategoryIds().size), style = JvyTypography.Supporting,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)

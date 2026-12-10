@@ -1,5 +1,6 @@
 package com.ivy.settings
 
+import com.ivy.design.system.JvySpacing
 import com.ivy.ui.R as HelpStrings
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -113,10 +114,10 @@ fun BoxWithConstraintsScope.SettingsScreen() {
             viewModel.onEvent(SettingsEvent.SetName(it))
         },
         onBackupData = {
-            viewModel.onEvent(SettingsEvent.BackupData(rootScreen))
+            viewModel.onEvent(SettingsEvent.BackupData)
         },
         onExportToCSV = {
-            viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen))
+            viewModel.onEvent(SettingsEvent.ExportToCsv)
         },
         onSetLockApp = {
             viewModel.onEvent(SettingsEvent.SetLockApp(it))
@@ -216,13 +217,13 @@ private fun BoxWithConstraintsScope.UI(
         }
 
         item {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(JvySpacing.Group))
 
             CurrencyButton(currency = currencyCode) {
                 currencyModalVisible = true
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             AccountCard(
                 nameLocalAccount = nameLocalAccount,
@@ -236,7 +237,7 @@ private fun BoxWithConstraintsScope.UI(
 
         item {
             Row(
-                Modifier.fillMaxWidth().padding(start = 32.dp, end = 16.dp, top = 24.dp),
+                Modifier.fillMaxWidth().padding(start = JvySpacing.PageGutter, end = JvySpacing.Group, top = JvySpacing.Section),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.import_export), Modifier.weight(1f),
@@ -249,14 +250,14 @@ private fun BoxWithConstraintsScope.UI(
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(JvySpacing.Group))
 
             val nav = navigation()
             ExportCSV {
                 onExportToCSV()
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             SettingsDefaultButton(
                 icon = R.drawable.ic_vue_security_shield,
@@ -266,7 +267,7 @@ private fun BoxWithConstraintsScope.UI(
                 onBackupData()
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             SettingsPrimaryButton(
                 icon = R.drawable.ic_export_csv,
@@ -284,7 +285,7 @@ private fun BoxWithConstraintsScope.UI(
         item {
             SettingsSectionDivider(text = stringResource(R.string.app_settings))
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(JvySpacing.Group))
 
             AppThemeButton(
                 icon = when (theme) {
@@ -303,11 +304,11 @@ private fun BoxWithConstraintsScope.UI(
                 onSwitchTheme()
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             AccentColorSetting(onSetAccent)
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             val nav = navigation()
 //            SettingsDefaultButton(
@@ -317,7 +318,7 @@ private fun BoxWithConstraintsScope.UI(
 //                nav.navigateTo(FeaturesScreen)
 //            }
 //
-//            Spacer(Modifier.height(12.dp))
+//            Spacer(Modifier.height(JvySpacing.Related))
 
             if (languageOptionVisible) {
                 SettingsDefaultButton(
@@ -329,7 +330,7 @@ private fun BoxWithConstraintsScope.UI(
                     onSwitchLanguage()
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(JvySpacing.Related))
             }
 
             SettingsDefaultButton(
@@ -339,14 +340,14 @@ private fun BoxWithConstraintsScope.UI(
                 nav.navigateTo(ExchangeRatesScreen)
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             SettingsDefaultButton(
                 text = "Security & screen capture",
                 icon = R.drawable.ic_custom_fingerprint_m,
             ) { nav.navigateTo(com.ivy.navigation.SecurityScreen) }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             AppSwitch(
                 lockApp = showNotifications,
@@ -355,7 +356,7 @@ private fun BoxWithConstraintsScope.UI(
                 icon = R.drawable.jvy_wallet_notification_white
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             AppSwitch(
                 lockApp = hideCurrentBalance,
@@ -365,7 +366,7 @@ private fun BoxWithConstraintsScope.UI(
                 icon = R.drawable.ic_hide_m
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             AppSwitch(
                 lockApp = hideIncome,
@@ -375,7 +376,7 @@ private fun BoxWithConstraintsScope.UI(
                 icon = R.drawable.ic_hide_m
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             AppSwitch(
                 lockApp = treatTransfersAsIncomeExpense,
@@ -385,7 +386,7 @@ private fun BoxWithConstraintsScope.UI(
                 icon = R.drawable.ic_custom_transfer_m
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             StartDateOfMonth(
                 startDateOfMonth = startDateOfMonth
@@ -393,7 +394,7 @@ private fun BoxWithConstraintsScope.UI(
                 chooseStartDateOfMonthVisible = true
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             CustomFeatures(
                 onClick = { nav.navigateTo(FeaturesScreen) }
@@ -403,7 +404,7 @@ private fun BoxWithConstraintsScope.UI(
 //        item {
 //            SettingsSectionDivider(text = stringResource(R.string.experimental))
 //
-//            Spacer(Modifier.height(16.dp))
+//            Spacer(Modifier.height(JvySpacing.Group))
 //
 //            val nav = navigation()
 //            SettingsDefaultButton(
@@ -417,7 +418,7 @@ private fun BoxWithConstraintsScope.UI(
         item {
             SettingsSectionDivider(text = stringResource(R.string.jvy_wallet))
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(JvySpacing.Group))
 
             val rootScreen = rootScreen()
             SettingsDefaultButton(
@@ -427,7 +428,7 @@ private fun BoxWithConstraintsScope.UI(
                 rootScreen.openUrlInBrowser("https://github.com/joravarsinghing/ivy-wallet/issues")
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             SettingsDefaultButton(
                 icon = R.drawable.ic_custom_family_m,
@@ -436,7 +437,7 @@ private fun BoxWithConstraintsScope.UI(
                 rootScreen.shareIvyWallet()
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             SettingsDefaultButton(
                 icon = R.drawable.github_logo,
@@ -451,7 +452,7 @@ private fun BoxWithConstraintsScope.UI(
         item {
             SettingsSectionDivider(text = stringResource(R.string.connect_with_jvy))
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             JvyLink(
                 icon = R.drawable.ic_vue_location_global,
@@ -461,7 +462,7 @@ private fun BoxWithConstraintsScope.UI(
                 rootActivity.openUrlInBrowser(Constants.URL_JVY_WEBSITE)
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             JvyLink(
                 icon = R.drawable.ic_support,
@@ -471,22 +472,22 @@ private fun BoxWithConstraintsScope.UI(
                 rootActivity.openUrlInBrowser(Constants.URL_JVY_LINKEDIN)
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             ReportBug()
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             val rootActivity = rootScreen()
             RequestFeature {
                 rootActivity.openUrlInBrowser(Constants.URL_GITHUB_NEW_ISSUE)
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             Releases(nav = nav)
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(JvySpacing.Related))
 
             TCAndPrivacyPolicy()
         }
@@ -497,7 +498,7 @@ private fun BoxWithConstraintsScope.UI(
                 color = Red
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(JvySpacing.Group))
 
             SettingsPrimaryButton(
                 icon = R.drawable.ic_delete,
@@ -603,7 +604,7 @@ private fun StartDateOfMonth(
         Spacer(Modifier.width(8.dp))
 
         Text(
-            modifier = Modifier.padding(vertical = 20.dp),
+            modifier = Modifier.padding(vertical = JvySpacing.Group),
             text = stringResource(R.string.start_date_of_month),
             style = UI.typo.b2.style(
                 color = UI.colors.pureInverse,
@@ -644,7 +645,7 @@ private fun CustomFeatures(
         Spacer(modifier = Modifier.width(8.dp))
 
         Text(
-            modifier = Modifier.padding(vertical = 20.dp),
+            modifier = Modifier.padding(vertical = JvySpacing.Group),
             text = stringResource(R.string.advanced_features),
             style = UI.typo.b2.style(
                 color = UI.colors.pureInverse,
@@ -749,7 +750,7 @@ private fun AppSwitch(
         Column(
             Modifier
                 .weight(1f)
-                .padding(top = 14.dp, bottom = 14.dp, end = 8.dp)
+                .padding(top = JvySpacing.Group, bottom = JvySpacing.Group, end = JvySpacing.Related)
         ) {
             Text(
                 text = text,
@@ -796,7 +797,7 @@ private fun AccountCard(
                 onCardClick()
             }
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(JvySpacing.Group))
 
         Row(
             modifier = Modifier
@@ -904,7 +905,7 @@ private fun SettingsPrimaryButton(
         Column(
             Modifier
                 .weight(1f)
-                .padding(top = 14.dp, bottom = 14.dp, end = 8.dp)
+                .padding(top = JvySpacing.Group, bottom = JvySpacing.Group, end = JvySpacing.Related)
         ) {
             Text(
                 text = text,
@@ -980,7 +981,7 @@ private fun AccountCardButton(
 
         Text(
             modifier = Modifier
-                .padding(vertical = 10.dp),
+                .padding(vertical = JvySpacing.Related),
             text = text,
             style = UI.typo.b2.style(
                 fontWeight = FontWeight.Bold,
@@ -1019,7 +1020,7 @@ private fun CurrencyButton(
         Spacer(Modifier.width(8.dp))
 
         Text(
-            modifier = Modifier.padding(vertical = 20.dp),
+            modifier = Modifier.padding(vertical = JvySpacing.Group),
             text = stringResource(R.string.set_currency),
             style = UI.typo.b2.style(
                 color = UI.colors.pureInverse,

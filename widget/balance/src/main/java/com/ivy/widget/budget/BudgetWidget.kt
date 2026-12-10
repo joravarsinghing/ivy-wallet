@@ -1,5 +1,6 @@
 package com.ivy.widget.budget
 
+import com.ivy.design.system.JvySpacing
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -114,7 +115,7 @@ private fun BudgetWidgetContent(
         GlanceModifier.fillMaxSize().appWidgetBackground()
             .background(surface.copy(alpha = 1f - settings.transparency / 100f))
             .cornerRadius(R.dimen.budget_widget_corner_radius)
-            .padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 8.dp),
+            .padding(horizontal = 12.dp, vertical = if (compact) JvySpacing.Tight else JvySpacing.Related),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

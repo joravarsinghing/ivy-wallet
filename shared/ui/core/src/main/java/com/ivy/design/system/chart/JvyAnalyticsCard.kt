@@ -34,17 +34,17 @@ import java.math.MathContext
 import kotlin.math.abs
 
 @Composable
-fun JvyAnalyticsCard(card: AnalyticsCard, modifier: Modifier = Modifier, horizontalPadding: androidx.compose.ui.unit.Dp = 24.dp,
-                     hidden: Boolean = false, compact: Boolean = false, expandBars: Boolean = false, onRecords: ((ChartValue) -> Unit)? = null) {
+fun JvyAnalyticsCard(card: AnalyticsCard, modifier: Modifier = Modifier, horizontalPadding: androidx.compose.ui.unit.Dp = JvySpacing.PageGutter,
+                     hidden: Boolean = false, compact: Boolean = false, expandBars: Boolean = false, verticalPadding: androidx.compose.ui.unit.Dp = JvySpacing.Related, onRecords: ((ChartValue) -> Unit)? = null) {
     val conceal = hidden || LocalFinancialVisibility.current.hidden
     var expanded by rememberSaveable(card.id) { mutableStateOf(false) }
     var limit by rememberSaveable(card.id) { mutableIntStateOf(20) }
     var showContext by rememberSaveable(card.id) { mutableStateOf(false) }
     val inlineBars = expandBars && card.kind == ChartKind.BARS && card.series.size == 1
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Surface(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 8.dp),
+        Surface(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = verticalPadding),
             shape = JvyShapes.Card, color = MaterialTheme.colorScheme.surfaceVariant) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                 if (compact) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AnalyticsTitle(card.title, Modifier.weight(1f))

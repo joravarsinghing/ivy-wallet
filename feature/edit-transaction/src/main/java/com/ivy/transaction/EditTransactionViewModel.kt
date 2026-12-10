@@ -723,7 +723,9 @@ class EditTransactionViewModel @Inject constructor(
         if (!canReturnToUpcoming || explicitSavePending) return
         val id = loadedTransaction().id
         changePaymentState { publish ->
-            plannedPaymentsLogic.returnToUpcoming(id)?.let { publish(it, false) }
+            val restored = plannedPaymentsLogic.returnToUpcoming(id)
+                ?: error("This payment can no longer return to Upcoming.")
+            publish(restored, false)
         }
     }
 

@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.ui.res.stringResource
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.background
@@ -78,14 +79,14 @@ fun SafeToSpendCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = JvySpacing.PageGutter)
             .background(visualStyle.background, UI.shapes.r3)
             .testTag("safe_to_spend_card"),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(JvySpacing.Group))
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -104,10 +105,10 @@ fun SafeToSpendCard(
                 info = true,
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(JvySpacing.Tight))
 
         Row(
-            modifier = Modifier.padding(horizontal = 24.dp),
+            modifier = Modifier.padding(horizontal = JvySpacing.Group),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (conceal) Text(com.ivy.design.system.FinancialVisibility.REDACTED,
@@ -120,10 +121,10 @@ fun SafeToSpendCard(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(JvySpacing.Related))
 
         Text(
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+            modifier = Modifier.padding(start = JvySpacing.Group, end = JvySpacing.Group, bottom = JvySpacing.Group),
             text = stringResource(if (conceal) HelpStrings.string.help_safe_hidden else result.beginnerMessage()),
             style = UI.typo.b2.style(
                 color = visualStyle.messageColor,

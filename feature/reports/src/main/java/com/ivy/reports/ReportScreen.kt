@@ -113,6 +113,11 @@ fun BoxWithConstraintsScope.ReportScreen(
         state = state,
         onEventHandler = viewModel::onEvent
     )
+    com.ivy.design.system.JvyPaymentUndoSnackbar(
+        viewModel.paymentUndo, viewModel::undoPayment, viewModel::dismissPaymentUndo,
+        Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+            .padding(bottom = com.ivy.design.system.JvySpacing.Group),
+    )
 }
 
 @ExperimentalFoundationApi

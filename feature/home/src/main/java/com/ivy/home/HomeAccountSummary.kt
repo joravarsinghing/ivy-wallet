@@ -32,13 +32,13 @@ internal fun HomeAccountSummary(accounts: List<CalcAccBalanceAct.Output>, hidden
     val visible = if (expanded) accounts else accounts.take(3)
     val surface = MaterialTheme.colorScheme.surfaceVariant
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter),
         shape = JvyShapes.Card,
         color = surface,
     ) {
         Column {
             Text(stringResource(R.string.jvy_home_account_summary),
-                Modifier.padding(start = JvySpacing.Group, top = JvySpacing.Group, bottom = 4.dp),
+                Modifier.padding(start = JvySpacing.Group, top = JvySpacing.Group, bottom = JvySpacing.Tight),
                 style = JvyTypography.SectionTitle)
             visible.forEach { (account, balance) ->
                 val currency = account.asset.code
@@ -53,9 +53,9 @@ internal fun HomeAccountSummary(accounts: List<CalcAccBalanceAct.Output>, hidden
                     Modifier.fillMaxWidth().clickable {
                         nav.navigateTo(TransactionsScreen(accountId = account.id.value, categoryId = null))
                     }.heightIn(min = JvySpacing.TouchTarget)
-                        .padding(horizontal = JvySpacing.Group, vertical = 8.dp),
+                        .padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
                 ) {
                     Box(Modifier.size(30.dp).background(badge, CircleShape), contentAlignment = Alignment.Center) {
                         ItemIconSDefaultIcon(iconName = account.icon?.id, defaultIcon = R.drawable.ic_custom_account_s,
@@ -69,7 +69,7 @@ internal fun HomeAccountSummary(accounts: List<CalcAccBalanceAct.Output>, hidden
                 }
             }
             if (accounts.size > 3) {
-                JvyTextButton({ expanded = !expanded }, Modifier.padding(horizontal = 8.dp)) {
+                JvyTextButton({ expanded = !expanded }, Modifier.padding(horizontal = JvySpacing.Related)) {
                     Text(stringResource(if (expanded) R.string.jvy_home_show_fewer_accounts else R.string.jvy_home_show_all_accounts))
                 }
             }

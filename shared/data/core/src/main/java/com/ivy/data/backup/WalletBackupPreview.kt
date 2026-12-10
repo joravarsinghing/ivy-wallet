@@ -8,6 +8,13 @@ class WalletBackupPreview internal constructor(
     val categories: Int,
     val currency: String?,
     val settlements: Int,
+    val plannedPayments: Int,
+    val budgets: Int,
+    val goals: Int,
+    val loans: Int,
+    val netWorthItems: Int,
+    val tags: Int,
+    val savedReports: Int,
 )
 
 enum class WalletBackupFormat { ZIP, JSON }

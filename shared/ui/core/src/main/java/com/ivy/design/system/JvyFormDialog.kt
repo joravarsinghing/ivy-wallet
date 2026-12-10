@@ -48,7 +48,7 @@ fun JvyFormDialogFrame(title: String, onClose: () -> Unit, footer: (@Composable 
                 val body = Modifier.weight(1f, fill = false)
                 val scrollingBody = if (scrollBody) body.verticalScroll(rememberScrollState()) else body
                 Column(scrollingBody.padding(bodyPadding),
-                    verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+                    verticalArrangement = Arrangement.spacedBy(JvySpacing.Group), content = content)
                 if (footer != null) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Box(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.ActionInset)) { footer() }

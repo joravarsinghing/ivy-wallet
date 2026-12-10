@@ -208,6 +208,11 @@ fun BoxWithConstraintsScope.TransactionsScreen(screen: TransactionsScreen) {
         },
         choosePeriodModal = uiState.choosePeriodModal
     )
+    com.ivy.design.system.JvyPaymentUndoSnackbar(
+        viewModel.paymentUndo, { viewModel.undoPayment(screen, it) }, viewModel::dismissPaymentUndo,
+        Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+            .padding(bottom = com.ivy.design.system.JvySpacing.Group),
+    )
 }
 
 // Preserve the legacy positional adapter while migrating its nested editors.

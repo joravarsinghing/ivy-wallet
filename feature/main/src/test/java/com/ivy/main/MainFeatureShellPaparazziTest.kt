@@ -2,7 +2,6 @@ package com.ivy.main
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -59,13 +58,15 @@ class MainFeatureShellPaparazziTest(@TestParameter private val window: MainShell
             IvyWalletPreview(if (window == MainShellPaparazziTest.Window.Fold || window == MainShellPaparazziTest.Window.FoldLargeText) Theme.DARK else Theme.LIGHT) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, window.font), LocalActivityResultRegistryOwner provides registry) {
                     val rail = mainNavigationRailWidth(maxWidth, LocalDensity.current.fontScale)
-                    MainContentWindow(rail) {
+                    val active = if (accounts) MainTab.ACCOUNTS else MainTab.NET_WORTH
+                    MainShellLayout(active, {}, defaultMainTabs.map(mainDestinationByTab::getValue), action = {
+                        MainAddAction(active, {}, {}, {}, {}, {})
+                    }) {
                         check(maxWidth == window.width.dp - rail) { "Feature preview did not receive the production content width" }
+                        check(maxHeight > 0.dp) { "Navigation must leave room for feature content" }
                         if (accounts) AccountsContent(accountPreviewState().copy(hideBalances = hidden))
                         else NetWorthScreenContent(vm, {}, initialTab = tab, embedded = true)
                     }
-                    MainNavigation(if (accounts) MainTab.ACCOUNTS else MainTab.NET_WORTH, {}, rail,
-                        Modifier.align(if (rail == 0.dp) Alignment.BottomCenter else Alignment.CenterStart))
                 }
             }
         }

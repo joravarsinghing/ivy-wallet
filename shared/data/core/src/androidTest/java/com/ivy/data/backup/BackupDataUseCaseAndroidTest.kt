@@ -140,17 +140,26 @@ class BackupDataUseCaseAndroidTest {
     fun previewReadsWithoutWritingAndRestoresTheReviewedPayload() = runBlocking {
         val account = com.ivy.data.db.entity.AccountEntity("Savings", "USD", 0)
         db.writeAccountDao.save(account)
+        val payment = com.ivy.data.db.entity.PlannedPaymentRuleEntity(
+            startDate = Instant.parse("2026-11-30T00:00:00Z"), intervalN = null, intervalType = null, oneTime = true,
+            type = TransactionType.EXPENSE, accountId = account.id, amount = 25.0,
+        )
+        db.writePlannedPaymentRuleDao.save(payment)
         val file = tempAndroidFile("review-backup", ".json").apply { writeText(useCase.generateJsonBackup()) }
         closeDb()
         createDb()
         try {
             val preview = useCase.prepareWalletBackup(file.toUri())
             org.junit.Assert.assertEquals(1, preview.accounts)
+            org.junit.Assert.assertEquals(1, preview.plannedPayments)
+            org.junit.Assert.assertEquals(0, preview.settlements)
+            org.junit.Assert.assertEquals(0, preview.netWorthItems)
             org.junit.Assert.assertTrue(db.accountDao.findAll().isEmpty())
             file.writeText("The original file changed after review.")
             val result = useCase.importBackupPreview(preview, onProgress = {})
             org.junit.Assert.assertNull(result.errorMessage)
             org.junit.Assert.assertEquals(listOf(account), db.accountDao.findAll())
+            org.junit.Assert.assertEquals(listOf(payment), db.plannedPaymentRuleDao.findAllByOneTime(true))
         } finally {
             file.delete()
         }

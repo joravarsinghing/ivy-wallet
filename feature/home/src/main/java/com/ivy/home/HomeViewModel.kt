@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.wallet.domain.deprecated.logic.PostedPaymentUndo
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -170,7 +171,7 @@ class HomeViewModel @Inject constructor(
     )
     private var customerJourneyCards by
     mutableStateOf<ImmutableList<CustomerJourneyCardModel>>(persistentListOf())
-    private var undoPaymentId by mutableStateOf<java.util.UUID?>(null)
+    private var paymentUndo by mutableStateOf<PostedPaymentUndo?>(null)
     private var hideBalance by mutableStateOf(false)
     private var hideIncome by mutableStateOf(false)
     private var expanded by mutableStateOf(true)
@@ -206,7 +207,7 @@ class HomeViewModel @Inject constructor(
             hideIncome = getHideIncome(),
             shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions(),
             moneyComingUp = moneyComingUp,
-            undoPaymentId = undoPaymentId,
+            paymentUndo = paymentUndo,
             trend = trend,
             spendingBreakdown = spendingBreakdown,
             visibleDashboardCards = visibleDashboardCards,
@@ -301,16 +302,17 @@ class HomeViewModel @Inject constructor(
                 HomeEvent.BalanceClick -> onBalanceClick()
                 HomeEvent.HiddenBalanceClick -> onHiddenBalanceClick()
                 HomeEvent.HiddenIncomeClick -> onHiddenIncomeClick()
-                is HomeEvent.DismissPaymentFeedback -> if (undoPaymentId == event.id) undoPaymentId = null
+                is HomeEvent.DismissPaymentFeedback -> if (paymentUndo == event.payment) paymentUndo = null
                 is HomeEvent.UndoPayment -> {
                     try {
-                        if (plannedPaymentsLogic.returnToUpcoming(event.id) != null) reload()
+                        if (plannedPaymentsLogic.undoPostedPayment(event.payment)) reload()
+                        else toaster.show("This payment changed and could not be undone.")
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
                         toaster.show("Could not return this payment to Upcoming. Try from the transaction menu.")
                     } finally {
-                        if (undoPaymentId == event.id) undoPaymentId = null
+                        if (paymentUndo == event.payment) paymentUndo = null
                     }
                 }
                 is HomeEvent.PayOrGetPlanned -> payOrGetPlanned(event.transaction)
@@ -699,7 +701,7 @@ class HomeViewModel @Inject constructor(
             transaction = transaction,
             skipTransaction = false
         ) {
-            undoPaymentId = it.id
+            paymentUndo = it.dateTime?.let { postedAt -> PostedPaymentUndo(it.id, postedAt) }
             reload()
         }
     }

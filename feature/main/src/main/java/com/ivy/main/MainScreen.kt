@@ -2,10 +2,7 @@ package com.ivy.main
 
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -14,9 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.Alignment
 import com.ivy.design.system.JvyBackButton
 import com.ivy.design.system.LocalJvyRootDestination
 import com.ivy.navigation.EmbeddedDestination
@@ -94,10 +89,52 @@ private fun BoxWithConstraintsScope.UI(
     val savedTabs = rememberSaveableStateHolder()
     var editNavigation by rememberSaveable { mutableStateOf(false) }
     val nav = navigation()
-    val rail = mainNavigationRailWidth(maxWidth, LocalDensity.current.fontScale)
-    // Reserve real space for the rail. The previous overlaid rail obscured content
-    // on folding/desktop windows rather than participating in layout.
-    MainContentWindow(rail) {
+    MainShellLayout(tab, selectTab, tabs.map(mainDestinationByTab::getValue), action = {
+        MainAddAction(
+            tab = tab,
+
+            onAddIncome = {
+                nav.navigateTo(
+                    EditTransactionScreen(
+                        initialTransactionId = null,
+                        type = TransactionType.INCOME
+                    )
+                )
+            },
+            onAddExpense = {
+                nav.navigateTo(
+                    EditTransactionScreen(
+                        initialTransactionId = null,
+                        type = TransactionType.EXPENSE
+                    )
+                )
+            },
+            onAddTransfer = {
+                nav.navigateTo(
+                    EditTransactionScreen(
+                        initialTransactionId = null,
+                        type = TransactionType.TRANSFER
+                    )
+                )
+            },
+            onAddPlannedPayment = {
+                nav.navigateTo(
+                    EditPlannedScreen(
+                        type = TransactionType.EXPENSE,
+                        plannedPaymentRuleId = null
+                    )
+                )
+            },
+
+            showAddAccountModal = {
+                onAccountModalChange(AccountModalData(
+                    account = null,
+                    balance = 0.0,
+                    baseCurrency = baseCurrency
+                ), null)
+            }
+        )
+    }) {
         savedTabs.SaveableStateProvider(tab.name) {
             when (tab) {
                 MainTab.HOME -> HomeTab()
@@ -113,65 +150,13 @@ private fun BoxWithConstraintsScope.UI(
                     onAccounts = { selectTab(MainTab.ACCOUNTS) }, tabs = tabs)
                 else -> {
                     val destination = checkNotNull(mainDestinationByTab.getValue(tab).screen)
-                    val bottom = if (rail == 0.dp) mainBottomNavigationHeight(LocalDensity.current.fontScale) else 0.dp
-                    val insets = if (rail == 0.dp) Modifier.padding(bottom = bottom).navigationBarsPadding() else Modifier
-                    BoxWithConstraints(insets.fillMaxSize()) {
-                        EmbeddedDestination(destination) {
-                            CompositionLocalProvider(LocalJvyRootDestination provides true) { render(destination) }
-                        }
+                    EmbeddedDestination(destination) {
+                        CompositionLocalProvider(LocalJvyRootDestination provides true) { render(destination) }
                     }
                 }
             }
         }
     }
-
-
-    BottomBar(
-        tab = tab,
-        selectTab = selectTab,
-        destinations = tabs.map(mainDestinationByTab::getValue),
-
-        onAddIncome = {
-            nav.navigateTo(
-                EditTransactionScreen(
-                    initialTransactionId = null,
-                    type = TransactionType.INCOME
-                )
-            )
-        },
-        onAddExpense = {
-            nav.navigateTo(
-                EditTransactionScreen(
-                    initialTransactionId = null,
-                    type = TransactionType.EXPENSE
-                )
-            )
-        },
-        onAddTransfer = {
-            nav.navigateTo(
-                EditTransactionScreen(
-                    initialTransactionId = null,
-                    type = TransactionType.TRANSFER
-                )
-            )
-        },
-        onAddPlannedPayment = {
-            nav.navigateTo(
-                EditPlannedScreen(
-                    type = TransactionType.EXPENSE,
-                    plannedPaymentRuleId = null
-                )
-            )
-        },
-
-        showAddAccountModal = {
-            onAccountModalChange(AccountModalData(
-                account = null,
-                balance = 0.0,
-                baseCurrency = baseCurrency
-            ), null)
-        }
-    )
 
     if (editNavigation) EditMainNavigation(tabs, { editNavigation = false }, saveTabs)
 
@@ -185,10 +170,29 @@ private fun BoxWithConstraintsScope.UI(
     )
 }
 
-/** One production content boundary, also exercised with real feature content in shell tests. */
+internal fun mainUsesFloatingDock(width: Dp, fontScale: Float): Boolean =
+    width >= 360.dp && mainNavigationRailWidth(width, fontScale) == 0.dp && fontScale <= 1.3f
+
 @Composable
-internal fun MainContentWindow(railWidth: Dp, content: @Composable BoxWithConstraintsScope.() -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().padding(start = railWidth), content = content)
+internal fun BoxWithConstraintsScope.MainShellLayout(
+    tab: MainTab,
+    selectTab: (MainTab) -> Unit,
+    destinations: List<MainDestination>,
+    action: @Composable () -> Unit = {},
+    content: @Composable BoxWithConstraintsScope.() -> Unit,
+) {
+    val fontScale = LocalDensity.current.fontScale
+    val rail = mainNavigationRailWidth(maxWidth, fontScale)
+    val selected = selectedMainTab(tab, destinations.map { it.tab })
+    val floating = mainUsesFloatingDock(maxWidth, fontScale)
+    Row(Modifier.fillMaxSize().navigationBarsPadding()) {
+        if (rail != 0.dp) MainNavigation(selected, selectTab, rail, destinations = destinations)
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), content = content)
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { action() }
+            if (rail == 0.dp) MainNavigation(selected, selectTab, rail, destinations = destinations, floating = floating)
+        }
+    }
 }
 
 @ExperimentalAnimationApi

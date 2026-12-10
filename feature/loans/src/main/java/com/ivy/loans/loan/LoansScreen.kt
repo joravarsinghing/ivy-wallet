@@ -153,9 +153,9 @@ fun LoanPlanningContent(state: LoanScreenState, modifier: Modifier = Modifier, o
             }
         }
         LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
             if (state.totalOweAmount.isNotEmpty() || state.totalOwedAmount.isNotEmpty()) item {
-                Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                     if (state.totalOweAmount.isNotEmpty()) Text(stringResource(R.string.you_owe, com.ivy.design.system.financialText(state.totalOweAmount)), style = JvyTypography.Supporting)
                     if (state.totalOwedAmount.isNotEmpty()) Text(stringResource(R.string.you_are_owed, com.ivy.design.system.financialText(state.totalOwedAmount)), style = JvyTypography.Supporting)
                 }
@@ -179,7 +179,7 @@ private fun LoanItem(displayLoan: DisplayLoan, onClick: () -> Unit) {
     val currency = displayLoan.currencyCode ?: getDefaultFIATCurrency().currencyCode
     val remaining = displayLoan.loanTotalAmount - displayLoan.amountPaid
     OutlinedCard(onClick, Modifier.padding(horizontal = 24.dp).fillMaxWidth().testTag("loan_item"), shape = JvyShapes.Card) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = JvyShapes.Control, color = loan.color.toComposeColor()) {
                     ItemIconSDefaultIcon(modifier = Modifier.padding(8.dp), iconName = loan.icon,

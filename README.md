@@ -17,7 +17,7 @@
 
 <img src="docs/assets/marketing/01-home-dashboard.png" alt="Jvy Wallet dashboard screenshot" width="290" />
 
-<sub>Latest signed build in this branch is v0.7.9 (241). Check GitHub Releases for published APKs.</sub>
+<sub>Latest signed build in this branch is v0.7.10 (242). Check GitHub Releases for published APKs.</sub>
 
 </div>
 

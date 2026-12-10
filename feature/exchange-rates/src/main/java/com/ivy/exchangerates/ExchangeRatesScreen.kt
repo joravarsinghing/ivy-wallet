@@ -1,5 +1,6 @@
 package com.ivy.exchangerates
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,9 +82,9 @@ internal fun BoxWithConstraintsScope.ExchangeRatesContent(
         SpacerVer(height = 4.dp)
         LazyColumn(Modifier.weight(1f)) {
             item(key = "freshness", contentType = "status") {
-                androidx.compose.material3.Surface(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                androidx.compose.material3.Surface(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
                     shape = com.ivy.design.system.JvyShapes.Card, color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant) {
-                    androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(JvySpacing.Group), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                         Text("Exchange-rate lookup", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
                         Text(com.ivy.domain.usecase.exchange.ExchangeRateFreshness.SOURCE, style = com.ivy.design.system.JvyTypography.Supporting)
                         Text(rateFreshnessLabel(state.providerDate), style = com.ivy.design.system.JvyTypography.Supporting)

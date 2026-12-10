@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.wallet.domain.deprecated.logic.PostedPaymentUndo
 import com.ivy.base.legacy.Transaction
 import com.ivy.home.customerjourney.CustomerJourneyCardModel
 import com.ivy.legacy.data.model.TimePeriod
@@ -23,8 +24,8 @@ sealed interface HomeEvent {
     data class SetHomePeriod(val selection: HomePeriodSelection) : HomeEvent
     data object RefreshHomePeriod : HomeEvent
 
-    data class DismissPaymentFeedback(val id: java.util.UUID) : HomeEvent
-    data class UndoPayment(val id: java.util.UUID) : HomeEvent
+    data class DismissPaymentFeedback(val payment: PostedPaymentUndo) : HomeEvent
+    data class UndoPayment(val payment: PostedPaymentUndo) : HomeEvent
     data class PayOrGetPlanned(val transaction: Transaction) : HomeEvent
     data class SkipPlanned(val transaction: Transaction) : HomeEvent
     data class SkipAllPlanned(val transactions: List<Transaction>) : HomeEvent

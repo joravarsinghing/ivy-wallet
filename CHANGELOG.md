@@ -4,6 +4,17 @@ Notable Jvy Wallet changes are recorded here. APK numbers identify successful
 builds; the milestones below were not all published as separate GitHub releases.
 The current distribution channel is **prerelease**, not device-certified stable.
 
+## 0.7.10 — 2026-12-10
+
+Android version code **242**.
+
+- Added a rounded phone dock that labels the selected tab and keeps the add
+  action clear of scrolling content. Standardized spacing across key screens.
+- Used one funnel icon for filter controls. Saving a backup or CSV now gives
+  an in-app confirmation.
+- Expanded backup previews with planning and wallet record counts and clearer
+  restore behavior. Added planned-payment Undo in account history and Reports.
+
 ## 0.7.9 — 2026-12-10
 
 Android version code **241**.

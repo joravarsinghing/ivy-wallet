@@ -1,5 +1,6 @@
 package com.ivy.transaction
 
+import com.ivy.design.system.JvySpacing
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -383,7 +384,7 @@ internal fun BoxWithConstraintsScope.UI(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                modifier = Modifier.padding(horizontal = 24.dp),
+                modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
                 text = loanData.loanCaption!!,
                 style = UI.typo.nB2.style(
                     color = UI.colors.mediumInverse,
@@ -402,7 +403,7 @@ internal fun BoxWithConstraintsScope.UI(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = JvySpacing.PageGutter),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -421,7 +422,7 @@ internal fun BoxWithConstraintsScope.UI(
 
         if (showRememberCategoryRule && category != null) {
             IvyCheckboxWithText(
-                modifier = Modifier.padding(horizontal = 20.dp),
+                modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
                 text = stringResource(R.string.remember_category_for_similar_transactions),
                 checked = rememberCategoryRule,
                 onCheckedChange = onRememberCategoryRuleChange,
@@ -474,7 +475,7 @@ internal fun BoxWithConstraintsScope.UI(
             else -> null
         }
         moneyEffect?.let {
-            com.ivy.design.system.JvyHelpNote(it, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            com.ivy.design.system.JvyHelpNote(it, Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = 8.dp))
         }
 
         if (transactionType == TransactionType.TRANSFER && customExchangeRateState.showCard) {

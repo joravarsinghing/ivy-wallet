@@ -19,7 +19,6 @@ import com.ivy.data.backup.BackupDataUseCase
 import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
 import com.ivy.data.model.primitive.AssetCode
-import com.ivy.domain.RootScreen
 import com.ivy.domain.usecase.csv.ExportCsvUseCase
 import com.ivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.ivy.frp.monad.Res
@@ -219,8 +218,8 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetCurrency -> setCurrency(event.newCurrency)
             SettingsEvent.DismissCurrencyError -> currencyError.value = null
             is SettingsEvent.SetName -> setName(event.newName)
-            is SettingsEvent.ExportToCsv -> exportToCSV(event.rootScreen)
-            is SettingsEvent.BackupData -> exportToZip(event.rootScreen)
+            SettingsEvent.ExportToCsv -> exportToCSV()
+            SettingsEvent.BackupData -> exportToZip()
             SettingsEvent.SwitchTheme -> switchTheme()
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
@@ -287,7 +286,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun exportToCSV(rootScreen: RootScreen) {
+    private fun exportToCSV() {
         if (progressState.value) return
         ivyContext.createNewFile(
             WalletExportName.TRANSACTIONS.forTime(LocalDateTime.now())
@@ -296,7 +295,7 @@ class SettingsViewModel @Inject constructor(
                 progressState.value = true
                 try {
                     val result = exportCsvUseCase.exportToFile(outputFile = fileUri)
-                    if (result.isRight()) rootScreen.shareCSVFile(fileUri = fileUri)
+                    if (result.isRight()) notifyExport(com.ivy.ui.R.string.jvy_export_saved)
                     else notifyExportFailure()
                 } catch (error: kotlinx.coroutines.CancellationException) {
                     throw error
@@ -306,7 +305,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun exportToZip(rootScreen: RootScreen) {
+    private fun exportToZip() {
         if (progressState.value) return
         ivyContext.createNewFile(
             WalletExportName.BACKUP.forTime(LocalDateTime.now())
@@ -317,7 +316,7 @@ class SettingsViewModel @Inject constructor(
                     ioThread { backupDataUseCase.exportToFile(zipFileUri = fileUri) }
                     sharedPrefs.putBoolean(SharedPrefs.DATA_BACKUP_COMPLETED, true)
                     ivyContext.dataBackupCompleted = true
-                    rootScreen.shareZipFile(fileUri = fileUri)
+                    notifyExport(com.ivy.ui.R.string.jvy_backup_saved)
                 } catch (error: kotlinx.coroutines.CancellationException) {
                     throw error
                 } catch (_: Exception) { notifyExportFailure() }
@@ -326,8 +325,10 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun notifyExportFailure() {
-        android.widget.Toast.makeText(context, context.getString(com.ivy.ui.R.string.jvy_export_failed), android.widget.Toast.LENGTH_LONG).show()
+    private fun notifyExportFailure() = notifyExport(com.ivy.ui.R.string.jvy_export_failed)
+
+    private fun notifyExport(message: Int) {
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun switchTheme() {

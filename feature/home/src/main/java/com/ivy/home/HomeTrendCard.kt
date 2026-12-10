@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,7 +75,7 @@ fun HomeTrendCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = JvySpacing.PageGutter)
             .clip(JvyShapes.Card)
             .background(MaterialTheme.colorScheme.surfaceVariant, JvyShapes.Card)
             .testTag("home_trend_card"),
@@ -90,7 +91,7 @@ fun HomeTrendCard(
         HomeCardHeading(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 12.dp, top = 14.dp),
+                .padding(start = JvySpacing.Group, end = JvySpacing.Group, top = JvySpacing.Group),
             heading = {
                 Text(
                     text = "Balance trend",
@@ -124,7 +125,7 @@ fun HomeTrendCard(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         TrendLegend(
                             visibleMetrics = state.visibleMetrics,
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            modifier = Modifier.padding(horizontal = JvySpacing.Group),
                         )
                         Spacer(Modifier.height(10.dp))
                         TrendPlot(
@@ -133,7 +134,7 @@ fun HomeTrendCard(
                             style = plotStyle,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
+                                .padding(horizontal = JvySpacing.Group),
                         )
                         Spacer(Modifier.height(14.dp))
                         state.points
@@ -155,18 +156,18 @@ fun HomeTrendCard(
                                 visibleMetrics = state.visibleMetrics,
                                 currency = currency,
                                 hideBalance = hidden,
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                modifier = Modifier.padding(horizontal = JvySpacing.Group),
                             )
                         }
-                        JvyTextButton(onClick = { showValues = !showValues }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        JvyTextButton(onClick = { showValues = !showValues }, modifier = Modifier.padding(horizontal = JvySpacing.Related)) {
                             Text(if (showValues) "Hide values" else "View values")
                         }
                         if (showValues && intervalSamples) Text(
                             "Each point groups a few days. Income and spending are totals for those days; balance is the amount at the end.",
-                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            Modifier.padding(horizontal = JvySpacing.Group, vertical = 8.dp),
                             style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (showValues) state.points.filter { it.isObserved }.forEach { point ->
-                            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Column(Modifier.padding(horizontal = JvySpacing.Group, vertical = 8.dp)) {
                                 Text(point.periodLabel, style = MaterialTheme.typography.titleSmall)
                                 state.visibleMetrics.forEach { metric -> Text("${metric.label}: ${groupedAmount(metric.value(point))} $currency",
                                     style = JvyTypography.Supporting) }
@@ -271,7 +272,7 @@ private fun TrendLatestValues(point: HomeTrendPoint, visibleMetrics: Set<HomeTre
 @Composable
 private fun TrendMessage(text: String) {
     Text(
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = Modifier.padding(horizontal = JvySpacing.Group),
         text = text,
         style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

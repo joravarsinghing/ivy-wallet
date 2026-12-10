@@ -1,5 +1,6 @@
 package com.ivy.reports
 
+import com.ivy.design.system.JvySpacing
 import android.annotation.SuppressLint
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -186,7 +187,7 @@ fun BoxWithConstraintsScope.FilterOverlay(
                 .background(UI.colors.pure)
                 .systemBarsPadding(),
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.filter), Modifier.weight(1f), style = com.ivy.design.system.JvyTypography.SectionTitle)
                 com.ivy.design.system.JvyCloseButton(onClose)
             }
@@ -204,7 +205,7 @@ fun BoxWithConstraintsScope.FilterOverlay(
 
                 Spacer(Modifier.height(24.dp))
 
-                com.ivy.design.system.JvyTextButton({ localFilter = null }, Modifier.padding(horizontal = 24.dp)) {
+                com.ivy.design.system.JvyTextButton({ localFilter = null }, Modifier.padding(horizontal = JvySpacing.PageGutter)) {
                     Text(stringResource(R.string.clean_filter))
                 }
 
@@ -259,7 +260,7 @@ fun BoxWithConstraintsScope.FilterOverlay(
                     }
                 )
                 if (localFilter?.validate() == false) Text(stringResource(com.ivy.reports.R.string.report_amount_range_error),
-                    Modifier.padding(horizontal = 24.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+                    Modifier.padding(horizontal = JvySpacing.PageGutter).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                     style = com.ivy.design.system.JvyTypography.Supporting, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
 
                 FilterDivider()
@@ -441,7 +442,7 @@ fun ColumnScope.TagsFilter(
     Spacer(Modifier.height(12.dp))
 
     Text(
-        modifier = Modifier.padding(start = 32.dp),
+        modifier = Modifier.padding(start = JvySpacing.PageGutter),
         text = stringResource(R.string.includes_uppercase),
         style = UI.typo.b2.style(
             fontWeight = FontWeight.ExtraBold
@@ -456,7 +457,7 @@ fun ColumnScope.TagsFilter(
     Spacer(Modifier.height(20.dp))
 
     Text(
-        modifier = Modifier.padding(start = 32.dp),
+        modifier = Modifier.padding(start = JvySpacing.PageGutter),
         text = stringResource(R.string.excludes_uppercase),
         style = UI.typo.b2.style(
             fontWeight = FontWeight.ExtraBold
@@ -479,7 +480,7 @@ fun ColumnScope.TagFilter(
 
     if (selectedTags.isEmpty()) {
         AddKeywordButton(
-            modifier = Modifier.padding(start = 24.dp),
+            modifier = Modifier.padding(start = JvySpacing.PageGutter),
             text = stringResource(R.string.select_tags)
         ) {
             onTagButtonClick()
@@ -531,7 +532,7 @@ private fun TypeFilter(
     Spacer(Modifier.height(4.dp))
 
     TypeFilterCheckbox(
-        modifier = Modifier.padding(start = 20.dp),
+        modifier = Modifier.padding(start = JvySpacing.PageGutter),
         trnType = TransactionType.TRANSFER,
         filter = filter,
         nonFilter = nonNullFilter,
@@ -598,7 +599,7 @@ private fun PeriodFilter(
     IvyOutlinedButtonFillMaxWidth(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = JvySpacing.PageGutter),
         iconStart = R.drawable.ic_calendar,
         text = filter?.period?.toDisplayLong(
             startDateOfMonth = ivyWalletCtx().startDayOfMonth,
@@ -886,7 +887,7 @@ private fun KeywordsFilter(
     Spacer(Modifier.height(12.dp))
 
     Text(
-        modifier = Modifier.padding(start = 32.dp),
+        modifier = Modifier.padding(start = JvySpacing.PageGutter),
         text = stringResource(R.string.includes_uppercase),
         style = UI.typo.b2.style(
             fontWeight = FontWeight.ExtraBold
@@ -897,7 +898,7 @@ private fun KeywordsFilter(
 
     val includes = nonNullFilter(filter).includeKeywords + listOf(AddKeywordButton())
     WrapContentRow(
-        modifier = Modifier.padding(horizontal = 24.dp),
+        modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
         items = includes
     ) { item ->
         when (item) {
@@ -927,7 +928,7 @@ private fun KeywordsFilter(
     Spacer(Modifier.height(20.dp))
 
     Text(
-        modifier = Modifier.padding(start = 32.dp),
+        modifier = Modifier.padding(start = JvySpacing.PageGutter),
         text = stringResource(R.string.excludes_uppercase),
         style = UI.typo.b2.style(
             fontWeight = FontWeight.ExtraBold
@@ -938,7 +939,7 @@ private fun KeywordsFilter(
 
     val excludes = nonNullFilter(filter).excludeKeywords + listOf(AddKeywordButton())
     WrapContentRow(
-        modifier = Modifier.padding(horizontal = 24.dp),
+        modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
         items = excludes
     ) { item ->
         when (item) {
@@ -1016,7 +1017,7 @@ private fun FilterTitleText(
     inactiveColor: Color = Color.Gray
 ) {
     Text(
-        modifier = Modifier.padding(start = 32.dp),
+        modifier = Modifier.padding(start = JvySpacing.PageGutter),
         text = text,
         style = UI.typo.b1.style(
             fontWeight = FontWeight.Medium,

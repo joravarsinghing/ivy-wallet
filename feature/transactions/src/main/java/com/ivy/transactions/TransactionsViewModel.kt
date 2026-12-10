@@ -61,6 +61,7 @@ import com.ivy.wallet.domain.action.transaction.LegacyTrnsWithDateDivsAct
 import com.ivy.wallet.domain.action.wallet.CalcWalletBalanceAct
 import com.ivy.wallet.domain.deprecated.logic.CategoryCreator
 import com.ivy.wallet.domain.deprecated.logic.PlannedPaymentsLogic
+import com.ivy.wallet.domain.deprecated.logic.PostedPaymentUndo
 import com.ivy.wallet.domain.deprecated.logic.WalletAccountLogic
 import com.ivy.wallet.domain.deprecated.logic.WalletCategoryLogic
 import com.ivy.wallet.domain.pure.exchange.ExchangeData
@@ -843,9 +844,32 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
+    var paymentUndo by mutableStateOf<PostedPaymentUndo?>(null)
+        private set
+
+    fun dismissPaymentUndo(payment: PostedPaymentUndo) {
+        if (paymentUndo == payment) paymentUndo = null
+    }
+
+    suspend fun undoPayment(screen: TransactionsScreen, payment: PostedPaymentUndo): Boolean {
+        val entry = nav.currentEntryId
+        return try {
+            val restored = plannedPaymentsLogic.undoPostedPayment(payment)
+            if (restored && nav.currentEntryId == entry) start(screen = screen, reset = false)
+            restored
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun payOrGet(screen: TransactionsScreen, transaction: Transaction) {
         viewModelScope.launch {
-            plannedPaymentsLogic.payOrGetLegacy(transaction = transaction) {
+            val entry = nav.currentEntryId
+            plannedPaymentsLogic.payOrGetLegacy(transaction = transaction) { posted ->
+                if (nav.currentEntryId != entry) return@payOrGetLegacy
+                posted.dateTime?.let { paymentUndo = PostedPaymentUndo(posted.id, it) }
                 start(
                     screen = screen,
                     reset = false

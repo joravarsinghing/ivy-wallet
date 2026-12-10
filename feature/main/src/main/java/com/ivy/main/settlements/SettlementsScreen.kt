@@ -313,9 +313,9 @@ internal fun SettlementList(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                         WorkspaceChip(!showSettled, if (claim) "In progress" else "Open") { setShowSettled(false) }
                         WorkspaceChip(showSettled, if (claim) "Completed" else "Settled") { setShowSettled(true) }
-                        if (claim || context.tags.isNotEmpty()) JvyFilterChip(
+                        if (claim || context.tags.isNotEmpty()) JvyFilterButton(
                             onClick = { showFilters = !showFilters },
-                            expanded = showFilters,
+                            outlined = true,
                             activeCount = filterCount,
                         )
                     }

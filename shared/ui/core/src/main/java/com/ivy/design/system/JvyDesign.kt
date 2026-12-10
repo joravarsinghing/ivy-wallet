@@ -75,6 +75,7 @@ object JvyShapes {
 
 /** One rhythm for layout ownership; don't add a second gutter inside a padded host. */
 object JvySpacing {
+    val Tight = 4.dp
     val Related = 8.dp
     val Group = 16.dp
     val Section = 24.dp

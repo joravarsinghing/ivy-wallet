@@ -31,6 +31,7 @@ class PlannedPaymentsLogic @Inject constructor(
     private val transactionWriter: WriteTransactionDao,
     private val timeProvider: TimeProvider,
     private val atomicWrites: com.ivy.data.repository.AtomicWriteRepository,
+    private val settlements: com.ivy.data.settlements.SettlementRepository,
 ) {
     companion object {
         private const val AVG_DAYS_IN_MONTH = 30.436875
@@ -166,10 +167,16 @@ class PlannedPaymentsLogic @Inject constructor(
         }
     }
 
+    suspend fun undoPostedPayment(payment: PostedPaymentUndo): Boolean =
+        returnToUpcoming(payment.id, payment.postedAt) != null
+
     /** Reverse a completed occurrence in place, retaining its transaction ID and tag associations. */
-    suspend fun returnToUpcoming(id: java.util.UUID): Transaction? = atomicWrites.run {
+    suspend fun returnToUpcoming(id: java.util.UUID, expectedPostedAt: java.time.Instant? = null): Transaction? = atomicWrites.run {
         val stored = transactionDao.findById(id)?.takeUnless { it.isDeleted } ?: return@run null
+        if (expectedPostedAt != null && (stored.paidForDateTime == null ||
+                stored.dateTime?.toEpochMilli() != expectedPostedAt.toEpochMilli())) return@run null
         val restored = stored.toLegacyDomain().returnToScheduled(timeProvider.utcNow()) ?: return@run null
+        if (settlements.read().any { id.toString() in it.transactionLinks }) return@run null
         val scheduled = ensureSchedule(restored)
         transactionWriter.save(stored.copy(dateTime = null, dueDate = scheduled.dueDate,
             paidForDateTime = null, recurringRuleId = scheduled.recurringRuleId, isSynced = false))
@@ -263,3 +270,6 @@ internal fun Transaction.returnToScheduled(now: java.time.Instant): Transaction?
     val due = paidFor ?: posted.takeIf { it.isAfter(now) } ?: return null
     return copy(dateTime = null, dueDate = due, paidFor = null, isSynced = false)
 }
+
+
+data class PostedPaymentUndo(val id: java.util.UUID, val postedAt: java.time.Instant)

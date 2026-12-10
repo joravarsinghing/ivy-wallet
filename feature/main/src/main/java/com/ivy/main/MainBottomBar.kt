@@ -1,6 +1,9 @@
 package com.ivy.main
 
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.BorderStroke
+import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyShapes
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +21,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -57,26 +62,25 @@ internal fun mainBottomNavigationHeight(fontScale: Float): Dp = if (fontScale > 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BoxWithConstraintsScope.BottomBar(
-    tab: MainTab, selectTab: (MainTab) -> Unit,
+internal fun MainAddAction(
+    tab: MainTab,
     onAddIncome: () -> Unit, onAddExpense: () -> Unit,
     onAddTransfer: () -> Unit, onAddPlannedPayment: () -> Unit,
     showAddAccountModal: () -> Unit,
-    destinations: List<MainDestination>,
+    modifier: Modifier = Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val rail = mainNavigationRailWidth(maxWidth, LocalDensity.current.fontScale)
-    val bottomHeight = mainBottomNavigationHeight(LocalDensity.current.fontScale)
-    MainNavigation(selectedMainTab(tab, destinations.map { it.tab }), selectTab, rail,
-        Modifier.align(if (rail == 0.dp) Alignment.BottomCenter else Alignment.CenterStart), destinations)
     val expense by rememberUpdatedState(onAddExpense)
     val income by rememberUpdatedState(onAddIncome)
     val transfer by rememberUpdatedState(onAddTransfer)
     if (tab == MainTab.HOME || tab == MainTab.ACCOUNTS) {
+        val accountAction = tab == MainTab.ACCOUNTS
         ExtendedFloatingActionButton(
             onClick = { if (tab == MainTab.ACCOUNTS) showAddAccountModal() else expanded = true },
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 24.dp, bottom = if (rail == 0.dp) bottomHeight + 16.dp else 24.dp)
-                .testTag("fab_add").pointerInput(tab) {
+            modifier = modifier
+                .testTag("fab_add")
+                .semantics { contentDescription = if (accountAction) "Add account" else "Add transaction" }
+                .pointerInput(tab) {
                     if (tab == MainTab.HOME) {
                         var offset = Offset.Zero
                         var triggered = false
@@ -92,7 +96,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-            text = { Text(if (tab == MainTab.ACCOUNTS) "Add account" else "Add transaction") },
+            text = { Text(if (accountAction) "Account" else "Transaction", Modifier.clearAndSetSemantics {}) },
         )
     }
     if (expanded) ModalBottomSheet(onDismissRequest = { expanded = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -113,10 +117,12 @@ internal fun BoxWithConstraintsScope.BottomBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MainNavigation(
     tab: MainTab, selectTab: (MainTab) -> Unit, railWidth: Dp, modifier: Modifier = Modifier,
     destinations: List<MainDestination> = defaultMainTabs.map(mainDestinationByTab::getValue),
+    floating: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val customAccent = com.ivy.design.system.LocalJvyAccent.current != null
@@ -128,7 +134,7 @@ internal fun MainNavigation(
             // Shifting navigation gives the selected label real width at accessibility
             // font sizes. All five targets remain visible and have spoken labels.
             Surface(modifier.fillMaxWidth(), tonalElevation = 1.dp) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min = 112.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min = mainBottomNavigationHeight(LocalDensity.current.fontScale)), verticalAlignment = Alignment.CenterVertically) {
                     destinations.forEach { item ->
                         val active = tab == item.tab
                         Column(Modifier.then(if (active) Modifier.weight(1f) else Modifier.width(48.dp)).heightIn(min = 104.dp)
@@ -141,14 +147,43 @@ internal fun MainNavigation(
                     }
                 }
             }
-        } else NavigationBar(modifier.fillMaxWidth().heightIn(min = 80.dp), containerColor = MaterialTheme.colorScheme.surface) {
-            destinations.forEach { item ->
-                NavigationBarItem(selected = tab == item.tab, onClick = { selectTab(item.tab) },
-                    // Material's inner padding otherwise breaks "Accounts" into letters
-                    // on 320dp phones. Labels can use the whole destination slot.
-                    icon = { Icon(item.icon, null) }, label = { Text(item.label, Modifier.wrapContentWidth(unbounded = true), textAlign = TextAlign.Center) }, modifier = Modifier.testTag("nav_${item.tab.name.lowercase()}"),
-                    colors = NavigationBarItemDefaults.colors(indicatorColor = selectedBackground, selectedIconColor = selectedForeground, selectedTextColor = MaterialTheme.colorScheme.onSurface))
+        } else {
+            val items: @Composable RowScope.() -> Unit = {
+                destinations.forEach { item ->
+                    val itemContent: @Composable RowScope.() -> Unit = {
+                        NavigationBarItem(selected = tab == item.tab, onClick = { selectTab(item.tab) },
+                            icon = { Icon(item.icon, null) },
+                            label = {
+                                val labelModifier = Modifier.wrapContentWidth(unbounded = true)
+                                Text(item.label, if (floating) labelModifier.clearAndSetSemantics {} else labelModifier,
+                                    textAlign = TextAlign.Center)
+                            },
+                            alwaysShowLabel = !floating,
+                            modifier = Modifier.testTag("nav_${item.tab.name.lowercase()}")
+                                .then(if (floating) Modifier.semantics { contentDescription = item.editorLabel } else Modifier),
+                            colors = NavigationBarItemDefaults.colors(indicatorColor = selectedBackground,
+                                selectedIconColor = selectedForeground, selectedTextColor = scheme.onSurface))
+                    }
+                    if (floating) Box(Modifier.weight(1f).fillMaxHeight()) {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text(item.editorLabel) } },
+                            state = rememberTooltipState(),
+                        ) {
+                            Row(Modifier.fillMaxSize(), content = itemContent)
+                        }
+                    } else itemContent()
+                }
             }
+            if (floating) {
+                Surface(modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
+                    shape = JvyShapes.Sheet, color = scheme.surface,
+                    border = BorderStroke(1.dp, scheme.outlineVariant), shadowElevation = 2.dp) {
+                    NavigationBar(modifier = Modifier.height(mainBottomNavigationHeight(LocalDensity.current.fontScale)),
+                        containerColor = scheme.surface, windowInsets = WindowInsets(0, 0, 0, 0), content = items)
+                }
+            } else NavigationBar(modifier.fillMaxWidth().heightIn(min = mainBottomNavigationHeight(LocalDensity.current.fontScale)),
+                containerColor = scheme.surface, content = items)
         }
     } else {
         Surface(modifier.width(railWidth).fillMaxHeight(), tonalElevation = 1.dp) {

@@ -148,7 +148,7 @@ internal fun SearchUi(
 
         if (uiState.loading) androidx.compose.material3.LinearProgressIndicator()
         if (uiState.failed) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = com.ivy.design.system.JvySpacing.PageGutter)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = com.ivy.design.system.JvySpacing.Group)) {
             androidx.compose.material3.Text(stringResource(com.ivy.search.R.string.search_load_failed),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 color = androidx.compose.material3.MaterialTheme.colorScheme.error,
@@ -242,7 +242,7 @@ private fun TransactionActivitySummary(state: SearchState) {
     val totals = state.transactions.filterIsInstance<com.ivy.wallet.domain.data.TransactionHistoryDateDivider>()
     val income = totals.sumOf { it.income }.toBigDecimal()
     val expense = totals.sumOf { kotlin.math.abs(it.expenses) }.toBigDecimal()
-    Column(Modifier.padding(horizontal = com.ivy.design.system.JvySpacing.PageGutter)) {
+    Column(Modifier.padding(horizontal = com.ivy.design.system.JvySpacing.Group)) {
         androidx.compose.material3.Text("Posted totals", style = com.ivy.design.system.JvyTypography.SectionTitle)
         androidx.compose.material3.Text("Income · " + com.ivy.design.system.financialText(
             com.ivy.ui.money.formatDecimalMoney(income, state.baseCurrency)))

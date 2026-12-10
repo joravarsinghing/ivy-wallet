@@ -73,8 +73,8 @@ fun BoxWithConstraintsScope.AccountsContent(
     val largeText = LocalDensity.current.fontScale > 1.3f
     val columns = if (maxWidth >= 840.dp && !largeText) 2 else 1
     LazyColumn(modifier.widthIn(max = 1200.dp).fillMaxSize().align(Alignment.TopCenter).systemBarsPadding(), state = scroll,
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = if (largeText) 224.dp else 176.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            contentPadding = PaddingValues(JvySpacing.PageGutter),
+            verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
             item(key = "heading", contentType = "heading") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -115,7 +115,7 @@ fun BoxWithConstraintsScope.AccountsContent(
                 JvyContextCharts(charts, horizontalPadding = 0.dp, hidden = state.hideBalances, expandBars = true)
             }
             items(state.accountsData.chunked(columns), key = { it.first().account.id.value.toString() }, contentType = { "account-row" }) { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                     row.forEach { data ->
                         AccountCardContent(data, state.baseCurrency, state.compactAccountsModeEnabled, state.hideBalances,
                             { openAccount(data.account.id.value) }, Modifier.weight(1f))
@@ -142,7 +142,7 @@ internal fun AccountCardContent(data: AccountData, baseCurrency: String, compact
     OutlinedCard(onClick = onClick, interactionSource = interaction, shape = JvyShapes.Card,
         modifier = modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }.testTag("account_${data.account.id.value}"),
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ItemIconSDefaultIcon(iconName = data.account.icon?.id, defaultIcon = R.drawable.ic_custom_account_s, tint = accent)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

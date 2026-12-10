@@ -4,6 +4,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.BorderStroke
 import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvyFloatingAdd
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -22,7 +23,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -67,7 +67,7 @@ internal fun MainAddAction(
     onAddIncome: () -> Unit, onAddExpense: () -> Unit,
     onAddTransfer: () -> Unit, onAddPlannedPayment: () -> Unit,
     showAddAccountModal: () -> Unit,
-    modifier: Modifier = Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
+    modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val expense by rememberUpdatedState(onAddExpense)
@@ -75,11 +75,12 @@ internal fun MainAddAction(
     val transfer by rememberUpdatedState(onAddTransfer)
     if (tab == MainTab.HOME || tab == MainTab.ACCOUNTS) {
         val accountAction = tab == MainTab.ACCOUNTS
-        ExtendedFloatingActionButton(
+        JvyFloatingAdd(
+            label = if (accountAction) "Account" else "Transaction",
+            actionLabel = if (accountAction) "Add account" else "Add transaction",
             onClick = { if (tab == MainTab.ACCOUNTS) showAddAccountModal() else expanded = true },
             modifier = modifier
                 .testTag("fab_add")
-                .semantics { contentDescription = if (accountAction) "Add account" else "Add transaction" }
                 .pointerInput(tab) {
                     if (tab == MainTab.HOME) {
                         var offset = Offset.Zero
@@ -93,10 +94,7 @@ internal fun MainAddAction(
                         }
                     }
                 },
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-            text = { Text(if (accountAction) "Account" else "Transaction", Modifier.clearAndSetSemantics {}) },
+
         )
     }
     if (expanded) ModalBottomSheet(onDismissRequest = { expanded = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {

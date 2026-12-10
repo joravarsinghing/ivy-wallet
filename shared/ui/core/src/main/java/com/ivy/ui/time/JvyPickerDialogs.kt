@@ -49,12 +49,13 @@ internal fun rememberJvyCalendarState(initialDate: LocalDate?, bounds: CalendarD
 @Composable
 fun JvyDatePickerDialog(initialDate: LocalDate?, onDismiss: () -> Unit, onDatePicked: (LocalDate) -> Unit,
                         label: String = stringResource(R.string.jvy_picker_date_title),
-                        bounds: CalendarDateBounds = CalendarDateBounds(), today: LocalDate = LocalDate.now()) {
+                        bounds: CalendarDateBounds = CalendarDateBounds(), today: LocalDate = LocalDate.now(),
+                        onClear: (() -> Unit)? = null) {
     val state = rememberJvyCalendarState(initialDate, bounds, today)
     PickerDialog(onDismiss) {
-        JvyCalendarPickerContent(label, state, onDismiss) {
+        JvyCalendarPickerContent(label, state, onDismiss, onConfirm = {
             state.selectedDateMillis?.let(::calendarDateFromMillis)?.takeIf { it in bounds }?.let(onDatePicked)
-        }
+        }, onClear = onClear)
     }
 }
 

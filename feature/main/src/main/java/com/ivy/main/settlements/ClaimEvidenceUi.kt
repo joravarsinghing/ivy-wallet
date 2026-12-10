@@ -100,7 +100,7 @@ internal fun ClaimEvidence(
                         downloadId = receipt.id
                         val launcher = if (receipt.name.endsWith(".pdf")) savePdf else save
                         launcher.launch(receipt.exportName)
-                    }, enabled = !vm.busy) { Text("Save copy") }
+                    }, enabled = !vm.busy) { JvyExportLabel("Save copy") }
                     JvyTextButton({ removingId = receipt.id }, enabled = !vm.busy) {
                         Text("Remove", color = MaterialTheme.colorScheme.error)
                     }
@@ -138,7 +138,7 @@ internal fun ClaimExportActions(
             }
         }
     }
-    JvyOutlinedButton({ currentStatus = false; open = true }, enabled = claimIds.isNotEmpty()) { Text("Export reimbursements") }
+    JvyOutlinedButton({ currentStatus = false; open = true }, enabled = claimIds.isNotEmpty()) { JvyExportLabel("Export reimbursements") }
     if (open) {
         val close = { open = false }
         Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
@@ -155,7 +155,7 @@ internal fun ClaimExportActions(
                         pendingFormat = format
                         close()
                         launchers[index].launch("JvyReimbursements_${LocalDate.now()}.${format.extension}")
-                    }, enabled = selectedIds.isNotEmpty()) { Text(when (format) {
+                    }, enabled = selectedIds.isNotEmpty()) { JvyExportLabel(when (format) {
                         ClaimExportFormat.EXCEL -> "Excel workbook"
                         ClaimExportFormat.CSV -> "CSV ledger"
                         ClaimExportFormat.BUNDLE -> "ZIP with workbook, CSV and attachments"

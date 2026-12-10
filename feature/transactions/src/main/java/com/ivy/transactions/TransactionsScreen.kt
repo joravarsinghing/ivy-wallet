@@ -1,5 +1,10 @@
 package com.ivy.transactions
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import com.ivy.design.system.JvyFloatingAddClearance
+import com.ivy.design.system.JvyFloatingAddMenu
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -211,7 +216,7 @@ fun BoxWithConstraintsScope.TransactionsScreen(screen: TransactionsScreen) {
     com.ivy.design.system.JvyPaymentUndoSnackbar(
         viewModel.paymentUndo, { viewModel.undoPayment(screen, it) }, viewModel::dismissPaymentUndo,
         Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
-            .padding(bottom = com.ivy.design.system.JvySpacing.Group),
+            .navigationBarsPadding().padding(bottom = JvyFloatingAddClearance),
     )
 }
 
@@ -316,11 +321,13 @@ private fun BoxWithConstraintsScope.UI(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(top = 8.dp)
                 .clip(UI.shapes.r1Top)
                 .background(UI.colors.pure)
                 .testTag("item_stats_lazy_column"),
             state = listState,
+            contentPadding = PaddingValues(bottom = JvyFloatingAddClearance),
         ) {
             item {
                 Header(
@@ -433,7 +440,7 @@ private fun BoxWithConstraintsScope.UI(
                 setOverdueExpanded = setOverdueExpanded,
 
                 history = history,
-                lastItemSpacer = 112.dp,
+                lastItemSpacer = 0.dp,
 
                 onPayOrGet = onPayOrGet,
                 onSkipTransaction = onSkipTransaction,
@@ -454,6 +461,13 @@ private fun BoxWithConstraintsScope.UI(
             )
         }
     }
+
+    val nav = navigation()
+    JvyFloatingAddMenu("Transaction", "Add transaction", listOf(
+        stringResource(R.string.expense) to { nav.navigateTo(EditTransactionScreen(null, TransactionType.EXPENSE, account?.id, category?.id?.value)) },
+        stringResource(R.string.income) to { nav.navigateTo(EditTransactionScreen(null, TransactionType.INCOME, account?.id, category?.id?.value)) },
+        stringResource(R.string.transfer) to { nav.navigateTo(EditTransactionScreen(null, TransactionType.TRANSFER, account?.id)) },
+    ), Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding())
 
     DeleteModals(
         account = account,
@@ -710,7 +724,7 @@ private fun Header(
             income = income,
             expenses = expenses,
 
-            hasAddButtons = true,
+            hasAddButtons = false,
 
             itemColor = itemColor,
             incomeHeaderCardClicked = {

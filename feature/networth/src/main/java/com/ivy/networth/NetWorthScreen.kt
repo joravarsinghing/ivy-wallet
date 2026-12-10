@@ -1,5 +1,8 @@
 package com.ivy.networth
 
+import com.ivy.design.system.JvyExportIcon
+import com.ivy.design.system.JvyFloatingAddClearance
+import com.ivy.design.system.JvyFloatingAddMenu
 import com.ivy.design.system.LocalJvyBottomOverlay
 import com.ivy.design.system.JvySpacing
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -122,9 +125,9 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
                 DropdownMenuItem(text = { Text("How net worth works") }, onClick = { tools = false; guide = true })
                 DropdownMenuItem(text = { Text("View another date") }, onClick = { tools = false; dateDialog = true })
                 DropdownMenuItem(text = { Text("Currency & exchange rates") }, onClick = { tools = false; rates = true })
-                DropdownMenuItem(text = { Text("Export summary") }, enabled = !vm.loading && vm.workspace != null && !preparingExport && vm.pendingExport == null,
+                DropdownMenuItem(text = { Text("Export summary") }, leadingIcon = { JvyExportIcon() }, enabled = !vm.loading && vm.workspace != null && !preparingExport && vm.pendingExport == null,
                     onClick = { tools = false; exportConfirmation = false })
-                DropdownMenuItem(text = { Text("Export history") }, enabled = !vm.loading && vm.workspace != null && !preparingExport && vm.pendingExport == null,
+                DropdownMenuItem(text = { Text("Export history") }, leadingIcon = { JvyExportIcon() }, enabled = !vm.loading && vm.workspace != null && !preparingExport && vm.pendingExport == null,
                     onClick = { tools = false; exportConfirmation = true })
             }
         }
@@ -158,7 +161,7 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
         val expanded = maxWidth >= 840.dp
         val wrapControls = largeText || maxWidth < 360.dp
         Row(Modifier.widthIn(max = 1280.dp).fillMaxSize().align(Alignment.TopCenter)) {
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter, top = JvySpacing.PageGutter, bottom = JvySpacing.Section + LocalJvyBottomOverlay.current), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter, top = JvySpacing.PageGutter, bottom = JvySpacing.Section + LocalJvyBottomOverlay.current + JvyFloatingAddClearance), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                 item(key = "heading", contentType = "heading") {
                     if (!embedded) com.ivy.design.system.JvyScreenHeader("Net worth", onBack,
                         "Your bigger financial picture", horizontalPadding = 0.dp, actions = headerActions)
@@ -186,12 +189,6 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
                         Button(onClick = { review = true }, modifier = Modifier.fillMaxWidth()) { Text("Check my existing accounts & loans") }
                     } }
                 }
-                item(key = "add", contentType = "actions") { FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (wrapControls) 1 else 2, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                    Button(onClick = { adding = true; addDebt = false }, enabled = workspace != null && !vm.loading, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary)) { Text("Add what I own") }
-                    OutlinedButton(onClick = { adding = true; addDebt = true }, enabled = workspace != null && !vm.loading, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.tertiary)) { Text("Add what I owe") }
-                } }
                 if (workspace?.candidates?.isEmpty() == true && (tab != 0 || workspace.current.complete)) item(key = "review-linked", contentType = "action") { TextButton(onClick = { review = true }) { Text("Review accounts & loans already linked") } }
                 if (vm.loading) item(key = "loading", contentType = "loading") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 (vm.error ?: exportError)?.let { message -> item(key = "error", contentType = "message") { Text(message, color = MaterialTheme.colorScheme.error); TextButton(onClick = vm::load) { Text("Retry") } } }
@@ -274,6 +271,10 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
                 }
             }
         }
+        if (workspace != null && !vm.loading) JvyFloatingAddMenu("Item", "Add net worth item", listOf(
+            "What I own" to { addDebt = false; adding = true },
+            "What I owe" to { addDebt = true; adding = true },
+        ), Modifier.align(Alignment.BottomEnd).padding(bottom = LocalJvyBottomOverlay.current))
         if (!expanded && selected != null && workspace != null) {
             workspace.current.lines.firstOrNull { it.item.id == selected }?.let { line -> WealthDialog({ selected = null }) { ItemDetail(line, workspace, vm, { editorId = line.item.id }, { selected = it }); TextButton(onClick = { selected = null }) { Text("Close") } } }
         }
@@ -363,7 +364,7 @@ private fun ItemDetail(line: WealthLine, workspace: WealthWorkspace, vm: NetWort
         if (line.item.source == WealthSource.HOLDINGS) {
             Text("Holdings", style = MaterialTheme.typography.titleMedium)
             workspace.current.lines.filter { it.item.parentId == line.item.id }.forEach { child -> TextButton(onClick = { onSelect(child.item.id) }) { Text(child.item.name + " · " + money(child.reportingAmount, workspace.current.currency, vm.hidden)) } }
-            Text("Use Add what I own, then More options, to add an investment to this group.", style = MaterialTheme.typography.bodySmall)
+            Text("Use + Item, choose What I own, then More options, to add an investment to this group.", style = MaterialTheme.typography.bodySmall)
         }
         if (line.item.kind == WealthKind.PROPERTY) {
             val debts = workspace.current.lines.filter { it.item.securedById == line.item.id && it.included }.mapNotNull { it.reportingAmount }

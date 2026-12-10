@@ -6,7 +6,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -37,7 +40,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -86,7 +92,9 @@ import com.ivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.ivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.ivy.wallet.ui.theme.modal.edit.AmountModal
 import com.ivy.wallet.ui.theme.toComposeColor
-import com.ivy.wallet.ui.theme.wallet.AmountCurrencyB1Row
+import com.ivy.design.system.JvyOutlinedButton
+import com.ivy.design.system.JvyTypography
+import com.ivy.ui.money.formatDecimalMoney
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -203,13 +211,13 @@ fun BoxWithConstraintsScope.FilterOverlay(
                     onClose()
                 }
 
-                Spacer(Modifier.height(24.dp))
-
-                com.ivy.design.system.JvyTextButton({ localFilter = null }, Modifier.padding(horizontal = JvySpacing.PageGutter)) {
+                if (localFilter != null) com.ivy.design.system.JvyTextButton(
+                    { localFilter = null }, Modifier.padding(horizontal = JvySpacing.PageGutter),
+                ) {
                     Text(stringResource(R.string.clean_filter))
                 }
 
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(JvySpacing.Related))
 
                 TypeFilter(
                     filter = localFilter,
@@ -818,53 +826,39 @@ private fun AmountFilter(
         active = filter?.minAmount != null || filter?.maxAmount != null
     )
 
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(JvySpacing.Related))
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(modifier = Modifier.width(32.dp))
-
-        Column(
-            modifier = Modifier.clickable {
-                onShowMinAmountModal()
-            },
-            horizontalAlignment = Alignment.Start
-        ) {
-            Text(
-                text = stringResource(R.string.from),
-                style = UI.typo.b2.style(
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-
-            AmountCurrencyB1Row(
-                amount = filter?.minAmount ?: 0.0,
-                currency = baseCurrency
-            )
+    val minimum = stringResource(R.string.jvy_filter_minimum)
+    val maximum = stringResource(R.string.jvy_filter_maximum)
+    val minButton: @Composable (Modifier) -> Unit = {
+        AmountBoundButton(minimum, filter?.minAmount, baseCurrency, it, onShowMinAmountModal)
+    }
+    val maxButton: @Composable (Modifier) -> Unit = {
+        AmountBoundButton(maximum, filter?.maxAmount, baseCurrency, it, onShowMaxAmountModal)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter)) {
+        if (maxWidth < 240.dp || LocalDensity.current.fontScale > 1.5f) {
+            Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                minButton(Modifier.fillMaxWidth())
+                maxButton(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                minButton(Modifier.weight(1f))
+                maxButton(Modifier.weight(1f))
+            }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.weight(1f))
-
-        Column(
-            modifier = Modifier.clickable {
-                onShowMaxAmountModal()
-            },
-            horizontalAlignment = Alignment.End
-        ) {
-            Text(
-                text = stringResource(R.string.to),
-                style = UI.typo.b2.style(
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-
-            AmountCurrencyB1Row(
-                amount = filter?.maxAmount ?: 0.0,
-                currency = baseCurrency
-            )
-        }
-        Spacer(modifier = Modifier.width(32.dp))
+@Composable
+private fun AmountBoundButton(label: String, amount: Double?, currency: String, modifier: Modifier, onClick: () -> Unit) {
+    val value = amount?.takeIf(Double::isFinite)?.let { formatDecimalMoney(it.toBigDecimal(), currency) }
+    val description = value?.let { stringResource(R.string.jvy_range_bound_description, label, it) } ?: label
+    JvyOutlinedButton(onClick, modifier.semantics { contentDescription = description },
+        contentPadding = PaddingValues(horizontal = JvySpacing.Related)) {
+        Text(value ?: label, Modifier.clearAndSetSemantics {}, style = JvyTypography.Supporting,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -1001,13 +995,13 @@ private class AddKeywordButton
 @SuppressLint("ComposeContentEmitterReturningValues", "ComposeMultipleContentEmitters")
 @Composable
 private fun FilterDivider() {
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(JvySpacing.Related))
 
     IvyDividerLine(
         modifier = Modifier.fillMaxWidth()
     )
 
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(JvySpacing.Related))
 }
 
 @Composable

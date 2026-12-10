@@ -2,6 +2,7 @@ package com.ivy.design.system
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -115,8 +116,9 @@ fun JvyButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boole
 
 @Composable
 fun JvyOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-                      colors: ButtonColors = ButtonDefaults.outlinedButtonColors(), content: @Composable RowScope.() -> Unit) {
-    androidx.compose.material3.OutlinedButton(onClick, modifier.heightIn(min = 48.dp), enabled, shape = JvyShapes.Control, colors = colors, content = content)
+                      colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
+                      contentPadding: PaddingValues = ButtonDefaults.ContentPadding, content: @Composable RowScope.() -> Unit) {
+    androidx.compose.material3.OutlinedButton(onClick, modifier.heightIn(min = 48.dp), enabled, shape = JvyShapes.Control, colors = colors, contentPadding = contentPadding, content = content)
 }
 
 @Composable

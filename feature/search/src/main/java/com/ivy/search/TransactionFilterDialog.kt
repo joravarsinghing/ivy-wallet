@@ -1,12 +1,18 @@
 package com.ivy.search
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.ui.semantics.contentDescription
@@ -27,10 +33,10 @@ import androidx.compose.ui.window.DialogProperties
 import com.ivy.base.model.TransactionType
 import com.ivy.design.system.JvyButton
 import com.ivy.design.system.JvyFormDialogFrame
-import com.ivy.design.system.JvyOutlinedButton
+import com.ivy.design.system.JvyTypography
 import com.ivy.design.system.JvyTextButton
 import com.ivy.design.system.ProcessDraftState
-import com.ivy.ui.time.JvyDateField
+import com.ivy.ui.time.JvyDateRangeFields
 
 internal fun TransactionStatus.label() = when (this) {
     TransactionStatus.ALL -> "Any status"
@@ -39,6 +45,7 @@ internal fun TransactionStatus.label() = when (this) {
     TransactionStatus.FUTURE_DATED -> "Future-dated"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TransactionFilterDialog(state: SearchState, close: () -> Unit, apply: (TransactionFilters) -> Unit) {
     var draft by rememberSaveable(state.filters, stateSaver = androidx.compose.runtime.saveable.Saver(
@@ -52,26 +59,28 @@ internal fun TransactionFilterDialog(state: SearchState, close: () -> Unit, appl
         JvyFormDialogFrame("Filters", onClose = close, footer = {
             JvyButton({ apply(draft) }, Modifier.fillMaxWidth(), enabled = valid) { Text("Apply filters") }
         }) {
-            JvyTextButton({ draft = TransactionFilters() }) { Text("Clear all filters") }
-            JvyDateField("From date", from, { draft = draft.copy(from = it) },
-                optional = true, latestDate = through, emptyLabel = "Any start date", clearLabel = "Clear start date")
-            JvyDateField("Through date", through, { draft = draft.copy(through = it) },
-                optional = true, earliestDate = from, emptyLabel = "Any end date", clearLabel = "Clear end date")
-            FilterChoice("Account", draft.account, "Any account",
-                state.accounts.map { it.id to it.name }) { draft = draft.copy(account = it) }
-            FilterChoice("Category", draft.category, "Any category",
-                state.categories.map { it.id.value to it.name.value }) { draft = draft.copy(category = it) }
-            FilterChoice("Tag", draft.tag, "Any tag", state.tags.map { it.id.value to it.name.value }) {
-                draft = draft.copy(tag = it)
+            Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                Text("Date range", style = JvyTypography.Supporting)
+                JvyDateRangeFields(from, through, { draft = draft.copy(from = it) }, { draft = draft.copy(through = it) })
             }
-            FilterChoice("Type", draft.type, "Any type",
-                TransactionType.entries.map { it to it.name.lowercase().replaceFirstChar(Char::titlecase) }) {
-                draft = draft.copy(type = it)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                FilterChoice("Account", draft.account, "Any account",
+                    state.accounts.map { it.id to it.name }) { draft = draft.copy(account = it) }
+                FilterChoice("Category", draft.category, "Any category",
+                    state.categories.map { it.id.value to it.name.value }) { draft = draft.copy(category = it) }
+                FilterChoice("Tag", draft.tag, "Any tag", state.tags.map { it.id.value to it.name.value }) {
+                    draft = draft.copy(tag = it)
+                }
+                FilterChoice("Type", draft.type, "Any type",
+                    TransactionType.entries.map { it to it.name.lowercase().replaceFirstChar(Char::titlecase) }) {
+                    draft = draft.copy(type = it)
+                }
+                FilterChoice("Status", draft.status.takeUnless { it == TransactionStatus.ALL }, "Any status",
+                    TransactionStatus.entries.filter { it != TransactionStatus.ALL }.map { it to it.label() }) {
+                    draft = draft.copy(status = it ?: TransactionStatus.ALL)
+                }
             }
-            FilterChoice("Status", draft.status.takeUnless { it == TransactionStatus.ALL }, "Any status",
-                TransactionStatus.entries.filter { it != TransactionStatus.ALL }.map { it to it.label() }) {
-                draft = draft.copy(status = it ?: TransactionStatus.ALL)
-            }
+            if (draft.count > 0) JvyTextButton({ draft = TransactionFilters() }) { Text("Clear all filters") }
         }
     }
 }
@@ -79,9 +88,15 @@ internal fun TransactionFilterDialog(state: SearchState, close: () -> Unit, appl
 @Composable
 private fun <T> FilterChoice(label: String, current: T?, any: String, options: List<Pair<T, String>>, select: (T?) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth()) {
-        val selected = if (current == null) any else options.firstOrNull { it.first == current }?.second ?: "Unavailable"
-        JvyOutlinedButton({ expanded = true }, Modifier.fillMaxWidth()) { Text("$label · $selected") }
+    Box {
+        val selected = options.firstOrNull { it.first == current }?.second ?: "Unavailable"
+        FilterChip(
+            selected = current != null,
+            onClick = { expanded = true },
+            modifier = Modifier.heightIn(min = JvySpacing.TouchTarget),
+            label = { Text(if (current == null) label else "$label · $selected") },
+            trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, contentDescription = null) },
+        )
         DropdownMenu(expanded, { expanded = false }) {
             DropdownMenuItem({ Text(any) }, { select(null); expanded = false })
             options.forEach { (value, text) ->

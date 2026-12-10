@@ -1,5 +1,7 @@
 package com.ivy.goals
 
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -72,7 +74,8 @@ fun BoxWithConstraintsScope.GoalsScreenContent(state: GoalScreenState, modifier:
                 )
             }
             LazyVerticalGrid(columns = GridCells.Adaptive(if (LocalDensity.current.fontScale > 1.3f) 960.dp else 360.dp), modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = if (goals.isEmpty()) 0.dp else 24.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(start = if (goals.isEmpty()) 0.dp else 24.dp, end = if (goals.isEmpty()) 0.dp else 24.dp,
+                    top = JvySpacing.ActionInset, bottom = JvyFloatingAddClearance),
                 verticalArrangement = Arrangement.spacedBy(JvySpacing.Group), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                 if (state.error != null && modal == null) item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.padding(horizontal = if (goals.isEmpty()) JvySpacing.PageGutter else 0.dp)) {
@@ -85,7 +88,7 @@ fun BoxWithConstraintsScope.GoalsScreenContent(state: GoalScreenState, modifier:
                 } else if (goals.isEmpty() && state.error == null) item(span = { GridItemSpan(maxLineSpan) }) {
                     JvyEmptyState("What would you like to plan for?",
                         "Pick something to save for, like a trip or an emergency. Set a target, then choose how much of your existing money to set aside.",
-                        Icons.Outlined.Flag, actionLabel = "Create your first goal", onAction = add)
+                        Icons.Outlined.Flag)
                 } else if (goals.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) { ReservedSummary(goals.sumOf { it.savedAmount }, state.baseCurrency, goals.count { it.status == GoalStatus.ACTIVE }) }
                     item(key = "goal-funding-chart", contentType = "chart", span = { GridItemSpan(maxLineSpan) }) {
@@ -104,8 +107,8 @@ fun BoxWithConstraintsScope.GoalsScreenContent(state: GoalScreenState, modifier:
 
                 }
             }
-            if (goals.isNotEmpty()) JvyPrimaryAction("Add goal", add)
         }
+        if (!state.loading && !state.saving) JvyFloatingAdd("Goal", "Add goal", add, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding())
         GoalsModalHost(modal, state, onDismiss = { modalKind = null; requestedRevision = null },
             onCreated = { goal ->
                 requestedRevision = state.saveRevision + 1

@@ -228,7 +228,7 @@ fun SettlementsScreen(route: SettlementsScreen) {
             }
         }
         SnackbarHost(snackbarHost, Modifier.align(Alignment.BottomCenter).padding(bottom =
-            if (kind == null && selected == null) LocalJvyBottomOverlay.current else 0.dp))
+            if (kind == null && selected == null) LocalJvyBottomOverlay.current + JvyFloatingAddClearance else 0.dp))
     }
 }
 
@@ -276,99 +276,99 @@ internal fun SettlementList(
         filtered.groupBy { it.reimbursementPayer?.lowercase() }.values.map { it.first().reimbursementPayer to it }
             .sortedBy { it.first?.lowercase() }
     } else listOf(null to filtered)
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter,
-            top = JvySpacing.PageGutter, bottom = JvySpacing.Section + LocalJvyBottomOverlay.current),
-        verticalArrangement = Arrangement.spacedBy(JvySpacing.Group),
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                if (workspace == null) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                        SettlementWorkspace.entries.forEach { option ->
-                            WorkspaceChip(activeWorkspace == option, option.title) {
-                                selectedWorkspace = option
-                                query = ""
-                                setShowSettled(false)
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter,
+                top = JvySpacing.PageGutter, bottom = JvySpacing.Section + LocalJvyBottomOverlay.current + JvyFloatingAddClearance),
+            verticalArrangement = Arrangement.spacedBy(JvySpacing.Group),
+        ) {
+            if (workspace == null || fromPurchase) item {
+                Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                    if (workspace == null) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                            SettlementWorkspace.entries.forEach { option ->
+                                WorkspaceChip(activeWorkspace == option, option.title) {
+                                    selectedWorkspace = option
+                                    query = ""
+                                    setShowSettled(false)
+                                }
                             }
                         }
                     }
-                }
-                if (fromPurchase) Text("Track ${context.purchase?.title.orEmpty()}.", style = JvyTypography.Supporting)
-                JvyButton({ onCreate(kind) }, Modifier.fillMaxWidth()) {
-                    Icon(Icons.Outlined.Add, null)
-                    Spacer(Modifier.width(JvySpacing.Related))
-                    Text(if (claim) "New claim" else "Split a bill")
+                    if (fromPurchase) Text("Track ${context.purchase?.title.orEmpty()}.", style = JvyTypography.Supporting)
+
                 }
             }
-        }
-        if (workspaceRecords.isNotEmpty() || query.isNotBlank() || filtersActive) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
-                        label = { Text(if (claim) "Search claims" else "Search bill splits") },
-                        leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                        trailingIcon = if (query.isNotEmpty()) {
-                            { IconButton({ query = "" }) { Icon(Icons.Outlined.Close, "Clear search") } }
-                        } else null,
-                        singleLine = true, shape = JvyShapes.Control)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                        WorkspaceChip(!showSettled, if (claim) "In progress" else "Open") { setShowSettled(false) }
-                        WorkspaceChip(showSettled, if (claim) "Completed" else "Settled") { setShowSettled(true) }
-                        if (claim || context.tags.isNotEmpty()) JvyFilterButton(
-                            onClick = { showFilters = !showFilters },
-                            outlined = true,
-                            activeCount = filterCount,
-                        )
-                    }
-                    if (showFilters) {
+            if (workspaceRecords.isNotEmpty() || query.isNotBlank() || filtersActive) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+                            label = { Text(if (claim) "Search claims" else "Search bill splits") },
+                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                            trailingIcon = if (query.isNotEmpty()) {
+                                { IconButton({ query = "" }) { Icon(Icons.Outlined.Close, "Clear search") } }
+                            } else null,
+                            singleLine = true, shape = JvyShapes.Control)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                            if (claim) {
-                                val payers = workspaceRecords.mapNotNull { it.reimbursementPayer }
-                                    .distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
-                                ClaimFilterMenu(payerFilter ?: "All payers", "All payers",
-                                    payers.map { it to it }, { payerFilter = it })
-                                ClaimFilterMenu(categoryFilter?.let { context.categories[it] } ?: "All categories",
-                                    "All categories", context.categories.toList(), { categoryFilter = it })
-                            }
-                            if (context.tags.isNotEmpty()) ClaimFilterMenu(
-                                context.tags.firstOrNull { it.id.toString() == tag }?.name ?: "All tags",
-                                "All tags", context.tags.map { it.id.toString() to it.name }, selectTag,
+                            WorkspaceChip(!showSettled, if (claim) "In progress" else "Open") { setShowSettled(false) }
+                            WorkspaceChip(showSettled, if (claim) "Completed" else "Settled") { setShowSettled(true) }
+                            if (claim || context.tags.isNotEmpty()) JvyFilterButton(
+                                onClick = { showFilters = !showFilters },
+                                outlined = true,
+                                activeCount = filterCount,
                             )
                         }
-                        if (claim) ChoiceRow("Group by payer", groupByPayer) { groupByPayer = it }
-                        if (filtersActive) JvyTextButton({
-                            selectTag(null)
-                            payerFilter = null
-                            categoryFilter = null
-                            groupByPayer = false
-                        }) { Text("Clear filters") }
+                        if (showFilters) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                                if (claim) {
+                                    val payers = workspaceRecords.mapNotNull { it.reimbursementPayer }
+                                        .distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+                                    ClaimFilterMenu(payerFilter ?: "All payers", "All payers",
+                                        payers.map { it to it }, { payerFilter = it })
+                                    ClaimFilterMenu(categoryFilter?.let { context.categories[it] } ?: "All categories",
+                                        "All categories", context.categories.toList(), { categoryFilter = it })
+                                }
+                                if (context.tags.isNotEmpty()) ClaimFilterMenu(
+                                    context.tags.firstOrNull { it.id.toString() == tag }?.name ?: "All tags",
+                                    "All tags", context.tags.map { it.id.toString() to it.name }, selectTag,
+                                )
+                            }
+                            if (claim) ChoiceRow("Group by payer", groupByPayer) { groupByPayer = it }
+                            if (filtersActive) JvyTextButton({
+                                selectTag(null)
+                                payerFilter = null
+                                categoryFilter = null
+                                groupByPayer = false
+                            }) { Text("Clear filters") }
+                        }
+                        if (claim && onExport != null) ClaimExportActions(matching.map { it.id }, filtered.map { it.id }, onExport)
+                        if (claim) exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     }
-                    if (claim && onExport != null) ClaimExportActions(matching.map { it.id }, filtered.map { it.id }, onExport)
-                    if (claim) exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            }
+            if (filtered.isEmpty()) item {
+                Text(when {
+                    query.isNotBlank() || filtersActive -> "No matching records."
+                    workspaceRecords.isEmpty() && claim -> "No reimbursements yet. Add a claim to track what someone will pay back."
+                    workspaceRecords.isEmpty() -> "No bill splits yet. Add a bill to track everyone’s share."
+                    claim && showSettled -> "No completed claims yet."
+                    claim -> "No claims in progress. Add a claim when someone agrees to pay you back."
+                    showSettled -> "No settled bill splits yet."
+                    else -> "No open bill splits. Add a bill to track each person’s share."
+                }, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            groups.forEach { (payer, entries) ->
+                if (payer != null) item {
+                    Text(payer, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                }
+                items(entries, key = { it.id }) { record ->
+                    SettlementHistoryCard(record, context) { onSelect(record.id) }
                 }
             }
         }
-        if (filtered.isEmpty()) item {
-            Text(when {
-                query.isNotBlank() || filtersActive -> "No matching records."
-                workspaceRecords.isEmpty() && claim -> "No reimbursements yet. Add a claim to track what someone will pay back."
-                workspaceRecords.isEmpty() -> "No bill splits yet. Add a bill to track everyone’s share."
-                claim && showSettled -> "No completed claims yet."
-                claim -> "No claims in progress. Add a claim when someone agrees to pay you back."
-                showSettled -> "No settled bill splits yet."
-                else -> "No open bill splits. Add a bill to track each person’s share."
-            }, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        groups.forEach { (payer, entries) ->
-            if (payer != null) item {
-                Text(payer, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            }
-            items(entries, key = { it.id }) { record ->
-                SettlementHistoryCard(record, context) { onSelect(record.id) }
-            }
-        }
+        JvyFloatingAdd(if (claim) "Claim" else "Split", if (claim) "New claim" else "Split a bill", { onCreate(kind) },
+            Modifier.align(Alignment.BottomEnd).padding(bottom = LocalJvyBottomOverlay.current))
     }
 }
 

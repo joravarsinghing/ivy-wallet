@@ -260,9 +260,9 @@ private fun BoxWithConstraintsScope.UI(
             Spacer(Modifier.height(JvySpacing.Related))
 
             SettingsDefaultButton(
-                icon = R.drawable.ic_vue_security_shield,
+                icon = R.drawable.ic_jvy_export,
                 text = stringResource(R.string.backup_data),
-                iconPadding = 8.dp
+                iconPadding = 6.dp
             ) {
                 onBackupData()
             }
@@ -861,7 +861,7 @@ private fun ExportCSV(
     onExportToCSV: () -> Unit
 ) {
     SettingsDefaultButton(
-        icon = R.drawable.ic_vue_pc_printer,
+        icon = R.drawable.ic_jvy_export,
         text = stringResource(R.string.export_to_csv),
         iconPadding = 6.dp,
         description = stringResource(R.string.do_not_use_for_backup_purposes)

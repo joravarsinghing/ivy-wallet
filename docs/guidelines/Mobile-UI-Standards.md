@@ -11,6 +11,7 @@ Read the mandatory [Jvy design language](../design/JVY-DESIGN-LANGUAGE.md) first
 - Goal and transaction sheets use a 24dp content gutter. Titles, section labels, fields, buttons, and horizontally scrolling selectors must align to that same gutter.
 - Shared components that already add padding, such as legacy modal titles, must not be nested inside another padded title treatment. Prefer a local title style with no hidden inset when a sheet owns its layout.
 - Keep 8dp for closely related elements, 16dp for neighboring groups, 24dp for major sections, and 32dp only for a deliberate screen-level transition.
+- Put the two ends of a filter range in a single row when they fit. Use placeholders inside empty controls and give each bound its own spoken label. Stack on narrow windows or at large text sizes, and keep Apply outside the scrolling content.
 - Do not use arbitrary spacer weights or one-off offsets to repair a row. Use a real grid, a stable gutter, or a scrollable container.
 - Horizontally scrolling chip rows must remain clipped inside the sheet, include equal start/end content padding, and keep the section label aligned with the row.
 - Use `JvySpacing` and the shared title/Close header. Titled legacy modals pass

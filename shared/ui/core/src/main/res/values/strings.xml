@@ -244,6 +244,15 @@
     <string name="filter">Filter</string>
     <string name="apply_filter">Apply filter</string>
     <string name="jvy_period_apply_help">Choose a period, then tap Apply filter. Closing cancels your changes.</string>
+    <string name="jvy_range_start">Start date</string>
+    <string name="jvy_range_end">End date</string>
+    <string name="jvy_range_bound_description">%1$s, %2$s</string>
+    <string name="jvy_filter_minimum">Minimum</string>
+    <string name="jvy_filter_maximum">Maximum</string>
+    <string name="jvy_period_title">Choose period</string>
+    <string name="jvy_period_custom">Custom range</string>
+    <string name="jvy_period_recent">In the last</string>
+    <string name="jvy_period_count">Number of periods</string>
     <string name="jvy_clear_date">Clear date</string>
     <string name="by_type">By Type</string>
     <string name="incomes">Incomes</string>

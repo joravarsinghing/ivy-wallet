@@ -1,5 +1,8 @@
 package com.ivy.categories
 
+import androidx.compose.foundation.layout.PaddingValues
+import com.ivy.design.system.JvyFloatingAddClearance
+import com.ivy.design.system.JvyFloatingAdd
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -129,15 +132,16 @@ private fun BoxWithConstraintsScope.UI(
             onClick = { onEvent(CategoriesScreenEvent.OnSortOrderModalVisible(visible = true)) }, clickAreaPadding = 12.dp)
         Spacer(Modifier.width(8.dp))
         JvyReorderButton({ onEvent(CategoriesScreenEvent.OnReorderModalVisible(true)) })
-    }, footer = {
-        com.ivy.design.system.JvyPrimaryAction(stringResource(R.string.add_category), {
+    }, floatingAction = {
+        JvyFloatingAdd("Category", stringResource(R.string.add_category), {
             onEvent(CategoriesScreenEvent.OnCategoryModalVisible(CategoryModalData(category = null)))
         })
     }) {
       LazyColumn(
         modifier = Modifier
             .fillMaxSize(),
-        state = listState
+        state = listState,
+        contentPadding = PaddingValues(bottom = JvyFloatingAddClearance),
     ) {
         item {
             if (state.showCategorySearchBar) {

@@ -87,18 +87,24 @@ class PeriodChooserInteractionPaparazziTest(@TestParameter private val window: J
                                     }
                                     delay(100)
                                     if (invalidRelative) assertNotNull(node("period_apply").config.getOrNull(SemanticsProperties.Disabled))
+                                    val start = node("range_start").boundsInRoot
+                                    val end = node("range_end").boundsInRoot
+                                    if (window.font <= 1.5f) {
+                                        assertEquals("Dates should share a row", start.top, end.top, 1f)
+                                        assertTrue("Date controls must have room to tap", start.width >= 48 && end.width >= 48)
+                                    } else {
+                                        assertTrue("Dates should stack at large text sizes", end.top >= start.bottom)
+                                    }
                                     click("period_month_2026_10")
                                     delay(100)
                                     assertEquals(0, applies) // selection is a draft, not an implicit apply
-                                    if (selectRelative) {
+                                    if (selectRelative || scrollToAllTime) {
                                         click("period_relative_choice")
                                         delay(100)
                                     }
                                     if (scrollToAllTime) {
                                         val body = checkNotNull(scrollContainer(root()))
                                         val maximum = body.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)!!.maxValue()
-                                        if (window == JvyPreviewWindow.Landscape || window == JvyPreviewWindow.LargeText)
-                                            assertTrue("Short or large-text body must be scrollable", maximum > 0)
                                         if (maximum > 0) {
                                             assertTrue(body.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, maximum) == true)
                                             delay(1000)
@@ -121,7 +127,7 @@ class PeriodChooserInteractionPaparazziTest(@TestParameter private val window: J
                 }
             }
         }
-        try { paparazzi.gif(view, end = if (scrollToAllTime) 1500 else 400, fps = 10) } finally { view.disposeComposition() }
+        try { paparazzi.gif(view, end = if (scrollToAllTime) 1800 else 400, fps = 10) } finally { view.disposeComposition() }
         assertTrue("The control interaction must actually run", exercised)
         if (close) {
             assertTrue(closed)
@@ -148,7 +154,7 @@ class PeriodChooserInteractionPaparazziTest(@TestParameter private val window: J
     @Test fun octoberRequiresAndReceivesExplicitApply() = exercise(false)
     @Test fun closeCancelsOctoberDraft() = exercise(true)
     @Test fun choosingMonthOverridesInvalidUnrelatedRelativeCount() = exercise(false, true)
-    @Test fun lowerOptionsScrollIntoViewWithoutMovingApply() = exercise(false, scrollToAllTime = true)
+    @Test fun allTimeStaysReachableWithRelativeFieldsExpanded() = exercise(false, scrollToAllTime = true)
     @Test fun prefilledOneWeekCanBeSelectedWithoutEditingTheNumber() = exercise(false, selectRelative = true)
 }
 

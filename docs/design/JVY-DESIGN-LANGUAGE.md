@@ -167,6 +167,16 @@ overlays so lists can scroll their last item clear and editor footers stay
 reachable. Narrow phones and large text use a full-width bar, and wide
 screens use the rail.
 
+For a screen’s main create action, use the shared floating add button. Use
+a short noun beside the plus and a full spoken action label. Put choices
+behind that button when the screen creates multiple record types. Give the
+scrolling list room to clear it. Keep Save, confirmation, and controls that
+add fields or attachments inside the current task.
+
+Use the [shared export glyph](../assets/jvy-export.svg) for file export
+actions. Pair it with a label that names what will be saved, especially
+when a screen offers multiple formats or a restore-ready backup.
+
 ### One subsection navigation contract
 
 - Full-page subsections use **top-left Back** in LTR (top-start with a mirrored arrow in RTL), never a bottom-left arrow/X or text-only Back. Use `JvySubsectionScaffold` for new pages, or `JvyScreenHeader` / `JvyTopAppBar` within an existing shell. Specialized colored statistic/editor headers may use `JvyBackButton` with the existing contrast tint, not a different navigation glyph.

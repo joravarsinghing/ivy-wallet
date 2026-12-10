@@ -1,5 +1,8 @@
 package com.ivy.loans.loandetails
 
+import androidx.compose.foundation.layout.imePadding
+import com.ivy.design.system.JvyFloatingAddClearance
+import com.ivy.design.system.JvyFloatingAdd
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -153,7 +156,7 @@ internal fun BoxWithConstraintsScope.LoanDetailsScreenContent(
                 .clip(UI.shapes.r1Top)
                 .background(UI.colors.pure),
             state = listState,
-            contentPadding = PaddingValues(bottom = com.ivy.design.system.JvySpacing.Section),
+            contentPadding = PaddingValues(bottom = JvyFloatingAddClearance),
         ) {
             state.operationError?.let { error ->
                 item {
@@ -185,9 +188,6 @@ internal fun BoxWithConstraintsScope.LoanDetailsScreenContent(
                         },
                         onEditLoan = {
                             onEventHandler.invoke(LoanDetailsScreenEvent.OnEditLoanClick)
-                        },
-                        onAddRecord = {
-                            onEventHandler.invoke(LoanDetailsScreenEvent.OnAddRecord)
                         }
                     )
                 }
@@ -234,6 +234,10 @@ internal fun BoxWithConstraintsScope.LoanDetailsScreenContent(
 
         }
     }
+
+    if (state.loan != null) JvyFloatingAdd("Record", stringResource(R.string.add_record),
+        { onEventHandler(LoanDetailsScreenEvent.OnAddRecord) },
+        Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding())
 
     LoanModal(
         modal = state.loanModalData, onCreateLoan = { _, complete ->
@@ -307,7 +311,6 @@ private fun Header(
     onDeleteLoan: () -> Unit,
     loanAmountPaid: Double = 0.0,
     selectedLoanAccount: Account? = null,
-    onAddRecord: () -> Unit
 ) {
     val contrastColor = findContrastTextColor(itemColor)
 
@@ -355,7 +358,6 @@ private fun Header(
             loanAmountPaid = loanAmountPaid,
             loanTotalAmount = loanTotalAmount,
             selectedLoanAccount = selectedLoanAccount,
-            onAddRecord = onAddRecord
         )
 
         Spacer(Modifier.height(20.dp))
@@ -425,7 +427,6 @@ private fun LoanInfoCard(
     loanAmountPaid: Double = 0.0,
     selectedLoanAccount: Account? = null,
 
-    onAddRecord: () -> Unit
 ) {
     val backgroundColor = if (isDarkColor(loan.color)) {
         MediumBlack.copy(alpha = 0.9f)
@@ -621,22 +622,6 @@ private fun LoanInfoCard(
 
         Spacer(Modifier.height(24.dp))
 
-        IvyButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .align(Alignment.CenterHorizontally),
-            text = stringResource(R.string.add_record),
-            shadowAlpha = 0.1f,
-            backgroundGradient = Gradient.solid(contrastColor),
-            textStyle = UI.typo.b2.style(
-                color = findContrastTextColor(contrastColor),
-                fontWeight = FontWeight.Bold
-            ),
-            wrapContentMode = false
-        ) {
-            onAddRecord()
-        }
 
         Spacer(Modifier.height(12.dp))
     }

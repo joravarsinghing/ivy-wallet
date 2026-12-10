@@ -1,5 +1,6 @@
 package com.ivy.reports
 
+import com.ivy.design.system.JvyExportIcon
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.icons.Icons
@@ -447,7 +448,7 @@ private fun Toolbar(
                 }
                 androidx.compose.material3.DropdownMenu(actions, { actions = false }) {
                     androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.save_report)) }, onClick = { actions = false; onSave() })
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.export_to_csv)) }, onClick = { actions = false; onExport() })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.export_to_csv)) }, leadingIcon = { JvyExportIcon() }, onClick = { actions = false; onExport() })
                 }
             }
         }

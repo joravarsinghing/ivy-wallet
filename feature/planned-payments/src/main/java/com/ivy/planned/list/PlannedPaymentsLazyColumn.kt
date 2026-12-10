@@ -1,5 +1,7 @@
 package com.ivy.planned.list
 
+import androidx.compose.foundation.layout.PaddingValues
+import com.ivy.design.system.JvyFloatingAddClearance
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,7 +60,6 @@ fun PlannedPaymentsLazyColumn(
     setOneTimeExpanded: (Boolean) -> Unit,
     setRecurringExpanded: (Boolean) -> Unit,
     listState: LazyListState = rememberLazyListState(),
-    onAdd: () -> Unit = {},
     Footer: (@Composable () -> Unit)? = null,
     oneTimeOccurrenceIds: Map<java.util.UUID, java.util.UUID> = emptyMap(),
     hasAdditionalPayments: Boolean = false,
@@ -68,7 +69,8 @@ fun PlannedPaymentsLazyColumn(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize(),
-        state = listState
+        state = listState,
+        contentPadding = PaddingValues(bottom = JvyFloatingAddClearance),
     ) {
         item {
             Header()
@@ -95,7 +97,6 @@ fun PlannedPaymentsLazyColumn(
             recurringExpenses = recurringExpenses,
             recurringExpanded = recurringExpanded,
             setRecurringExpanded = setRecurringExpanded,
-            onAdd = onAdd,
         )
     }
 }
@@ -119,7 +120,6 @@ private fun LazyListScope.plannedPaymentItems(
     recurringExpenses: Double,
     recurringExpanded: Boolean,
     setRecurringExpanded: (Boolean) -> Unit,
-    onAdd: () -> Unit,
     oneTimeOccurrenceIds: Map<java.util.UUID, java.util.UUID>,
     hasAdditionalPayments: Boolean,
 ) {
@@ -186,8 +186,7 @@ private fun LazyListScope.plannedPaymentItems(
     if (oneTime.isEmpty() && recurring.isEmpty() && !hasAdditionalPayments) {
         item {
             JvyEmptyState(stringResource(R.string.no_planned_payments),
-                stringResource(R.string.jvy_planned_empty_description), Icons.Outlined.EventRepeat,
-                actionLabel = stringResource(R.string.add_payment), onAction = onAdd)
+                stringResource(R.string.jvy_planned_empty_description), Icons.Outlined.EventRepeat)
         }
     }
 

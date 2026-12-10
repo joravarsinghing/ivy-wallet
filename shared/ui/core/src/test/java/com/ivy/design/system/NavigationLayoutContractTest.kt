@@ -131,7 +131,8 @@ class NavigationLayoutContractTest {
         assertTrue(text.contains("R.string.apply_filter"))
         assertFalse(text.contains("IvyModal("))
         assertFalse(text.contains("addKeyboardListener"))
-        assertTrue(text.contains("JvyDateField("))
+        assertTrue(text.contains("JvyDateRangeFields("))
+        assertTrue(source("feature/search/src/main/java/com/ivy/search/TransactionFilterDialog.kt").contains("JvyDateRangeFields("))
         assertTrue(source("feature/reports/src/main/java/com/ivy/reports/FilterOverlay.kt").contains("updateGlobalPeriod = false"))
     }
 

@@ -1,5 +1,7 @@
 package com.ivy.budgets
 
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -59,11 +61,12 @@ fun BudgetScreenContent(state: BudgetScreenState, modifier: Modifier = Modifier,
                 if (state.budgets.isNotEmpty()) com.ivy.design.system.JvyReorderButton({ onEvent(BudgetScreenEvent.OnReorderModalVisible(true)) })
             }
             LazyVerticalGrid(columns = GridCells.Adaptive(if (LocalDensity.current.fontScale > 1.3f) 960.dp else 360.dp), modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = if (state.budgets.isEmpty()) 0.dp else 24.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(start = if (state.budgets.isEmpty()) 0.dp else 24.dp, end = if (state.budgets.isEmpty()) 0.dp else 24.dp,
+                    top = JvySpacing.ActionInset, bottom = JvyFloatingAddClearance),
                 verticalArrangement = Arrangement.spacedBy(JvySpacing.Group), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                 if (state.budgets.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                     JvyEmptyState(stringResource(R.string.no_budgets), stringResource(R.string.no_budgets_text),
-                        Icons.Outlined.AccountBalanceWallet, actionLabel = stringResource(R.string.add_budget), onAction = add)
+                        Icons.Outlined.AccountBalanceWallet)
                 } else {
                     if (state.categoryBudgetsTotal > 0 || state.appBudgetMax > 0) item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
@@ -94,8 +97,8 @@ fun BudgetScreenContent(state: BudgetScreenState, modifier: Modifier = Modifier,
 
                 }
             }
-            if (state.budgets.isNotEmpty()) JvyPrimaryAction(stringResource(R.string.add_budget), add)
         }
+        JvyFloatingAdd("Budget", "Add budget", add, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding())
         ReorderModalSingleType(visible = state.reorderModalVisible, initialItems = state.budgets,
             dismiss = { onEvent(BudgetScreenEvent.OnReorderModalVisible(false)) },
             onReordered = { onEvent(BudgetScreenEvent.OnReorder(it)) }) { item -> item.budget.name }

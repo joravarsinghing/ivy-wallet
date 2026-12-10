@@ -45,7 +45,8 @@ internal fun calendarMonthRows(month: YearMonth, firstDay: DayOfWeek): List<List
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun JvyCalendarPickerContent(label: String, state: DatePickerState, onClose: () -> Unit, onConfirm: () -> Unit) {
+internal fun JvyCalendarPickerContent(label: String, state: DatePickerState, onClose: () -> Unit, onConfirm: () -> Unit,
+                                      onClear: (() -> Unit)? = null) {
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val month = YearMonth.from(calendarDateFromMillis(state.displayedMonthMillis))
     val chosen = state.selectedDateMillis?.let(::calendarDateFromMillis)
@@ -66,6 +67,9 @@ internal fun JvyCalendarPickerContent(label: String, state: DatePickerState, onC
     }, bodyPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
         Text(chosen?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)) ?: stringResource(R.string.jvy_picker_date_title),
             Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
+        if (onClear != null) JvyTextButton(onClear, Modifier.padding(horizontal = 16.dp)) {
+            Text(stringResource(R.string.jvy_clear_date))
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ state.displayedMonthMillis = calendarDateMillis(month.minusMonths(1).atDay(1)) },
                 enabled = month.minusMonths(1).year in state.yearRange) {

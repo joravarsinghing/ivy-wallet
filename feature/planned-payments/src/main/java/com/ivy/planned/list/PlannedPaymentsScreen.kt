@@ -1,5 +1,6 @@
 package com.ivy.planned.list
 
+import com.ivy.design.system.JvyFloatingAdd
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +31,6 @@ import com.ivy.design.l0_system.Purple
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.design.system.JvySubsectionScaffold
-import com.ivy.design.system.JvyPrimaryAction
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.datamodel.Account
 import com.ivy.legacy.datamodel.PlannedPaymentRule
@@ -77,8 +77,8 @@ internal fun BoxWithConstraintsScope.UI(
             HelpStrings.string.help_upcoming_example,
             HelpStrings.string.help_upcoming_why,
         )
-    }, footer = {
-        if (!empty || hasAdditionalPayments) JvyPrimaryAction(stringResource(R.string.add_payment), add)
+    }, floatingAction = {
+        JvyFloatingAdd("Payment", stringResource(R.string.add_payment), add)
     }) {
       PlannedPaymentsLazyColumn(
         Header = {
@@ -168,7 +168,6 @@ internal fun BoxWithConstraintsScope.UI(
             onEvent(PlannedPaymentsScreenEvent.OnRecurringPaymentsExpanded(it))
         },
         listState = rememberScrollPositionListState(key = "plannedPayments"),
-        onAdd = add,
     )
     }
 }

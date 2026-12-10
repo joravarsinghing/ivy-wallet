@@ -1,5 +1,8 @@
 package com.ivy.exchangerates
 
+import androidx.compose.foundation.layout.PaddingValues
+import com.ivy.design.system.JvyFloatingAddClearance
+import com.ivy.design.system.JvyFloatingAdd
 import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
@@ -73,14 +76,14 @@ internal fun BoxWithConstraintsScope.ExchangeRatesContent(
     }
 
     var addRateModalVisible by remember { mutableStateOf(false) }
-    com.ivy.design.system.JvySubsectionScaffold(stringResource(R.string.exchange_rates), { nav.back() }, footer = {
-        com.ivy.design.system.JvyPrimaryAction(stringResource(R.string.add_manual_exchange_rate), { addRateModalVisible = true })
+    com.ivy.design.system.JvySubsectionScaffold(stringResource(R.string.exchange_rates), { nav.back() }, floatingAction = {
+        JvyFloatingAdd("Manual rate", stringResource(R.string.add_manual_exchange_rate), { addRateModalVisible = true })
     }) {
       ColumnRoot(statusBarPadding = false, navigationBarsPadding = false) {
         SpacerVer(height = 16.dp)
         SearchField(onSearch = { onEvent(RatesEvent.Search(it)) })
         SpacerVer(height = 4.dp)
-        LazyColumn(Modifier.weight(1f)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = JvyFloatingAddClearance)) {
             item(key = "freshness", contentType = "status") {
                 androidx.compose.material3.Surface(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
                     shape = com.ivy.design.system.JvyShapes.Card, color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant) {
@@ -218,18 +221,18 @@ private fun Preview(theme: Theme = Theme.LIGHT) {
                     RateUi("BGN", "EUR", 1.96),
                 ),
                 automatic = persistentListOf(
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
+                    RateUi("BGN", "GBP", 2.3),
+                    RateUi("BGN", "CHF", 2.1),
+                    RateUi("BGN", "JPY", 0.012),
+                    RateUi("BGN", "CAD", 1.3),
+                    RateUi("BGN", "AUD", 1.2),
+                    RateUi("BGN", "NZD", 1.1),
+                    RateUi("BGN", "AED", 0.49),
+                    RateUi("BGN", "INR", 0.02),
+                    RateUi("BGN", "SGD", 1.33),
+                    RateUi("BGN", "HKD", 0.23),
+                    RateUi("BGN", "SEK", 0.17),
+                    RateUi("BGN", "NOK", 0.16),
                 )
             ),
             onEvent = {}

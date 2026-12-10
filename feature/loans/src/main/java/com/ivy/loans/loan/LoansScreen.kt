@@ -1,5 +1,6 @@
 package com.ivy.loans.loan
 
+import androidx.compose.foundation.layout.imePadding
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -152,7 +153,7 @@ fun LoanPlanningContent(state: LoanScreenState, modifier: Modifier = Modifier, o
                 com.ivy.design.system.JvyTextButton({ onEvent(LoanScreenEvent.Retry) }) { Text("Try again") }
             }
         }
-        LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(vertical = 16.dp),
+        LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(top = JvySpacing.Group, bottom = JvyFloatingAddClearance),
             verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
             if (state.totalOweAmount.isNotEmpty() || state.totalOwedAmount.isNotEmpty()) item {
                 Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
@@ -163,13 +164,13 @@ fun LoanPlanningContent(state: LoanScreenState, modifier: Modifier = Modifier, o
             if (loans.isEmpty()) item {
                 JvyEmptyState(if (state.selectedTab == LoanTab.PENDING) stringResource(R.string.no_loans) else "No completed loans yet",
                     "Keep track of money you borrowed or lent, and record repayments in one place.",
-                    Icons.Outlined.ReceiptLong, actionLabel = stringResource(R.string.add_loan), onAction = add)
+                    Icons.Outlined.ReceiptLong)
             }
             if (loans.isNotEmpty()) item(key = "loan-overview-chart", contentType = "chart") { LoanOverviewChart(loans) }
             items(loans, key = { it.loan.id }, contentType = { "loan" }) { item -> LoanItem(item) { onLoanClick(item) } }
         }
-        if (loans.isNotEmpty()) JvyPrimaryAction(stringResource(R.string.add_loan), add)
     }
+    JvyFloatingAdd("Loan", stringResource(R.string.add_loan), add, Modifier.align(Alignment.BottomEnd).imePadding())
     }
 }
 

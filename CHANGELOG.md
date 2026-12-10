@@ -4,6 +4,13 @@ Notable Jvy Wallet changes are recorded here. APK numbers identify successful
 builds; the milestones below were not all published as separate GitHub releases.
 The current distribution channel is **prerelease**, not device-certified stable.
 
+## 0.7.11 — 2026-12-10
+
+Android version code **243**.
+
+- The phone dock and add actions float above scrolling content. The dock
+  uses icons with theme-color selection, tooltips, and screen reader labels.
+
 ## 0.7.10 — 2026-12-10
 
 Android version code **242**.

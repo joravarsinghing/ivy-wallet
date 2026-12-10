@@ -1,5 +1,6 @@
 package com.ivy.networth
 
+import com.ivy.design.system.LocalJvyBottomOverlay
 import com.ivy.design.system.JvySpacing
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -157,7 +158,7 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
         val expanded = maxWidth >= 840.dp
         val wrapControls = largeText || maxWidth < 360.dp
         Row(Modifier.widthIn(max = 1280.dp).fillMaxSize().align(Alignment.TopCenter)) {
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(JvySpacing.PageGutter), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter, top = JvySpacing.PageGutter, bottom = JvySpacing.Section + LocalJvyBottomOverlay.current), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                 item(key = "heading", contentType = "heading") {
                     if (!embedded) com.ivy.design.system.JvyScreenHeader("Net worth", onBack,
                         "Your bigger financial picture", horizontalPadding = 0.dp, actions = headerActions)

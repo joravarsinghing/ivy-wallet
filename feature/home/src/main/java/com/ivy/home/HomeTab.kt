@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.design.system.LocalJvyBottomOverlay
 import com.ivy.design.system.JvySpacing
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -194,7 +195,7 @@ fun BoxWithConstraintsScope.HomeUi(
     }
 
     androidx.compose.material3.SnackbarHost(paymentFeedback,
-        Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = JvySpacing.Group))
+        Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = JvySpacing.Group + LocalJvyBottomOverlay.current))
 
     ChoosePeriodModal(
         modal = choosePeriodModal,
@@ -294,7 +295,7 @@ fun HomeLazyColumn(
             .fillMaxSize()
             .testTag("home_lazy_column"),
         state = listState,
-        contentPadding = PaddingValues(bottom = JvySpacing.Section),
+        contentPadding = PaddingValues(bottom = JvySpacing.Section + LocalJvyBottomOverlay.current),
     ) {
         item(key = "current_position", contentType = "header") {
             HomeCurrentHeader(name, baseData.baseCurrency, balance, hideBalance,

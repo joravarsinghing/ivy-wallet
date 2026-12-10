@@ -104,6 +104,7 @@ fun SettlementsScreen(route: SettlementsScreen) {
         onBack = back,
         backEnabled = !vm.busy || context == null,
         showBackAtRoot = kind != null || selected != null,
+        modifier = Modifier.padding(bottom = if (kind != null || selected != null) LocalJvyBottomOverlay.current else 0.dp),
         actions = {
             when {
                 kind == SettlementKind.SHARED_BILL -> JvySectionHelp(
@@ -226,7 +227,8 @@ fun SettlementsScreen(route: SettlementsScreen) {
                 }
             }
         }
-        SnackbarHost(snackbarHost, Modifier.align(Alignment.BottomCenter))
+        SnackbarHost(snackbarHost, Modifier.align(Alignment.BottomCenter).padding(bottom =
+            if (kind == null && selected == null) LocalJvyBottomOverlay.current else 0.dp))
     }
 }
 
@@ -276,7 +278,8 @@ internal fun SettlementList(
     } else listOf(null to filtered)
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(JvySpacing.PageGutter),
+        contentPadding = PaddingValues(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter,
+            top = JvySpacing.PageGutter, bottom = JvySpacing.Section + LocalJvyBottomOverlay.current),
         verticalArrangement = Arrangement.spacedBy(JvySpacing.Group),
     ) {
         item {

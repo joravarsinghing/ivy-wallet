@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.onSizeChanged
+import com.ivy.design.system.LocalJvyBottomOverlay
 import com.ivy.design.system.JvyBackButton
 import com.ivy.design.system.LocalJvyRootDestination
 import com.ivy.navigation.EmbeddedDestination
@@ -185,6 +187,25 @@ internal fun BoxWithConstraintsScope.MainShellLayout(
     val rail = mainNavigationRailWidth(maxWidth, fontScale)
     val selected = selectedMainTab(tab, destinations.map { it.tab })
     val floating = mainUsesFloatingDock(maxWidth, fontScale)
+    if (floating) {
+        var overlayHeight by remember { mutableStateOf(0) }
+        val clearance = with(LocalDensity.current) { overlayHeight.toDp() }
+        Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+            val usesListPadding = mainDestinationByTab.getValue(tab).screen == null ||
+                tab == MainTab.REIMBURSEMENTS || tab == MainTab.BILL_SPLITS
+            val insets = if (usesListPadding) Modifier else Modifier.padding(bottom = clearance)
+            BoxWithConstraints(Modifier.fillMaxSize().then(insets)) {
+                CompositionLocalProvider(LocalJvyBottomOverlay provides if (usesListPadding) clearance else 0.dp) {
+                    content()
+                }
+            }
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { overlayHeight = it.height }) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { action() }
+                MainNavigation(selected, selectTab, rail, destinations = destinations, floating = true)
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxSize().navigationBarsPadding()) {
         if (rail != 0.dp) MainNavigation(selected, selectTab, rail, destinations = destinations)
         Column(Modifier.weight(1f).fillMaxHeight()) {

@@ -1,5 +1,6 @@
 package com.ivy.main
 
+import com.ivy.design.system.LocalJvyBottomOverlay
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -60,7 +61,7 @@ internal fun MainToolsHubContent(
             "Planning" to planningDestinations,
             "App settings" to appDestinations,
         )
-        LazyColumn(Modifier.widthIn(max = 1200.dp).fillMaxSize().align(Alignment.TopCenter), contentPadding = PaddingValues(JvySpacing.PageGutter), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
+        LazyColumn(Modifier.widthIn(max = 1200.dp).fillMaxSize().align(Alignment.TopCenter), contentPadding = PaddingValues(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter, top = JvySpacing.PageGutter, bottom = JvySpacing.Section + LocalJvyBottomOverlay.current), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
             item(key = "heading", contentType = "heading") {
                 Text(if (planning) "Make a plan" else "More", style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(JvySpacing.Related))

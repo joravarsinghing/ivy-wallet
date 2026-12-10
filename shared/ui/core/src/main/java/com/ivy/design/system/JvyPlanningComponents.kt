@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.Dp
 /** Planning pages share one back location, action shape and restrained empty-state hierarchy. */
 val LocalJvyRootDestination = compositionLocalOf { false }
 
+val LocalJvyBottomOverlay = compositionLocalOf { 0.dp }
+
 @Composable
 // Preserve the established positional subtitle/backModifier API for callers.
 @Suppress("ComposeParameterOrder")

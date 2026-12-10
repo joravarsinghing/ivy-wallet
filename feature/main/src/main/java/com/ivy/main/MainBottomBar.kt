@@ -148,42 +148,42 @@ internal fun MainNavigation(
                 }
             }
         } else {
-            val items: @Composable RowScope.() -> Unit = {
-                destinations.forEach { item ->
-                    val itemContent: @Composable RowScope.() -> Unit = {
-                        NavigationBarItem(selected = tab == item.tab, onClick = { selectTab(item.tab) },
-                            icon = { Icon(item.icon, null) },
-                            label = {
-                                val labelModifier = Modifier.wrapContentWidth(unbounded = true)
-                                Text(item.label, if (floating) labelModifier.clearAndSetSemantics {} else labelModifier,
-                                    textAlign = TextAlign.Center)
-                            },
-                            alwaysShowLabel = !floating,
-                            modifier = Modifier.testTag("nav_${item.tab.name.lowercase()}")
-                                .then(if (floating) Modifier.semantics { contentDescription = item.editorLabel } else Modifier),
-                            colors = NavigationBarItemDefaults.colors(indicatorColor = selectedBackground,
-                                selectedIconColor = selectedForeground, selectedTextColor = scheme.onSurface))
-                    }
-                    if (floating) Box(Modifier.weight(1f).fillMaxHeight()) {
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                            tooltip = { PlainTooltip { Text(item.editorLabel) } },
-                            state = rememberTooltipState(),
-                        ) {
-                            Row(Modifier.fillMaxSize(), content = itemContent)
-                        }
-                    } else itemContent()
-                }
-            }
             if (floating) {
                 Surface(modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
                     shape = JvyShapes.Sheet, color = scheme.surface,
                     border = BorderStroke(1.dp, scheme.outlineVariant), shadowElevation = 2.dp) {
-                    NavigationBar(modifier = Modifier.height(mainBottomNavigationHeight(LocalDensity.current.fontScale)),
-                        containerColor = scheme.surface, windowInsets = WindowInsets(0, 0, 0, 0), content = items)
+                    Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                        destinations.forEach { item ->
+                            val active = tab == item.tab
+                            Box(Modifier.weight(1f).fillMaxHeight()) {
+                                TooltipBox(
+                                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                    tooltip = { PlainTooltip { Text(item.editorLabel) } },
+                                    state = rememberTooltipState(),
+                                ) {
+                                    Box(Modifier.fillMaxSize()
+                                        .selectable(active, role = Role.Tab, onClick = { selectTab(item.tab) })
+                                        .semantics { contentDescription = item.editorLabel }
+                                        .testTag("nav_${item.tab.name.lowercase()}"),
+                                        contentAlignment = Alignment.Center) {
+                                        Icon(item.icon, null, tint = if (active) scheme.primary else scheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             } else NavigationBar(modifier.fillMaxWidth().heightIn(min = mainBottomNavigationHeight(LocalDensity.current.fontScale)),
-                containerColor = scheme.surface, content = items)
+                containerColor = scheme.surface) {
+                destinations.forEach { item ->
+                    NavigationBarItem(selected = tab == item.tab, onClick = { selectTab(item.tab) },
+                        icon = { Icon(item.icon, null) },
+                        label = { Text(item.label, Modifier.wrapContentWidth(unbounded = true), textAlign = TextAlign.Center) },
+                        modifier = Modifier.testTag("nav_${item.tab.name.lowercase()}"),
+                        colors = NavigationBarItemDefaults.colors(indicatorColor = selectedBackground,
+                            selectedIconColor = selectedForeground, selectedTextColor = scheme.onSurface))
+                }
+            }
         }
     } else {
         Surface(modifier.width(railWidth).fillMaxHeight(), tonalElevation = 1.dp) {

@@ -160,10 +160,12 @@ root selection; leave Android's system Back gesture intact.
 
 Contextual tools menus (for example Net worth date, rates and CSV export) are allowed; they must not become another global app menu. Keep existing deep-link/screen entrypoints valid even when a redundant shortcut disappears.
 
-The root shell measures the action row and navigation before laying out
-screen content. Each screen supplies its normal list gutter. On phones at
-least 360dp wide, use the inset dock at standard text sizes. Narrow phones
-and large text retain a full-width bar, and wide screens use the rail.
+On phones at least 360dp wide at standard text sizes, the inset dock and add
+action float above scrolling content. The dock uses icon color to signal
+selection, with spoken labels and long-press tooltips. The root measures the
+overlays so lists can scroll their last item clear and editor footers stay
+reachable. Narrow phones and large text use a full-width bar, and wide
+screens use the rail.
 
 ### One subsection navigation contract
 

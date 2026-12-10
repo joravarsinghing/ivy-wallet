@@ -1,5 +1,6 @@
 package com.ivy.accounts
 
+import com.ivy.design.system.LocalJvyBottomOverlay
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -73,7 +74,7 @@ fun BoxWithConstraintsScope.AccountsContent(
     val largeText = LocalDensity.current.fontScale > 1.3f
     val columns = if (maxWidth >= 840.dp && !largeText) 2 else 1
     LazyColumn(modifier.widthIn(max = 1200.dp).fillMaxSize().align(Alignment.TopCenter).systemBarsPadding(), state = scroll,
-            contentPadding = PaddingValues(JvySpacing.PageGutter),
+            contentPadding = PaddingValues(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter, top = JvySpacing.PageGutter, bottom = JvySpacing.Section + LocalJvyBottomOverlay.current),
             verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
             item(key = "heading", contentType = "heading") {
                 Row(verticalAlignment = Alignment.CenterVertically) {

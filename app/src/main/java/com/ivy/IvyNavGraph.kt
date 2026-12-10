@@ -62,7 +62,7 @@ fun BoxWithConstraintsScope.IvyNavGraph(screen: Screen?) {
             // show nothing
         }
 
-        is MainScreen -> MainScreen(screen = screen)
+        is MainScreen -> MainScreen(screen = screen) { destination -> IvyNavGraph(destination) }
         is OnboardingScreen -> OnboardingScreen(screen = screen)
         is ExchangeRatesScreen -> ExchangeRatesScreen()
         is EditTransactionScreen -> EditTransactionScreen(screen = screen)

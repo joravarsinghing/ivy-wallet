@@ -4,7 +4,6 @@ import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -38,7 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ivy.navigation.screenScopedViewModel
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.stringRes
 import com.ivy.base.model.TransactionType
@@ -91,7 +90,7 @@ import com.ivy.reports.analytics.*
 fun BoxWithConstraintsScope.ReportScreen(
     screen: ReportScreen
 ) {
-    val viewModel: ReportViewModel = viewModel()
+    val viewModel: ReportViewModel = screenScopedViewModel()
     val state = viewModel.uiState()
     val nav = navigation()
     val entry = nav.currentEntryId
@@ -413,7 +412,7 @@ private fun NoFilterEmptyState(
     com.ivy.design.system.JvyEmptyState(
         title = stringResource(R.string.no_filter),
         description = stringResource(R.string.invalid_filter_warning),
-        icon = Icons.Outlined.FilterAlt,
+        icon = com.ivy.design.system.JvyFilterIcon,
         actionLabel = stringResource(R.string.set_filter),
         onAction = { setFilterOverlayVisible(true) },
     )
@@ -436,9 +435,7 @@ private fun Toolbar(
             HelpStrings.string.help_reports_why,
         )
         if (transactionActions) {
-            androidx.compose.material3.IconButton(onFilter) {
-                androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_filter_xs), stringResource(R.string.filter))
-            }
+            com.ivy.design.system.JvyFilterButton(onFilter)
             Box {
                 androidx.compose.material3.IconButton({ actions = true }) {
                     androidx.compose.material3.Icon(Icons.Outlined.MoreVert, stringResource(R.string.jvy_navigation_actions))

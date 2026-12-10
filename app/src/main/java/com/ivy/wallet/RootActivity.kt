@@ -106,7 +106,11 @@ class RootActivity : AppCompatActivity(), RootScreen {
             pendingNavigationState = savedInstanceState?.getStringArrayList("jvy.navigation.v1")
             if (pendingNavigationState != null) {
                 savedInstanceState?.getString("jvy.mainTab.v1")?.let { name ->
-                    runCatching { com.ivy.legacy.data.model.MainTab.valueOf(name) }.getOrNull()?.let(ivyContext::selectMainTab)
+                    val tabs = com.ivy.legacy.data.model.MainTab.entries
+                    val previous = savedInstanceState.getString("jvy.accountsReturnTab.v1")
+                    tabs.firstOrNull { it.name == name }?.let { active ->
+                        ivyContext.restoreMainTab(active, tabs.firstOrNull { it.name == previous })
+                    }
                 }
                 savedInstanceState?.getStringArrayList("jvy.period.v1")?.let(com.ivy.legacy.data.model.TimePeriodSavedState::decode)?.let { period ->
                     val localized = period.month?.let { com.ivy.legacy.data.model.Month.fromMonthValue(it.monthValue) }
@@ -257,6 +261,7 @@ class RootActivity : AppCompatActivity(), RootScreen {
             outState.putStringArrayList("jvy.navigation.v1", it)
         }
         outState.putString("jvy.mainTab.v1", ivyContext.mainTab.name)
+        outState.putString("jvy.accountsReturnTab.v1", ivyContext.accountsReturnTab?.name)
         com.ivy.legacy.data.model.TimePeriodSavedState.encode(ivyContext.selectedPeriod)?.let { outState.putStringArrayList("jvy.period.v1", it) }
         super.onSaveInstanceState(outState)
     }

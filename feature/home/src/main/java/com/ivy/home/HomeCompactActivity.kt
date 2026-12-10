@@ -1,6 +1,7 @@
 package com.ivy.home
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -157,9 +158,16 @@ internal fun CompactActivityRow(
 ) {
     val category = baseData.categories.firstOrNull { it.id.value == transaction.categoryId }
     val account = baseData.accounts.firstOrNull { it.id == transaction.accountId }
-    val color = category?.color?.value?.toComposeColor() ?: UI.colors.gray
-    val amountColor = if (transaction.type == TransactionType.INCOME)
-        com.ivy.design.system.JvyFinanceColors.asset() else UI.colors.pureInverse
+    val assignedColor = category?.color?.value ?: account?.color
+    val color = assignedColor?.toComposeColor()?.takeIf { it.alpha > 0f }
+        ?.compositeOver(UI.colors.medium) ?: UI.colors.gray
+    val amountColor = com.ivy.design.system.readableAccent(
+        when (transaction.type) {
+            TransactionType.INCOME -> com.ivy.design.system.JvyFinanceColors.asset()
+            TransactionType.EXPENSE -> com.ivy.design.system.JvyFinanceColors.debt()
+            TransactionType.TRANSFER -> UI.colors.pureInverse
+        }, UI.colors.medium, minimumContrast = 4.5f,
+    )
     val sign = when (transaction.type) {
         TransactionType.EXPENSE -> "-"
         TransactionType.INCOME -> "+"
@@ -186,8 +194,8 @@ internal fun CompactActivityRow(
             ) {
                 ItemIconSDefaultIcon(
                     modifier = Modifier.size(22.dp),
-                    iconName = category?.icon?.id,
-                    defaultIcon = R.drawable.ic_custom_category_s,
+                    iconName = if (category == null) account?.icon else category.icon?.id,
+                    defaultIcon = if (category == null && account != null) R.drawable.ic_custom_account_s else R.drawable.ic_custom_category_s,
                     tint = findContrastTextColor(color),
                 )
             }

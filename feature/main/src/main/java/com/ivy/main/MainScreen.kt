@@ -12,6 +12,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import com.ivy.design.system.JvyBackButton
+import com.ivy.design.system.LocalJvyRootDestination
+import com.ivy.navigation.EmbeddedDestination
+import com.ivy.navigation.Screen
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +46,7 @@ import com.ivy.wallet.ui.theme.modal.edit.AccountModalData
 @ExperimentalAnimationApi
 @ExperimentalFoundationApi
 @Composable
-fun BoxWithConstraintsScope.MainScreen(screen: MainScreen) {
+fun BoxWithConstraintsScope.MainScreen(screen: MainScreen, render: @Composable BoxWithConstraintsScope.(Screen) -> Unit) {
     val viewModel: MainViewModel = viewModel()
 
     val currency by viewModel.currency.observeAsState("")
@@ -51,8 +60,12 @@ fun BoxWithConstraintsScope.MainScreen(screen: MainScreen) {
     if (!modalsResolved) return
     UI(
         screen = screen,
-        tab = ivyContext.mainTab,
+        tab = restoredMainTab(ivyContext.mainTab, viewModel.navigationTabs),
         baseCurrency = currency,
+        tabs = viewModel.navigationTabs,
+        saveTabs = viewModel::saveNavigationTabs,
+        accountsReturnTab = viewModel.accountsReturnTab(),
+        render = render,
         selectTab = viewModel::selectTab,
         onCreateAccount = viewModel::createAccount,
         accountModalData = viewModel.accountModalData,
@@ -70,11 +83,17 @@ private fun BoxWithConstraintsScope.UI(
     baseCurrency: String,
 
     selectTab: (MainTab) -> Unit,
+    tabs: List<MainTab> = defaultMainTabs,
+    saveTabs: (List<MainTab>) -> Unit = {},
+    accountsReturnTab: MainTab = MainTab.MORE,
+    render: @Composable BoxWithConstraintsScope.(Screen) -> Unit = {},
     onCreateAccount: (CreateAccountData, (Result<Unit>) -> Unit) -> Unit,
     accountModalData: AccountModalData? = null,
     onAccountModalChange: (AccountModalData?, java.util.UUID?) -> Unit = { _, _ -> },
 ) {
     val savedTabs = rememberSaveableStateHolder()
+    var editNavigation by rememberSaveable { mutableStateOf(false) }
+    val nav = navigation()
     val rail = mainNavigationRailWidth(maxWidth, LocalDensity.current.fontScale)
     // Reserve real space for the rail. The previous overlaid rail obscured content
     // on folding/desktop windows rather than participating in layout.
@@ -82,19 +101,35 @@ private fun BoxWithConstraintsScope.UI(
         savedTabs.SaveableStateProvider(tab.name) {
             when (tab) {
                 MainTab.HOME -> HomeTab()
-                MainTab.ACCOUNTS -> AccountsTab()
+                MainTab.ACCOUNTS -> if (MainTab.ACCOUNTS in tabs) AccountsTab() else {
+                    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                        JvyBackButton({ selectTab(accountsReturnTab) })
+                        BoxWithConstraints(Modifier.weight(1f)) { AccountsTab() }
+                    }
+                }
                 MainTab.PLAN -> MainToolsHub(planning = true)
                 MainTab.NET_WORTH -> com.ivy.networth.NetWorthTab()
-                MainTab.MORE -> MainToolsHub(planning = false)
+                MainTab.MORE -> MainToolsHub(planning = false, onEditNavigation = { editNavigation = true },
+                    onAccounts = { selectTab(MainTab.ACCOUNTS) }, tabs = tabs)
+                else -> {
+                    val destination = checkNotNull(mainDestinationByTab.getValue(tab).screen)
+                    val bottom = if (rail == 0.dp) mainBottomNavigationHeight(LocalDensity.current.fontScale) else 0.dp
+                    val insets = if (rail == 0.dp) Modifier.padding(bottom = bottom).navigationBarsPadding() else Modifier
+                    BoxWithConstraints(insets.fillMaxSize()) {
+                        EmbeddedDestination(destination) {
+                            CompositionLocalProvider(LocalJvyRootDestination provides true) { render(destination) }
+                        }
+                    }
+                }
             }
         }
     }
 
 
-    val nav = navigation()
     BottomBar(
         tab = tab,
         selectTab = selectTab,
+        destinations = tabs.map(mainDestinationByTab::getValue),
 
         onAddIncome = {
             nav.navigateTo(
@@ -137,6 +172,8 @@ private fun BoxWithConstraintsScope.UI(
             ), null)
         }
     )
+
+    if (editNavigation) EditMainNavigation(tabs, { editNavigation = false }, saveTabs)
 
     AccountModal(
         modal = accountModalData,

@@ -563,6 +563,7 @@
     <string name="jvy_home_last_years">Last %1$d years</string>
     <string name="jvy_home_custom_dates">Custom dates</string>
     <string name="jvy_home_all_time">All time</string>
+    <string name="jvy_home_choose_period">Choose date range. Selected period: %1$s</string>
     <string name="jvy_home_showing_dates">Showing · %1$s</string>
     <string name="jvy_home_no_history">No recorded activity in this period.</string>
     <string name="jvy_home_previous_period">Previous results still shown: %1$s</string>
@@ -588,4 +589,9 @@
     <string name="jvy_restore_defaults">Restore defaults</string>
     <string name="jvy_show_home_card">Show %1$s</string>
     <string name="jvy_drag_reorder_item">Drag %1$s to reorder</string>
+    <string name="jvy_filters">Filters</string>
+    <plurals name="jvy_active_filters">
+        <item quantity="one">Filters, %d active</item>
+        <item quantity="other">Filters, %d active</item>
+    </plurals>
 </resources>

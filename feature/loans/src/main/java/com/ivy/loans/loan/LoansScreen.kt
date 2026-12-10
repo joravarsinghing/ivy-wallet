@@ -39,7 +39,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ivy.navigation.screenScopedViewModel
 import com.ivy.base.legacy.Theme
 import com.ivy.data.model.LoanType
 import com.ivy.design.l0_system.UI
@@ -70,7 +70,7 @@ import java.time.LocalDateTime
 
 @Composable
 fun BoxWithConstraintsScope.LoansScreen(screen: LoansScreen) {
-    val viewModel: LoanViewModel = viewModel()
+    val viewModel: LoanViewModel = screenScopedViewModel()
     val state = viewModel.uiState()
     val resolved = com.ivy.legacy.ui.restoreEditorDescriptor("loan-editor", viewModel.modalRestorationReady, viewModel::saveModal, viewModel::restoreModal)
     if (!resolved) {

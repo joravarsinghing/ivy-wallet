@@ -2,6 +2,7 @@ package com.ivy.accounts
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import com.ivy.design.system.readableAccent
 import org.junit.Assert.*
 import org.junit.Test
 import java.math.BigDecimal
@@ -21,13 +22,15 @@ class AccountPresentationTest {
     }
     @Test fun `account icons stay visible without changing readable user colors`() {
         val green = Color(0xFF176C50)
-        assertEquals(green, accountAccent(green, Color.White))
+        assertEquals(green, readableAccent(green, Color.White))
         listOf(Color.White, Color(0xFF1C1C21), Color.Black).forEach { surface ->
             listOf(green, Color.White, Color.Black, Color.Transparent, Color.Yellow).forEach { chosen ->
-                val ink = accountAccent(chosen, surface)
-                val contrast = (maxOf(ink.luminance(), surface.luminance()) + .05f) /
-                    (minOf(ink.luminance(), surface.luminance()) + .05f)
-                assertTrue("Icon contrast $contrast", contrast >= 3f)
+                listOf(3f, 4.5f).forEach { minimum ->
+                    val ink = readableAccent(chosen, surface, minimumContrast = minimum)
+                    val contrast = (maxOf(ink.luminance(), surface.luminance()) + .05f) /
+                        (minOf(ink.luminance(), surface.luminance()) + .05f)
+                    assertTrue("Accent contrast $contrast should reach $minimum", contrast >= minimum)
+                }
             }
         }
     }

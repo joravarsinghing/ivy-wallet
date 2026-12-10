@@ -122,14 +122,12 @@ internal fun SearchUi(
         androidx.compose.foundation.layout.Row(
             Modifier.fillMaxWidth().padding(horizontal = com.ivy.design.system.JvySpacing.Group),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.ivy.design.system.JvySpacing.Related),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             com.ivy.design.system.JvyOutlinedButton({ filtersOpen = true }, Modifier.weight(1f)) {
                 androidx.compose.material3.Text(uiState.filters.dateLabel)
             }
-            com.ivy.design.system.JvyOutlinedButton({ filtersOpen = true }) {
-                val count = uiState.filters.count
-                androidx.compose.material3.Text(if (count == 0) "Filters" else "Filters ($count)")
-            }
+            com.ivy.design.system.JvyFilterButton({ filtersOpen = true }, activeCount = uiState.filters.count, outlined = true)
         }
         if (filtersOpen) TransactionFilterDialog(uiState, { filtersOpen = false }) {
             onEvent(SearchEvent.Filter(it))

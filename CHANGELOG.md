@@ -4,6 +4,16 @@ Notable Jvy Wallet changes are recorded here. APK numbers identify successful
 builds; the milestones below were not all published as separate GitHub releases.
 The current distribution channel is **prerelease**, not device-certified stable.
 
+## 0.7.9 — 2026-12-10
+
+Android version code **241**.
+
+- Added editable navigation for the bottom bar and rail. Home and More can
+  move, and More keeps features available when their shortcuts are removed.
+- Used assigned account colors and distinct income and expense accents on Home.
+- Moved the Home date picker alongside the range presets.
+- Unified the sliders filter icon and spaced removable transaction filter chips.
+
 ## 0.7.8 — 2026-12-09
 
 Android version code **240**.

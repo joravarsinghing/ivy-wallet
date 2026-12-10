@@ -74,8 +74,7 @@ charcoal surface so cards remain distinguishable. Retain the separate option
 pending a side-by-side low-light review on the S22 Ultra.
 
 Home cash-flow summaries and the Accounts wallet total use `surfaceVariant`
-with `onSurface`. Use `secondary` for the income amount and the neutral
-foreground for the expense amount. Retain labels so color is optional to
+with `onSurface`. Use `secondary` for income and `tertiary` for expenses, adjusted for text contrast on the card. Use assigned colors in the Home account summary badges. Retain labels so color is optional to
 understanding the figures.
 
 Home date controls use one compact chooser, one horizontally scrollable row of
@@ -138,19 +137,18 @@ repair its displayed contrast.
 
 ## Navigation: one owner per destination
 
-Primary navigation is **Home · Accounts · Plan · Net worth · More**. Use a bottom bar on narrow windows and a rail on wider ones. Do not add a second global dropdown containing the same destinations.
+The default navigation is **Home · Accounts · Plan · Net worth · More**. Home and More are required and movable. Edit navigation in More lets users pick and reorder up to three additional destinations. The same saved layout drives the bar and rail. Use a bottom bar on narrow windows and a rail on wider ones. Do not add a second global dropdown containing the same destinations.
 
-Root sections change through the visible bar/rail, not page-wide horizontal
-swipes. Do not restore the legacy Home ↔ Accounts swipe shortcut or add an
+Root sections change through the visible bar or rail and the More directory. Keep page-wide horizontal swipes out of root selection. Do not restore the legacy Home ↔ Accounts swipe shortcut or add an
 invisible five-page pager. Keep vertical page scrolling and control-local
 horizontal gestures (such as the month button and chip rows) independent of
 root selection; leave Android's system Back gesture intact.
 
 - **Home:** current position, activity and useful insights. Header search is a shortcut, not another menu.
 - **Accounts:** everyday account management, wallet totals, balance, reserved and available money. No net-worth card or wealth calculator here. A wallet balance is explicitly not net worth.
-- **Plan:** budgets, upcoming payments, goals and loans.
-- **Net worth:** the bigger picture, owned items, debts, progress, valuation details and its own contextual tools. This is its only primary home; do not duplicate it in More.
-- **More:** reports, search, categories, Security and Settings. Settings owns appearance, wallet currency, sharing and app information. Search in More remains discoverable even when the Home shortcut is not visible.
+- **Plan:** budgets, upcoming payments, splits, reimbursements, goals and loans.
+- **Net worth:** the bigger picture, owned items, debts, progress, valuation details and its own contextual tools. Its directory entry opens the same feature.
+- **More:** the directory for Money, Planning, and App settings. Keep each listed feature reachable when its tab is removed. Settings owns appearance, wallet currency, sharing and app information.
 
 Contextual tools menus (for example Net worth date, rates and CSV export) are allowed; they must not become another global app menu. Keep existing deep-link/screen entrypoints valid even when a redundant shortcut disappears.
 
@@ -158,7 +156,7 @@ Contextual tools menus (for example Net worth date, rates and CSV export) are al
 
 - Full-page subsections use **top-left Back** in LTR (top-start with a mirrored arrow in RTL), never a bottom-left arrow/X or text-only Back. Use `JvySubsectionScaffold` for new pages, or `JvyScreenHeader` / `JvyTopAppBar` within an existing shell. Specialized colored statistic/editor headers may use `JvyBackButton` with the existing contrast tint, not a different navigation glyph.
 - Back remains a 48dp target with a localized accessible label. The shared control only invokes the supplied callback; it does not decide whether to discard, save, dismiss a modal, pop a substep or return through the stack. Retain the existing destination's handler.
-- Root Home/Accounts/Plan/Net worth/More retain the bottom bar/rail and have no artificial Back. The initial welcome/unlock/root legal surfaces do not invent a previous page. Onboarding/import substeps use the same subsection header; an active import shows disabled Back and retains its non-interruptible write guard.
+- Pinned root destinations retain the bottom bar or rail and have no artificial Back. The initial welcome/unlock/root legal surfaces do not invent a previous page. Onboarding/import substeps use the same subsection header; an active import shows disabled Back and retains its non-interruptible write guard.
 - Real dialogs/sheets use Close/Cancel, not page Back. Shared and legacy modal hosts put Close at the top-right, outside the scrolling body; keep their current dismissal, keyboard and save semantics. Report filters follow this modal rule. Native confirmation dialogs may retain their standard Cancel action.
 - A bottom area owns task actions only. Keep it in layout flow above system/keyboard insets; no second exit control, fading bottom navigation line or magic spacer to conceal overlap. An empty page has one contextual Add action, while populated management lists may have one footer Add action.
 - Transaction/planned editors use the shared page heading and labelled Actions

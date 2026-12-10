@@ -43,6 +43,22 @@ class NavigationSavedStateTest {
         assertTrue(nav.restoreState(legacy))
         assertEquals(SettlementsScreen(recordId = recordId), nav.currentScreen)
     }
+    @Test fun `pinned view model stores survive child navigation and are discarded with their root entry`() {
+        val nav = Navigation().apply { navigateTo(MainScreen) }
+        val root = requireNotNull(nav.currentEntryId)
+        val stores = EmbeddedViewModelStores()
+        val budget = stores.get(root, BudgetScreen)
+        val reports = stores.get(root, ReportScreen)
+        assertNotSame(budget, reports)
+
+        nav.navigateTo(ReportScreen)
+        stores.retain(nav::retainsEntry)
+        assertSame(budget, stores.get(root, BudgetScreen))
+        nav.resetBackStack()
+        stores.retain(nav::retainsEntry)
+        assertNotSame(budget, stores.get(root, BudgetScreen))
+    }
+
     private fun roundTrip(screen: Screen): Screen {
         val nav = Navigation().apply { navigateTo(screen) }
         val restored = Navigation()

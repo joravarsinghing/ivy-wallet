@@ -1,6 +1,7 @@
 package com.ivy.main
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -34,10 +35,21 @@ class MainViewModel @Inject constructor(
     private val _currency = MutableLiveData<String>()
     val currency = _currency.asLiveData()
 
+    internal var navigationTabs by mutableStateOf(readMainTabs(sharedPrefs.getString("jvy_navigation_tabs", null)))
+        private set
+
+    internal fun saveNavigationTabs(tabs: List<MainTab>) {
+        require(validMainTabs(tabs))
+        navigationTabs = tabs.toList()
+        sharedPrefs.putString("jvy_navigation_tabs", tabs.joinToString(",") { it.name })
+        if (ivyContext.mainTab !in tabs) selectTab(MainTab.MORE)
+    }
+
     fun start(screen: MainScreen) {
         nav.onBackPressed[screen] = {
             if (ivyContext.mainTab != MainTab.HOME) {
-                ivyContext.selectMainTab(MainTab.HOME)
+                ivyContext.selectMainTab(if (ivyContext.mainTab == MainTab.ACCOUNTS && MainTab.ACCOUNTS !in navigationTabs)
+                    accountsReturnTab() else MainTab.HOME)
                 true
             } else {
                 // Exiting (the backstack will close the app)
@@ -62,6 +74,9 @@ class MainViewModel @Inject constructor(
             TestIdlingResource.decrement()
         }
     }
+
+    internal fun accountsReturnTab(): MainTab =
+        ivyContext.accountsReturnTab?.takeIf { it != MainTab.ACCOUNTS && it in navigationTabs } ?: MainTab.MORE
 
     fun selectTab(tab: MainTab) {
         ivyContext.selectMainTab(tab)

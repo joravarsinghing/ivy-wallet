@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -17,22 +18,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 
 /** Planning pages share one back location, action shape and restrained empty-state hierarchy. */
+val LocalJvyRootDestination = compositionLocalOf { false }
+
 @Composable
 // Preserve the established positional subtitle/backModifier API for callers.
 @Suppress("ComposeParameterOrder")
 fun JvyScreenHeader(title: String, onBack: (() -> Unit)?, subtitle: String? = null, backModifier: Modifier = Modifier,
                     horizontalPadding: Dp = JvySpacing.PageGutter,
                     backEnabled: Boolean = true,
+                    showBackAtRoot: Boolean = false,
                     actions: @Composable RowScope.() -> Unit = {}) {
-    val largeText = LocalDensity.current.fontScale > 1.3f && onBack != null
+    val back = onBack.takeUnless { LocalJvyRootDestination.current && !showBackAtRoot }
+    val largeText = LocalDensity.current.fontScale > 1.3f && back != null
     // Paint the full header, including its gutters, when pinned above scrolling content.
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
         .padding(horizontal = horizontalPadding, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) JvyBackButton(onBack, backModifier,
+            if (back != null) JvyBackButton(back, backModifier,
                 tint = MaterialTheme.colorScheme.onBackground, enabled = backEnabled)
             if (largeText) Spacer(Modifier.weight(1f)) else {
-                if (onBack != null) Spacer(Modifier.width(8.dp))
+                if (back != null) Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, style = JvyTypography.PageTitle, color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.semantics { heading() })

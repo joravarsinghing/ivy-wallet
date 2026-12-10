@@ -25,16 +25,26 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ivy.legacy.data.model.MainTab
+import com.ivy.navigation.*
 import kotlin.math.abs
 import com.ivy.design.system.JvyLogo
 
-internal data class MainDestination(val tab: MainTab, val label: String, val icon: ImageVector)
+internal data class MainDestination(val tab: MainTab, val label: String, val icon: ImageVector, val screen: Screen? = null)
 internal val mainDestinations = listOf(
     MainDestination(MainTab.HOME, "Home", Icons.Outlined.Home),
     MainDestination(MainTab.ACCOUNTS, "Accounts", Icons.Outlined.AccountBalanceWallet),
     MainDestination(MainTab.PLAN, "Plan", Icons.Outlined.CalendarMonth),
     MainDestination(MainTab.NET_WORTH, "Net worth", Icons.Outlined.AccountBalance),
     MainDestination(MainTab.MORE, "More", Icons.Outlined.GridView),
+    MainDestination(MainTab.BUDGETS, "Budgets", Icons.Outlined.Tune, BudgetScreen),
+    MainDestination(MainTab.TRANSACTIONS, "Activity", Icons.Outlined.Receipt, TransactionsScreen(allTransactions = true)),
+    MainDestination(MainTab.PLANNED_PAYMENTS, "Upcoming", Icons.Outlined.EventNote, PlannedPaymentsScreen),
+    MainDestination(MainTab.BILL_SPLITS, "Splits", Icons.Outlined.Group, SettlementsScreen(workspace = SettlementWorkspace.SPLITS)),
+    MainDestination(MainTab.REIMBURSEMENTS, "Claims", Icons.Outlined.ReceiptLong, SettlementsScreen(workspace = SettlementWorkspace.REIMBURSEMENTS)),
+    MainDestination(MainTab.GOALS, "Goals", Icons.Outlined.Flag, GoalsScreen),
+    MainDestination(MainTab.LOANS, "Loans", Icons.Outlined.Handshake, LoansScreen),
+    MainDestination(MainTab.REPORTS, "Reports", Icons.Outlined.BarChart, ReportScreen),
+    MainDestination(MainTab.CATEGORIES, "Categories", Icons.Outlined.Category, CategoriesScreen),
 )
 
 internal fun mainNavigationRailWidth(width: Dp, fontScale: Float = 1f): Dp = when {
@@ -47,16 +57,18 @@ internal fun mainBottomNavigationHeight(fontScale: Float): Dp = if (fontScale > 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BoxWithConstraintsScope.BottomBar(
+internal fun BoxWithConstraintsScope.BottomBar(
     tab: MainTab, selectTab: (MainTab) -> Unit,
     onAddIncome: () -> Unit, onAddExpense: () -> Unit,
     onAddTransfer: () -> Unit, onAddPlannedPayment: () -> Unit,
     showAddAccountModal: () -> Unit,
+    destinations: List<MainDestination>,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val rail = mainNavigationRailWidth(maxWidth, LocalDensity.current.fontScale)
     val bottomHeight = mainBottomNavigationHeight(LocalDensity.current.fontScale)
-    MainNavigation(tab, selectTab, rail, Modifier.align(if (rail == 0.dp) Alignment.BottomCenter else Alignment.CenterStart))
+    MainNavigation(selectedMainTab(tab, destinations.map { it.tab }), selectTab, rail,
+        Modifier.align(if (rail == 0.dp) Alignment.BottomCenter else Alignment.CenterStart), destinations)
     val expense by rememberUpdatedState(onAddExpense)
     val income by rememberUpdatedState(onAddIncome)
     val transfer by rememberUpdatedState(onAddTransfer)
@@ -102,7 +114,10 @@ fun BoxWithConstraintsScope.BottomBar(
 }
 
 @Composable
-internal fun MainNavigation(tab: MainTab, selectTab: (MainTab) -> Unit, railWidth: Dp, modifier: Modifier = Modifier) {
+internal fun MainNavigation(
+    tab: MainTab, selectTab: (MainTab) -> Unit, railWidth: Dp, modifier: Modifier = Modifier,
+    destinations: List<MainDestination> = defaultMainTabs.map(mainDestinationByTab::getValue),
+) {
     val scheme = MaterialTheme.colorScheme
     val customAccent = com.ivy.design.system.LocalJvyAccent.current != null
     val selectedBackground = if (customAccent) scheme.primaryContainer else scheme.primary.copy(alpha = 0.12f)
@@ -114,7 +129,7 @@ internal fun MainNavigation(tab: MainTab, selectTab: (MainTab) -> Unit, railWidt
             // font sizes. All five targets remain visible and have spoken labels.
             Surface(modifier.fillMaxWidth(), tonalElevation = 1.dp) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min = 112.dp), verticalAlignment = Alignment.CenterVertically) {
-                    mainDestinations.forEach { item ->
+                    destinations.forEach { item ->
                         val active = tab == item.tab
                         Column(Modifier.then(if (active) Modifier.weight(1f) else Modifier.width(48.dp)).heightIn(min = 104.dp)
                             .selectable(selected = active, role = Role.Tab, onClick = { selectTab(item.tab) })
@@ -127,7 +142,7 @@ internal fun MainNavigation(tab: MainTab, selectTab: (MainTab) -> Unit, railWidt
                 }
             }
         } else NavigationBar(modifier.fillMaxWidth().heightIn(min = 80.dp), containerColor = MaterialTheme.colorScheme.surface) {
-            mainDestinations.forEach { item ->
+            destinations.forEach { item ->
                 NavigationBarItem(selected = tab == item.tab, onClick = { selectTab(item.tab) },
                     // Material's inner padding otherwise breaks "Accounts" into letters
                     // on 320dp phones. Labels can use the whole destination slot.
@@ -141,7 +156,7 @@ internal fun MainNavigation(tab: MainTab, selectTab: (MainTab) -> Unit, railWidt
                 verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 JvyLogo(Modifier.padding(vertical = 12.dp).size(44.dp))
                 if (railWidth >= 200.dp) Text("Jvy Wallet", style = MaterialTheme.typography.titleMedium)
-                mainDestinations.forEach { item ->
+                destinations.forEach { item ->
                     Surface(onClick = { selectTab(item.tab) }, shape = MaterialTheme.shapes.large,
                         color = if (tab == item.tab) selectedBackground else scheme.surface,
                         contentColor = if (tab == item.tab) selectedForeground else scheme.onSurface,

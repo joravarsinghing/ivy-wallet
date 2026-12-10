@@ -47,20 +47,21 @@ class HomeDateScopePaparazziTest(@TestParameter window: JvyPreviewWindow) : JvyA
 
     @Test fun `account summary uses current native balances and respects privacy`() {
         val fixture = listOf("Bank" to "AED", "Travel" to "EUR", "Cash" to "AED", "Savings" to "AED")
-            .map { (name, currency) ->
+            .mapIndexed { index, (name, currency) ->
+                val colors = listOf(0xFFE56764, 0xFF2563EB, 0xFF16A34A, 0xFFE5BD47)
                 com.ivy.wallet.domain.action.account.CalcAccBalanceAct.Output(
                     com.ivy.data.model.Account(
                         id = com.ivy.data.model.AccountId(java.util.UUID.randomUUID()),
                         name = com.ivy.data.model.primitive.NotBlankTrimmedString.unsafe(name),
                         asset = checkNotNull(com.ivy.data.model.primitive.AssetCode.from(currency).getOrNull()),
-                        color = com.ivy.data.model.primitive.ColorInt(0), icon = null,
+                        color = com.ivy.data.model.primitive.ColorInt(colors[index].toInt()), icon = null,
                         includeInBalance = true, orderNum = 0.0,
                     ), BigDecimal("725.00"),
                 )
             }
         var labels = emptyList<String>()
         render {
-            IvyWalletPreview(if (window.dark) Theme.DARK else Theme.LIGHT) {
+            IvyWalletPreview(if (window.amoled) Theme.AMOLED_DARK else if (window.dark) Theme.DARK else Theme.LIGHT) {
                 val view = LocalView.current
                 Column(Modifier.drawWithContent {
                     drawContent()

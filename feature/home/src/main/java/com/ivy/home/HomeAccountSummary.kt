@@ -1,6 +1,10 @@
 package com.ivy.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,10 +30,11 @@ internal fun HomeAccountSummary(accounts: List<CalcAccBalanceAct.Output>, hidden
     val nav = navigation()
     var expanded by rememberSaveable { mutableStateOf(false) }
     val visible = if (expanded) accounts else accounts.take(3)
+    val surface = MaterialTheme.colorScheme.surfaceVariant
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = 8.dp),
         shape = JvyShapes.Card,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = surface,
     ) {
         Column {
             Text(stringResource(R.string.jvy_home_account_summary),
@@ -40,6 +45,9 @@ internal fun HomeAccountSummary(accounts: List<CalcAccBalanceAct.Output>, hidden
                 val amount = if (hidden) FinancialVisibility.REDACTED else financialText(
                     formatDecimalMoney(balance, currency, maxOf(2, IvyCurrency.getDecimalPlaces(currency)))
                 )
+                val assigned = Color(account.color.value)
+                val accent = if (assigned.alpha > 0f) assigned else MaterialTheme.colorScheme.onSurfaceVariant
+                val badge = accent.copy(alpha = 0.18f * accent.alpha).compositeOver(surface)
                 val stacked = LocalDensity.current.fontScale > 1.3f || amount.length > 20
                 Row(
                     Modifier.fillMaxWidth().clickable {
@@ -49,8 +57,10 @@ internal fun HomeAccountSummary(accounts: List<CalcAccBalanceAct.Output>, hidden
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ItemIconSDefaultIcon(iconName = account.icon?.id, defaultIcon = R.drawable.ic_custom_account_s,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Box(Modifier.size(30.dp).background(badge, CircleShape), contentAlignment = Alignment.Center) {
+                        ItemIconSDefaultIcon(iconName = account.icon?.id, defaultIcon = R.drawable.ic_custom_account_s,
+                            tint = readableAccent(accent, badge))
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(account.name.value, style = MaterialTheme.typography.titleSmall)
                         if (stacked) Text(amount, style = JvyTypography.AmountSmall)

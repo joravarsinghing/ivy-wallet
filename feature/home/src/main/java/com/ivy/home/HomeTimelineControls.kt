@@ -2,6 +2,8 @@ package com.ivy.home
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -79,22 +81,33 @@ internal fun HomeTimelineControls(selection: HomePeriodSelection, applied: HomeP
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).testTag("home_period_controls"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        JvyTextButton(openChooser, Modifier.testTag("home_period_chooser")) {
-            Icon(Icons.Outlined.CalendarMonth, null)
-            Spacer(Modifier.width(8.dp))
-            Text(homePeriodLabel(selection))
-        }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            homeQuickPeriods.forEach { choice ->
-                val accessibleLabel = homePeriodLabel(choice)
-                FilterChip(selection == choice, { select(choice) }, label = { Text(when (choice) {
-                    HomePeriodSelection.CurrentCycle -> homePeriodLabel(choice)
-                    is HomePeriodSelection.Rolling -> "${choice.count}${if (choice.unit == IntervalType.DAY) "d" else "m"}"
-                    else -> homePeriodLabel(choice)
-                }) },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("home_period_${choice.encode()}").semantics { contentDescription = accessibleLabel }, shape = JvyShapes.Control,
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                homeQuickPeriods.forEach { choice ->
+                    val accessibleLabel = homePeriodLabel(choice)
+                    FilterChip(selection == choice, { select(choice) }, label = { Text(when (choice) {
+                        HomePeriodSelection.CurrentCycle -> homePeriodLabel(choice)
+                        is HomePeriodSelection.Rolling -> "${choice.count}${if (choice.unit == IntervalType.DAY) "d" else "m"}"
+                        else -> homePeriodLabel(choice)
+                    }) },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("home_period_${choice.encode()}").semantics { contentDescription = accessibleLabel }, shape = JvyShapes.Control,
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer))
+                }
+            }
+            OutlinedIconButton(
+                onClick = openChooser,
+                modifier = Modifier.size(JvySpacing.TouchTarget).testTag("home_period_chooser"),
+                shape = JvyShapes.Control,
+                colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+            ) {
+                Icon(Icons.Outlined.CalendarMonth,
+                    stringResource(R.string.jvy_home_choose_period, homePeriodLabel(selection)))
             }
         }
         Text(window?.let { stringResource(R.string.jvy_home_showing_dates, it.displayLabel()) }
@@ -122,18 +135,24 @@ internal fun HomePeriodSummary(stats: IncomeExpensePair, currency: String, hidde
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(TransactionType.INCOME to stats.income, TransactionType.EXPENSE to stats.expense).forEach { (type, amount) ->
             val incoming = type == TransactionType.INCOME
+            val surface = MaterialTheme.colorScheme.surfaceVariant
+            val accent = readableAccent(if (incoming) JvyFinanceColors.asset() else JvyFinanceColors.debt(),
+                surface, minimumContrast = 4.5f)
             Card(onClick = { if (hidden) reveal() else window?.let { nav.navigateTo(PieChartStatisticScreen(type = type,
                 dateRange = it.navigationRange(converter), cashFlowOnly = true)) } }, enabled = window != null,
                 modifier = Modifier.widthIn(min = minWidth).weight(1f).testTag(if (type == TransactionType.INCOME) "home_card_income" else "home_card_expense"),
                 shape = JvyShapes.Card, colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    containerColor = surface,
                     contentColor = MaterialTheme.colorScheme.onSurface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(if (type == TransactionType.INCOME) R.string.income else R.string.expenses), style = MaterialTheme.typography.titleSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                        Box(Modifier.size(8.dp).background(accent, CircleShape))
+                        Text(stringResource(if (incoming) R.string.income else R.string.expenses), style = MaterialTheme.typography.titleSmall)
+                    }
                     Text(
                         if (hidden) "••••" else financialText(formatDecimalMoney(amount, currency)),
                         style = JvyTypography.AmountSmall,
-                        color = if (incoming) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                        color = accent,
                     )
                 }
             }

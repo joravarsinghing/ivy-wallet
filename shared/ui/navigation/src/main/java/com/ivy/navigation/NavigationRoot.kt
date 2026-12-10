@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import java.util.UUID
 import androidx.compose.runtime.compositionLocalOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -32,6 +34,8 @@ fun NavigationRoot(
         val stores: NavigationViewModelStores? = if (owner != null) {
             viewModel(viewModelStoreOwner = owner)
         } else null
+        val embeddedStores: EmbeddedViewModelStores? = if (owner != null) viewModel(viewModelStoreOwner = owner) else null
+        SideEffect { embeddedStores?.retain(navigation::retainsEntry) }
         val context = LocalContext.current
         val currentScreen = navigation.currentScreen
         DisposableEffect(navigation.currentScreen) {
@@ -47,6 +51,33 @@ fun NavigationRoot(
 @Composable
 fun navigation(): Navigation {
     return LocalNavigation.current
+}
+
+@PublishedApi
+internal val LocalEmbeddedViewModelStore = compositionLocalOf<ViewModelStore?> { null }
+
+@Composable
+fun EmbeddedDestination(screen: Screen, content: @Composable () -> Unit) {
+    val stores: EmbeddedViewModelStores = viewModel()
+    val ownerEntry = requireNotNull(navigation().currentEntryId)
+    val store = remember(stores, ownerEntry, screen) { stores.get(ownerEntry, screen) }
+    CompositionLocalProvider(LocalEmbeddedViewModelStore provides store, content = content)
+}
+
+internal class EmbeddedViewModelStores : ViewModel() {
+    private val stores = mutableMapOf<Pair<UUID, Screen>, ViewModelStore>()
+
+    fun get(entry: UUID, screen: Screen): ViewModelStore =
+        stores.getOrPut(entry to screen) { ViewModelStore() }
+
+    fun retain(isRetained: (UUID) -> Boolean) {
+        stores.keys.filterNot { isRetained(it.first) }.forEach { stores.remove(it)?.clear() }
+    }
+
+    override fun onCleared() {
+        stores.values.forEach { it.clear() }
+        stores.clear()
+    }
 }
 
 /**
@@ -66,7 +97,8 @@ inline fun <reified T : ViewModel> screenScopedViewModel(
     val selectedFactory = factory ?: (viewModelStoreOwner as? HasDefaultViewModelProviderFactory)?.defaultViewModelProviderFactory
         ?: ViewModelProvider.NewInstanceFactory()
     val extras = (viewModelStoreOwner as? HasDefaultViewModelProviderFactory)?.defaultViewModelCreationExtras ?: CreationExtras.Empty
-    val store = if (screen?.isLegacy == false) stores.forScreen(screen) else viewModelStoreOwner.viewModelStore
+    val store = LocalEmbeddedViewModelStore.current
+        ?: if (screen?.isLegacy == false) stores.forScreen(screen) else viewModelStoreOwner.viewModelStore
     val viewModelProvider = remember(store, selectedFactory) { ViewModelProvider(store, selectedFactory, extras) }
     return viewModelProvider[T::class.java]
 }

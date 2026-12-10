@@ -16,10 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -140,7 +137,7 @@ internal fun AccountCardContent(data: AccountData, baseCurrency: String, compact
     val pressed by interaction.collectIsPressedAsState()
     // Compose's duration scale respects Android's reduced/disabled animation setting.
     val scale = animateFloatAsState(if (pressed) JvyMotion.PressedScale else 1f, tween(JvyMotion.FeedbackMillis), label = "Account press")
-    val accent = accountAccent(data.account.color.value.toComposeColor(), MaterialTheme.colorScheme.surface)
+    val accent = com.ivy.design.system.readableAccent(data.account.color.value.toComposeColor(), MaterialTheme.colorScheme.surface)
     val currency = data.account.asset.code
     OutlinedCard(onClick = onClick, interactionSource = interaction, shape = JvyShapes.Card,
         modifier = modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }.testTag("account_${data.account.id.value}"),
@@ -201,16 +198,6 @@ internal fun accountMoney(amount: BigDecimal?, currency: String, hidden: Boolean
     hidden -> "••••"
     amount == null -> "Balance unavailable"
     else -> formatDecimalMoney(amount, currency)
-}
-
-/** Preserve the chosen hue while keeping the small identifying glyph visible in either theme. */
-internal fun accountAccent(chosen: Color, surface: Color): Color {
-    val opaque = chosen.compositeOver(surface)
-    fun contrast(ink: Color): Float = (maxOf(ink.luminance(), surface.luminance()) + .05f) /
-        (minOf(ink.luminance(), surface.luminance()) + .05f)
-    if (contrast(opaque) >= 3f) return opaque
-    val endpoint = if (surface.luminance() < .179f) Color.White else Color.Black
-    return (1..10).asSequence().map { lerp(opaque, endpoint, it / 10f) }.first { contrast(it) >= 3f }
 }
 
 @Composable

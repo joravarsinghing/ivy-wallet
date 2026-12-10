@@ -1,6 +1,20 @@
 package com.ivy.search
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalConfiguration
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -102,13 +116,22 @@ internal fun ActiveTransactionFilters(state: SearchState, apply: (TransactionFil
         }
     }
     if (chips.isEmpty()) return
+    val maxChipWidth = (LocalConfiguration.current.screenWidthDp.dp * 0.65f).coerceAtMost(240.dp)
     androidx.compose.foundation.lazy.LazyRow(
+        modifier = Modifier.padding(top = JvySpacing.Related),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = com.ivy.design.system.JvySpacing.Group),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.ivy.design.system.JvySpacing.Related)
     ) {
         items(chips.size) { index ->
             val (name, clear) = chips[index]
-            JvyOutlinedButton(clear) { Text("Remove $name filter") }
+            InputChip(
+                selected = true,
+                onClick = clear,
+                modifier = Modifier.widthIn(max = maxChipWidth).heightIn(min = JvySpacing.TouchTarget)
+                    .semantics { contentDescription = "Remove $name filter" },
+                label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                trailingIcon = { Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)) },
+            )
         }
     }
 }

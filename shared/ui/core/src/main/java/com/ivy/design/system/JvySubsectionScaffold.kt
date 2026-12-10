@@ -47,11 +47,13 @@ fun JvySubsectionScaffold(title: String, onBack: () -> Unit, modifier: Modifier 
                           backEnabled: Boolean = true,
                           actions: @Composable RowScope.() -> Unit = {},
                           footer: @Composable () -> Unit = {},
+                          showBackAtRoot: Boolean = false,
                           content: @Composable BoxWithConstraintsScope.() -> Unit) {
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().systemBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 960.dp).fillMaxSize()) {
-                JvyScreenHeader(title, onBack, subtitle, backEnabled = backEnabled, actions = actions)
+                JvyScreenHeader(title, onBack, subtitle, backEnabled = backEnabled,
+                    showBackAtRoot = showBackAtRoot, actions = actions)
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), content = content)
                 footer()
             }

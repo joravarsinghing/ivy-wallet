@@ -91,9 +91,19 @@ class IvyWalletCtx @Inject constructor() : IvyContext() {
     var mainTab by mutableStateOf(com.ivy.legacy.data.model.MainTab.HOME)
         private set
 
+    var accountsReturnTab: com.ivy.legacy.data.model.MainTab? = null
+        private set
+
     @Deprecated("Legacy code. Don't use it, please.")
     fun selectMainTab(tab: com.ivy.legacy.data.model.MainTab) {
+        if (tab == mainTab) return
+        accountsReturnTab = mainTab.takeIf { tab == com.ivy.legacy.data.model.MainTab.ACCOUNTS }
         mainTab = tab
+    }
+
+    fun restoreMainTab(tab: com.ivy.legacy.data.model.MainTab, accountsReturn: com.ivy.legacy.data.model.MainTab?) {
+        mainTab = tab
+        accountsReturnTab = accountsReturn
     }
 
     @Deprecated("Legacy code. Don't use it, please.")
@@ -156,6 +166,7 @@ class IvyWalletCtx @Inject constructor() : IvyContext() {
     @Deprecated("Legacy code. Don't use it, please.")
     fun reset() {
         mainTab = com.ivy.legacy.data.model.MainTab.HOME
+        accountsReturnTab = null
         startDayOfMonth = 1
         isPremium = true
         transactionsListState = null

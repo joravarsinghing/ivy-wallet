@@ -17,7 +17,7 @@
 
 <img src="docs/assets/marketing/01-home-dashboard.png" alt="Jvy Wallet dashboard screenshot" width="290" />
 
-<sub>Latest signed build in this branch is v0.7.8 (240). Check GitHub Releases for published APKs.</sub>
+<sub>Latest signed build in this branch is v0.7.9 (241). Check GitHub Releases for published APKs.</sub>
 
 </div>
 
@@ -98,13 +98,13 @@ These screenshots use fictional financial data and show an earlier version of Jv
 
 ### 1. Navigate the app
 
-The five main sections are **Home · Accounts · Plan · Net worth · More**. On a phone they appear in the bottom navigation bar; on larger screens the app can use a navigation rail.
+The default navigation is **Home · Accounts · Plan · Net worth · More**. Open **More → Edit navigation** to choose and reorder up to five tabs. Home and More stay available and can move. If all five spots are filled, choose an available tab and then choose which tab it replaces. The saved layout applies to the phone’s bottom bar and the rail on larger screens.
 
 - **Home:** overview, Safe to spend, Money coming up, shared history dates, spending and activity. Use **Customize** to reorder or hide optional cards. Choose a rolling range, your current budgeting cycle or a custom window; income/spending, trends, breakdown and activity all follow the same selected historical dates. Current balance and future forecasts are intentionally not historical-period totals.
 - **Accounts:** account balances, reserved/available money, account actions and activity. Account-level transfer activity can be displayed using its native sending/receiving currency values; internal transfers do not become new wallet-wide income.
 - **Plan:** open **Budgets**, **Planned payments**, **Goals** and **Loans**.
 - **Net worth:** manage assets, liabilities, historical valuations and progress.
-- **More:** find **Reports**, **Search**, **Categories**, **Security**, **Settings** and other utilities.
+- **More:** find your money tools, planning features, app settings, and navigation editor, including features you’ve removed from the bar.
 
 ### 2. Record income, expenses and transfers
 
@@ -115,7 +115,7 @@ The five main sections are **Home · Accounts · Plan · Net worth · More**. On
 
 **Example:** Record `AED 48.00` for `Groceries` from your cash account. For a transfer from Cash to Bank, use **Transfer**, not an expense plus a second income. In different-currency transfers, review the actual sent and received amounts rather than assuming a bank exchange rate.
 
-To find an entry later, open **More → Search**, a category's activity, or the full transactions view. Search and Reports use the records and filters you select. When you correct and save a transaction category, Jvy can remember an offline title-based category rule for future entries; it does **not** silently change older transactions.
+To find an entry later, open **More → Transactions**, a category's activity, or the full transactions view. Search and Reports use the records and filters you select. When you correct and save a transaction category, Jvy can remember an offline title-based category rule for future entries; it does **not** silently change older transactions.
 
 ### 3. Manage accounts and balances
 

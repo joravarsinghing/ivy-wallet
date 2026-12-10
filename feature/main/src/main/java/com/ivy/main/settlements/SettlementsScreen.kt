@@ -17,7 +17,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
@@ -104,6 +103,7 @@ fun SettlementsScreen(route: SettlementsScreen) {
         subtitle = if (selected != null) selected.kind.label() else null,
         onBack = back,
         backEnabled = !vm.busy || context == null,
+        showBackAtRoot = kind != null || selected != null,
         actions = {
             when {
                 kind == SettlementKind.SHARED_BILL -> JvySectionHelp(
@@ -259,7 +259,8 @@ internal fun SettlementList(
     var groupByPayer by rememberSaveable { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     val workspaceRecords = records.filter { it.kind == kind }
-    val filtersActive = tag != null || claim && (payerFilter != null || categoryFilter != null || groupByPayer)
+    val filterCount = listOf(tag != null, claim && payerFilter != null, claim && categoryFilter != null).count { it }
+    val filtersActive = filterCount > 0 || claim && groupByPayer
     val matching = workspaceRecords.filter { record ->
         (tag == null || tag in record.tagIds) &&
             (!claim || payerFilter == null || record.reimbursementPayer.equals(payerFilter, ignoreCase = true)) &&
@@ -312,11 +313,10 @@ internal fun SettlementList(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                         WorkspaceChip(!showSettled, if (claim) "In progress" else "Open") { setShowSettled(false) }
                         WorkspaceChip(showSettled, if (claim) "Completed" else "Settled") { setShowSettled(true) }
-                        if (claim || context.tags.isNotEmpty()) FilterChip(
-                            selected = showFilters || filtersActive, onClick = { showFilters = !showFilters },
-                            label = { Text(if (filtersActive) "Filters active" else "Filters") },
-                            modifier = Modifier.heightIn(min = JvySpacing.TouchTarget), shape = CircleShape,
-                            leadingIcon = { Icon(Icons.Outlined.Tune, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                        if (claim || context.tags.isNotEmpty()) JvyFilterChip(
+                            onClick = { showFilters = !showFilters },
+                            expanded = showFilters,
+                            activeCount = filterCount,
                         )
                     }
                     if (showFilters) {

@@ -1,5 +1,6 @@
 package com.ivy.widget.budget
 
+import com.ivy.design.system.JvyTypography
 import com.ivy.design.system.JvySpacing
 import android.content.Context
 import android.content.Intent
@@ -9,7 +10,6 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.*
 import androidx.glance.action.clickable
@@ -115,18 +115,18 @@ private fun BudgetWidgetContent(
         GlanceModifier.fillMaxSize().appWidgetBackground()
             .background(surface.copy(alpha = 1f - settings.transparency / 100f))
             .cornerRadius(R.dimen.budget_widget_corner_radius)
-            .padding(horizontal = 12.dp, vertical = if (compact) JvySpacing.Tight else JvySpacing.Related),
+            .padding(horizontal = JvySpacing.ActionInset, vertical = if (compact) JvySpacing.Tight else JvySpacing.Related),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = (data as? BudgetWidgetData.Summary)?.name ?: context.getString(R.string.budget_widget_name),
                 modifier = GlanceModifier.defaultWeight(),
-                style = TextStyle(color = foreground, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                style = TextStyle(color = foreground, fontSize = JvyTypography.Supporting.fontSize, fontWeight = FontWeight.Medium),
                 maxLines = 1,
             )
             Box(
-                GlanceModifier.size(48.dp).clickable(actionStartActivity(configure)),
+                GlanceModifier.size(JvySpacing.TouchTarget).clickable(actionStartActivity(configure)),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(ImageProvider(R.drawable.budget_widget_settings),
@@ -137,10 +137,10 @@ private fun BudgetWidgetContent(
         if (data is BudgetWidgetData.Summary) {
             Column(GlanceModifier.fillMaxWidth().clickable(actionStartActivity(openWallet))) {
                 Text(formatDecimalMoney(data.remaining.abs(), data.currency),
-                    style = TextStyle(color = foreground, fontSize = if (compact) 18.sp else 22.sp,
+                    style = TextStyle(color = foreground, fontSize = if (compact) JvyTypography.AmountSmall.fontSize else JvyTypography.Amount.fontSize,
                         fontWeight = FontWeight.Bold), maxLines = 2)
                 Text(context.getString(if (data.remaining.signum() < 0) R.string.budget_widget_over else R.string.budget_widget_left),
-                    style = TextStyle(color = foreground, fontSize = 12.sp), maxLines = 1)
+                    style = TextStyle(color = foreground, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
             }
         } else {
             val message = when (data) {
@@ -153,7 +153,7 @@ private fun BudgetWidgetContent(
                 modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(
                     if (data == BudgetWidgetData.NoBudget) configure else openWallet
                 )),
-                style = TextStyle(color = foreground, fontSize = 14.sp), maxLines = 2)
+                style = TextStyle(color = foreground, fontSize = JvyTypography.Supporting.fontSize), maxLines = 2)
         }
     }
 }

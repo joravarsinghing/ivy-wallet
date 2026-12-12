@@ -1,5 +1,6 @@
 package com.ivy.onboarding.components
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -35,7 +36,7 @@ fun OnboardingToolbar(
                     .clickable {
                         onSkip()
                     }
-                    .padding(all = 16.dp), // enlarge click area
+                    .padding(all = JvySpacing.Group), // enlarge click area
                 text = stringResource(R.string.skip),
                 style = UI.typo.b2.style(
                     color = Gray,

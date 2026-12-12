@@ -78,10 +78,8 @@ internal fun MoneyComingUpCard(
                     Spacer(Modifier.height(JvySpacing.Tight))
                     Text(
                         text = "Next 30 days",
-                        style = UI.typo.c.style(
-                            color = UI.colors.gray,
-                            fontWeight = FontWeight.Medium,
-                        ),
+                        style = JvyTypography.Supporting,
+                        color = UI.colors.gray,
                     )
                 }
                 if (state.status == MoneyComingUpStatus.CONTENT) {

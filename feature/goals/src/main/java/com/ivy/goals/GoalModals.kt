@@ -193,7 +193,7 @@ internal fun ReserveMoneyContent(goal: Goal, accounts: List<GoalAccount>, otherR
         if (editable.isEmpty()) Text("Add an account in ${goal.currency} in Accounts before reserving money.", style = JvyTypography.Supporting)
         editable.forEach { account ->
             Surface(shape = JvyShapes.Control, color = MaterialTheme.colorScheme.surfaceVariant) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(account.name, style = MaterialTheme.typography.titleSmall)
                     val available = (account.balance - (otherReservedByAccount[account.id] ?: 0.0)).coerceAtLeast(0.0)
                     Text("Available ${money(available, account.currency)}", style = JvyTypography.Supporting,

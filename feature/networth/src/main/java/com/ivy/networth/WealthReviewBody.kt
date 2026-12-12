@@ -1,5 +1,6 @@
 package com.ivy.networth
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
@@ -26,7 +27,7 @@ internal fun ColumnScope.WealthReviewBody(candidates: List<WealthCandidate>, dat
         style = MaterialTheme.typography.bodySmall)
     candidates.forEach { source ->
         OutlinedCard(onClick = { onSelect(source) }, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(source.name, style = MaterialTheme.typography.titleSmall)
                 Text(if (source.source == WealthSource.ACCOUNT) "Wallet account" else "Loan", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

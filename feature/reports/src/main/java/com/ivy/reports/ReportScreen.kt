@@ -1,5 +1,6 @@
 package com.ivy.reports
 
+import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyExportIcon
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -231,7 +232,7 @@ internal fun BoxWithConstraintsScope.UI(
 
                 BalanceRow(
                     modifier = Modifier
-                        .padding(start = 24.dp, end = 24.dp),
+                        .padding(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter),
                     textColor = UI.colors.pureInverse,
                     currency = state.baseCurrency,
                     balance = state.balance,
@@ -278,7 +279,7 @@ internal fun BoxWithConstraintsScope.UI(
 
                 if (state.previousIncome != null && state.previousExpenses != null) {
                     Text(
-                        modifier = Modifier.padding(horizontal = 24.dp),
+                        modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
                         text = com.ivy.design.system.financialText("Compared with the previous period: income ${comparisonLabel(state.income, state.previousIncome)} · expenses ${comparisonLabel(state.expenses, state.previousExpenses)}"),
                         style = UI.typo.c.style(color = Gray, fontWeight = FontWeight.Medium),
                     )
@@ -287,7 +288,7 @@ internal fun BoxWithConstraintsScope.UI(
                 if (state.showTransfersAsIncExpCheckbox) {
                     IvyCheckboxWithText(
                         modifier = Modifier
-                            .padding(16.dp),
+                            .padding(JvySpacing.Group),
                         text = stringResource(R.string.transfers_as_income_expense),
                         checked = state.treatTransfersAsIncExp
                     ) {
@@ -505,7 +506,7 @@ private fun SavedAnalyticsPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = JvySpacing.PageGutter)
     ) {
         Text(
             text = stringResource(R.string.saved_reports),

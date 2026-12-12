@@ -1,5 +1,6 @@
 package com.ivy.budgets
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -134,10 +135,10 @@ fun BoxWithConstraintsScope.BudgetModal(
         }
     ) {
         saveError?.let { androidx.compose.material3.Text(it,
-            Modifier.padding(horizontal = 24.dp), color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+            Modifier.padding(horizontal = JvySpacing.PageGutter), color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
         if (saving) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
         if (initialBudget != null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.End) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter), horizontalArrangement = Arrangement.End) {
                 ModalDelete { deleteModalVisible = true }
             }
             Spacer(Modifier.height(8.dp))
@@ -213,7 +214,7 @@ private fun CategoriesRow(
     onSetBudgetCategoryIds: (List<UUID>) -> Unit,
 ) {
     Text(
-        modifier = Modifier.padding(start = 24.dp),
+        modifier = Modifier.padding(start = JvySpacing.PageGutter),
         text = determineBudgetType(budgetCategoryIds.size),
         style = UI.typo.b1.style(
             fontWeight = FontWeight.Medium,

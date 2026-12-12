@@ -1,5 +1,11 @@
 package com.ivy.main.settlements
 
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.core.app.ActivityOptionsCompat
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.ivy.data.db.entity.TagEntity
@@ -35,9 +41,18 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
     }
 
     @Test fun openRecords() = render {
-        JvySubsectionScaffold("Reimbursements", {}) {
-            SettlementList(listOf(claim, bill), context, false, {}, null, {}, false, {}, {},
-                workspace = SettlementWorkspace.REIMBURSEMENTS)
+        val registry = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(
+                    requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?,
+                ) = Unit
+            }
+        }
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides registry) {
+            JvySubsectionScaffold("Reimbursements", {}) {
+                SettlementList(listOf(claim, bill), context, false, {}, null, {}, false, {}, {},
+                    onExport = { _, _, _ -> }, workspace = SettlementWorkspace.REIMBURSEMENTS)
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package com.ivy.onboarding
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -55,7 +56,7 @@ fun BoxWithConstraintsScope.OnboardingScreen(screen: OnboardingScreen, modifier:
     BoxWithConstraints(modifier.fillMaxSize()) {
     if (viewModel.startupError.value) {
         com.ivy.design.system.JvySubsectionScaffold(title = "Set up Jvy", onBack = { nav.onBackPressed() }) {
-            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxWidth().padding(24.dp)) {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxWidth().padding(JvySpacing.Section)) {
                 androidx.compose.material3.Text("Could not load setup. Your saved data has not been changed.",
                     modifier = androidx.compose.ui.Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
                 com.ivy.design.system.JvyButton(onClick = { viewModel.start(screen, isSystemDarkTheme, restoration.payload) }) {

@@ -1,5 +1,6 @@
 package com.ivy.onboarding.components
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -29,7 +30,7 @@ fun Suggestions(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    FlowRow(modifier.fillMaxWidth().padding(horizontal = 24.dp),
+    FlowRow(modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         suggestions.forEach { suggestion ->

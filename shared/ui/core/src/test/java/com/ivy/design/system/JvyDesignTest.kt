@@ -49,6 +49,11 @@ class JvyDesignTest {
     }
     @Test fun `body and page sizes come from the shared readable scale`() {
         assertEquals(28.sp, JvyTypography.PageTitle.fontSize)
+        assertEquals(20.sp, JvyTypography.SectionTitle.fontSize)
+        assertEquals(14.sp, JvyTypography.Material.labelLarge.fontSize)
+        assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(16.dp), JvyShapes.Control)
+        assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(20.dp), JvyShapes.Card)
+        assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(24.dp), JvyShapes.Sheet)
         assertEquals(16.sp, JvyTypography.Body.fontSize)
         assertEquals(14.sp, JvyTypography.Supporting.fontSize)
         assertEquals(12.sp, JvyTypography.Label.fontSize)

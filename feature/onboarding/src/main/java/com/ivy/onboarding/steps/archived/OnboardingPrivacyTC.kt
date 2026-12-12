@@ -1,5 +1,6 @@
 package com.ivy.onboarding.steps.archived
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -223,7 +224,7 @@ private fun SwipeToAgree(
                 shape = UI.shapes.r4
             )
             .padding(
-                vertical = 8.dp
+                vertical = JvySpacing.Related
             ),
         contentAlignment = Alignment.CenterStart
     ) {
@@ -255,7 +256,7 @@ private fun SwipeToAgree(
 
         IvyIcon(
             modifier = Modifier
-                .padding(start = 8.dp)
+                .padding(start = JvySpacing.Related)
                 .offset(x = offsetX.toDensityDp())
                 .drawColoredShadow(color = Green)
                 .background(GradientGreen.asHorizontalBrush(), UI.shapes.r4)
@@ -283,7 +284,7 @@ private fun SwipeToAgree(
                         )
                     }
                 }
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp, vertical = JvySpacing.Related),
             icon = if (agreed) R.drawable.ic_agreed else R.drawable.ic_swipe_horizontal,
             tint = White
         )

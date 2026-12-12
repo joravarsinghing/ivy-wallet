@@ -1,5 +1,6 @@
 package com.ivy.disclaimer
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -55,7 +56,7 @@ private fun Content(
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
-        modifier = modifier.padding(horizontal = 16.dp)
+        modifier = modifier.padding(horizontal = JvySpacing.Group)
     ) {
         item {
             OpenSourceCard()

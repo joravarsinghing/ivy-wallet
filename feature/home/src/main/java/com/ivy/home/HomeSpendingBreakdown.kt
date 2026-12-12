@@ -13,7 +13,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Canvas
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvyTypography
+import com.ivy.design.system.LocalFinancialVisibility
+import com.ivy.ui.money.formatDecimalMoney
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,20 +33,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.ivy.design.api.LocalTimeConverter
 import com.ivy.ui.R
 import com.ivy.base.model.TransactionType
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
 import com.ivy.navigation.PieChartStatisticScreen
 import com.ivy.navigation.navigation
 import com.ivy.wallet.ui.theme.toComposeColor
 import java.math.BigDecimal
-import java.util.Locale
 
 data class HomeSpendingBreakdownRow(
     val categoryId: String?,
@@ -55,7 +60,7 @@ data class HomeSpendingBreakdownState(
 
 fun buildHomeSpendingBreakdown(
     rows: List<HomeSpendingBreakdownRow>,
-    maxCategories: Int = 3,
+    maxCategories: Int = 4,
 ): HomeSpendingBreakdownState {
     val positive = rows.filter { it.amount.signum() > 0 }.sortedByDescending { it.amount }
     val total = positive.fold(BigDecimal.ZERO) { sum, row -> sum + row.amount }
@@ -105,89 +110,61 @@ fun HomeSpendingBreakdownCard(
             .padding(JvySpacing.Group),
     ) {
         HomeCardHeading(heading = {
-            Text(
-                text = "Where your money went",
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-            )
+            Text("Where your money went", style = JvyTypography.SectionTitle)
         }, action = {
-            Text(
-                text = "View chart",
-                style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
-                color = if (dateWindow == null) androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                    else androidx.compose.material3.MaterialTheme.colorScheme.primary,
-            )
+            if (dateWindow != null) Icon(Icons.Outlined.BarChart, null, tint = MaterialTheme.colorScheme.primary)
         })
-        Spacer(Modifier.height(3.dp))
         Text(
             text = dateWindow?.let { stringResource(R.string.home_chart_range_caption, it.displayLabel()) }
                 ?: stringResource(R.string.home_chart_range_loading),
-            style = com.ivy.design.system.JvyTypography.Supporting, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            style = JvyTypography.Supporting,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(JvySpacing.Group))
 
         if (!state.hasSpending) {
-            Text(
-                text = stringResource(R.string.home_spending_range_empty),
-                style = com.ivy.design.system.JvyTypography.Supporting, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(stringResource(R.string.home_spending_range_empty), style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            state.rows.forEachIndexed { index, row ->
-                SpendingBreakdownRow(row, currency, hideBalance)
-                if (index != state.rows.lastIndex) Spacer(Modifier.height(14.dp))
+            val hidden = hideBalance || LocalFinancialVisibility.current.hidden
+            if (!hidden) {
+                val colors = state.rows.map { it.color.toComposeColor() }
+                val other = state.rows.drop(4).firstOrNull()
+                val remainder = other?.let { "Other: " + formatDecimalMoney(it.amount, currency) }
+                Canvas(Modifier.fillMaxWidth().height(10.dp).clip(JvyShapes.Control).semantics {
+                    if (remainder != null) contentDescription = remainder
+                }) {
+                    var offset = 0f
+                    state.rows.forEachIndexed { index, row ->
+                        val end = if (index == state.rows.lastIndex) size.width else
+                            (offset + size.width * spendingBarFraction(row.percentage))
+                                .coerceAtMost(size.width)
+                        drawRect(colors[index], Offset(offset, 0f), Size(end - offset, size.height))
+                        offset = end
+                    }
+                }
+                Spacer(Modifier.height(JvySpacing.Related))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                state.rows.take(4).chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                        pair.forEach { row ->
+                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                                Box(Modifier.padding(top = 6.dp).size(8.dp).background(row.color.toComposeColor(), CircleShape))
+                                Column(Modifier.weight(1f)) {
+                                    Text(row.label, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurface)
+                                    if (!hidden) Text(formatDecimalMoney(row.amount, currency), style = JvyTypography.AmountSmall,
+                                        color = MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
     }
 }
-
-@Composable
-private fun SpendingBreakdownRow(
-    row: HomeSpendingBreakdownRow,
-    currency: String,
-    hideBalance: Boolean,
-) {
-    val color = row.color.toComposeColor()
-    Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(9.dp).background(color, CircleShape))
-            Spacer(Modifier.size(8.dp))
-            Text(
-                text = row.label,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = com.ivy.design.system.JvyTypography.Supporting, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = if (hideBalance) "••••" else com.ivy.design.system.financialText("${groupedHomeAmount(row.amount)} $currency"),
-                style = com.ivy.design.system.JvyTypography.AmountSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        if (!hideBalance && !com.ivy.design.system.LocalFinancialVisibility.current.hidden) Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(7.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(UI.colors.pure),
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(spendingBarFraction(row.percentage))
-                        .height(7.dp)
-                        .background(color, RoundedCornerShape(10.dp)),
-                )
-            }
-            Spacer(Modifier.size(10.dp))
-            Text(
-                text = "${row.percentage.setScale(0, java.math.RoundingMode.HALF_UP)}%",
-                style = com.ivy.design.system.JvyTypography.Supporting, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-private fun groupedHomeAmount(amount: BigDecimal): String =
-    String.format(Locale.US, "%,.2f", amount.toDouble())
 
 internal fun spendingBarFraction(percentage: BigDecimal): Float =
     percentage.divide(BigDecimal("100")).toFloat().coerceIn(0f, 1f)

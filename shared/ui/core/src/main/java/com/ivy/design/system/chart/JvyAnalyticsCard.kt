@@ -92,7 +92,7 @@ fun JvyAnalyticsCard(card: AnalyticsCard, modifier: Modifier = Modifier, horizon
                             Text(if (expanded) "Show fewer accounts" else "Show all accounts")
                         }
                     }
-                    if (!inlineBars && card.series.any { it.values.isNotEmpty() }) JvyTextButton({ expanded = !expanded }) { Text(if (expanded) "Hide values" else "View values") }
+                    if (!inlineBars && card.series.any { it.values.isNotEmpty() }) com.ivy.design.system.JvyValuesToggle(expanded, { expanded = !expanded })
                     if (expanded && !inlineBars) {
                         // Bounded disclosure; do not compose an entire all-history result eagerly.
                         val values = remember(card) { card.series.flatMap { series -> series.values.map { series.name to it } } }
@@ -122,7 +122,7 @@ fun JvyAnalyticsCard(card: AnalyticsCard, modifier: Modifier = Modifier, horizon
 
 @Composable
 private fun AnalyticsTitle(title: String, modifier: Modifier = Modifier) {
-    Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
+    Text(title, style = JvyTypography.SectionTitle, color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.semantics { heading() })
 }
 
@@ -221,11 +221,11 @@ private fun AnalyticsPlot(card: AnalyticsCard, compact: Boolean, inlineBars: Boo
                     })
                 }
             }
-            if (!inlineBars && card.series.any { it.values.size > visibleCount }) Text("More entries in View values.", style = JvyTypography.Supporting,
+            if (!inlineBars && card.series.any { it.values.size > visibleCount }) Text("Expand for more entries.", style = JvyTypography.Supporting,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
         }
-        val summary = "${card.title}. ${card.kind.name.lowercase()} chart. Exact observations available in View values."
+        val summary = "${card.title}. ${card.kind.name.lowercase()} chart. Expand to see exact observations."
         Spacer(Modifier.fillMaxWidth().height(if (compact) 128.dp else 176.dp).semantics { contentDescription = summary }.drawWithCache {
             val stroke = Stroke(width = 2.dp.toPx())
             val dashed = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
@@ -331,13 +331,13 @@ private fun AnalyticsPlot(card: AnalyticsCard, compact: Boolean, inlineBars: Boo
         })
         if (card.kind == ChartKind.WATERFALL && compact) Text(card.series.firstOrNull()?.values.orEmpty().joinToString(" → ") { it.label },
             style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (card.kind == ChartKind.WATERFALL && !compact) Text("Steps run left to right in the order shown in View values. Positive steps add; negative steps subtract.",
+        if (card.kind == ChartKind.WATERFALL && !compact) Text("Steps run left to right in the order shown in the expanded values. Positive steps add; negative steps subtract.",
             style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (card.kind == ChartKind.WATERFALL && !compact) card.series.firstOrNull()?.values.orEmpty().take(8).forEachIndexed { index, point ->
             Text("${index + 1}. ${point.label} · ${point.value?.let { displayValue(it, card.unit) } ?: "Not available"}",
                 style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurface)
         }
-        if (card.kind == ChartKind.HEATMAP) Text("Dates run left to right, then down. Pale = smaller amounts; stronger = larger. Green indicates refunds. Use View values for dates and signed amounts.",
+        if (card.kind == ChartKind.HEATMAP) Text("Dates run left to right, then down. Pale = smaller amounts; stronger = larger. Green indicates refunds. Expand for dates and signed amounts.",
             style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (card.kind == ChartKind.DONUT) Text("Slices run clockwise from the top, in the order below.", style = JvyTypography.Supporting,
             color = MaterialTheme.colorScheme.onSurfaceVariant)

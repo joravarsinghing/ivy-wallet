@@ -1,5 +1,7 @@
 package com.ivy.categories
 
+import com.ivy.design.system.JvySpacing
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import com.ivy.design.system.JvyFloatingAddClearance
 import com.ivy.design.system.JvyFloatingAdd
@@ -242,7 +244,7 @@ private fun DefaultCategoryCard(
 ) {
     Column(
         modifier = Modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = JvySpacing.Group)
             .fillMaxWidth()
             .clip(UI.shapes.r4)
             .border(2.dp, UI.colors.medium, UI.shapes.r4)
@@ -284,7 +286,7 @@ internal fun CompactCategoryCard(
 
     Box(
         modifier = Modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = JvySpacing.Group)
             .border(2.dp, UI.colors.medium, UI.shapes.r4)
             .clickable(
                 onClick = onClick
@@ -310,7 +312,7 @@ internal fun CompactCategoryCard(
             }
 
             Column(
-                modifier = Modifier.weight(1f).padding(start = 8.dp),
+                modifier = Modifier.weight(1f).padding(start = JvySpacing.Related),
             ) {
                 Text(
                     text = category.name.value,
@@ -554,18 +556,18 @@ private fun SelectTypeButton(
 ) {
     Row(
         modifier = Modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = JvySpacing.Group)
             .fillMaxWidth()
-            .height(64.dp)
-            .clip(UI.shapes.r4)
+            .heightIn(min = JvySpacing.TouchTarget)
+            .clip(com.ivy.design.system.JvyShapes.Control)
             .background(
                 brush = if (selected) selectedGradient.asHorizontalBrush() else SolidColor(UI.colors.medium),
-                shape = UI.shapes.r4
+                shape = com.ivy.design.system.JvyShapes.Control
             )
             .clickable {
                 onClick()
             }
-            .padding(vertical = 16.dp),
+            .padding(vertical = JvySpacing.Group),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(Modifier.width(16.dp))

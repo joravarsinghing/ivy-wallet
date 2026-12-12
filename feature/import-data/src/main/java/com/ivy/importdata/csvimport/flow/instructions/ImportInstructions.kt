@@ -1,5 +1,6 @@
 package com.ivy.importdata.csvimport.flow.instructions
 
+import com.ivy.design.system.JvySpacing
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -207,7 +208,7 @@ fun InstructionButton(
             .clickable {
                 onClick()
             }
-            .padding(vertical = 16.dp),
+            .padding(vertical = JvySpacing.Group),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(Modifier.width(16.dp))
@@ -260,7 +261,7 @@ fun UploadFileStep(
     OnboardingButton(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = JvySpacing.Group),
         text = btnTitle,
         textColor = White,
         backgroundGradient = GradientIvy,
@@ -297,7 +298,7 @@ fun StepTitle(
         Text(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 8.dp, end = 32.dp),
+                .padding(start = JvySpacing.Related, end = 32.dp),
             text = title,
             style = UI.typo.b2.style(
                 fontWeight = Bold
@@ -309,7 +310,7 @@ fun StepTitle(
         Spacer(Modifier.height(4.dp))
 
         Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
+            modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
             text = description,
             style = UI.typo.c.style(
                 fontWeight = Bold,

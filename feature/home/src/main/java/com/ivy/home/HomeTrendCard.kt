@@ -18,7 +18,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvyTypography
-import com.ivy.design.system.JvyTextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,7 +98,7 @@ fun HomeTrendCard(
             heading = {
                 Text(
                     text = "Balance trend",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = JvyTypography.SectionTitle,
                 )
                 Spacer(Modifier.height(2.dp))
                 if (state.window == null) Text(
@@ -109,7 +112,11 @@ fun HomeTrendCard(
                 state.window?.let { Text(stringResource(R.string.home_chart_range_caption, it.displayLabel()),
                     style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             },
-            action = { JvyTextButton(onOpenEditor) { Text("Edit") } },
+            action = {
+                IconButton(onOpenEditor, Modifier.size(JvySpacing.TouchTarget)) {
+                    Icon(Icons.Outlined.Edit, "Edit balance trend", tint = MaterialTheme.colorScheme.primary)
+                }
+            },
         )
 
         Spacer(Modifier.height(12.dp))
@@ -159,9 +166,8 @@ fun HomeTrendCard(
                                 modifier = Modifier.padding(horizontal = JvySpacing.Group),
                             )
                         }
-                        JvyTextButton(onClick = { showValues = !showValues }, modifier = Modifier.padding(horizontal = JvySpacing.Related)) {
-                            Text(if (showValues) "Hide values" else "View values")
-                        }
+                        com.ivy.design.system.JvyValuesToggle(showValues, { showValues = !showValues },
+                            Modifier.padding(horizontal = JvySpacing.Related))
                         if (showValues && intervalSamples) Text(
                             "Each point groups a few days. Income and spending are totals for those days; balance is the amount at the end.",
                             Modifier.padding(horizontal = JvySpacing.Group, vertical = 8.dp),

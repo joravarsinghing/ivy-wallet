@@ -1,5 +1,7 @@
 package com.ivy.home
 
+import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyTypography
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,23 +74,20 @@ fun MonthlySavingsInsightCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = JvySpacing.PageGutter)
             .background(UI.colors.medium, UI.shapes.r3)
             .testTag("monthly_savings_insight_card"),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, top = 16.dp),
+                .padding(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter, top = JvySpacing.Group),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "This month",
-                style = UI.typo.b1.style(
-                    color = UI.colors.pureInverse,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
+                style = JvyTypography.SectionTitle, color = UI.colors.pureInverse,
             )
             Text(
                 text = currency,
@@ -104,7 +103,7 @@ fun MonthlySavingsInsightCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = JvySpacing.PageGutter),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         )
         {
@@ -131,7 +130,7 @@ fun MonthlySavingsInsightCard(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 18.dp),
+            modifier = Modifier.padding(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter, bottom = 18.dp),
             text = insight.shortMessage(),
             style = UI.typo.c.style(
                 color = UI.colors.gray,

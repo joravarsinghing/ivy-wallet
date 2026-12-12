@@ -1,5 +1,6 @@
 package com.ivy.onboarding.steps.archived
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
@@ -107,7 +108,7 @@ fun OnboardingSetName(
 
         IvyOutlinedTextField(
             Modifier
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = JvySpacing.PageGutter)
                 .fillMaxWidth()
                 .focusRequester(nameFocus),
             value = nameTextField,
@@ -133,7 +134,7 @@ fun OnboardingSetName(
 
         OnboardingButton(
             Modifier
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = JvySpacing.PageGutter)
                 .fillMaxWidth(),
             text = stringResource(R.string.enter),
             textColor = White,

@@ -1,8 +1,10 @@
 package com.ivy.home
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -79,15 +80,16 @@ private fun TrendMetricToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(com.ivy.design.system.JvyShapes.Control)
             .background(UI.colors.pure)
+            .heightIn(min = JvySpacing.TouchTarget)
             .toggleable(checked, role = Role.Checkbox, onValueChange = { onClick() })
             .semantics {
                 role = Role.Checkbox
                 contentDescription = "Show ${metric.label}"
                 stateDescription = if (checked) "Shown" else "Hidden"
             }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = JvySpacing.Group, vertical = JvySpacing.ActionInset),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -102,7 +104,7 @@ private fun TrendMetricToggleRow(
         Box(
             modifier = Modifier
                 .size(24.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(com.ivy.design.system.JvyShapes.Marker)
                 .background(if (checked) UI.colors.primary else UI.colors.medium),
             contentAlignment = Alignment.Center,
         ) {

@@ -150,6 +150,13 @@ internal class SettlementsViewModel @Inject constructor(
         receiptRevision++
     }
 
+    fun renameReceipt(record: Settlement, receipt: ClaimReceipt, name: String, done: () -> Unit) =
+        run("Couldn’t rename this attachment. Try again.") {
+            receipts.rename(record.id, receipt, name)
+            receiptRevision++
+            done()
+        }
+
     fun removeReceipt(record: Settlement, receipt: ClaimReceipt) = run("Couldn’t remove this attachment.") {
         receipts.remove(record.id, receipt)
         receiptRevision++

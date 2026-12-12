@@ -800,7 +800,7 @@ private fun ListFilterTitle(
                         onSelectAll()
                     }
                 }
-                .padding(all = 4.dp), // expand click area
+                .padding(all = JvySpacing.Tight), // expand click area
             text = if (itemsSelected > 0) stringResource(R.string.clear_all) else stringResource(R.string.select_all),
             style = UI.typo.b2.style(
                 fontWeight = FontWeight.Bold,

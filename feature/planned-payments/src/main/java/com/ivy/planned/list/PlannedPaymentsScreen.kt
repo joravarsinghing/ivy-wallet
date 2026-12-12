@@ -1,5 +1,6 @@
 package com.ivy.planned.list
 
+import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyFloatingAdd
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -135,7 +136,7 @@ internal fun BoxWithConstraintsScope.UI(
                 "Uses the existing forecast: current balance plus recurring and upcoming planned net change. This is a projection, not recorded history or guaranteed money.", state.currency,
                 ContextCharts.amount(state.forecast.currentBalance), ContextCharts.amount(state.forecast.nextPeriodNet), ContextCharts.amount(state.forecast.projectedBalance)) }
             JvyAnalyticsCard(chart, compact = true)
-            com.ivy.design.system.JvyTextButton({ showForecastDetails = !showForecastDetails }, Modifier.padding(horizontal = 24.dp)) {
+            com.ivy.design.system.JvyTextButton({ showForecastDetails = !showForecastDetails }, Modifier.padding(horizontal = JvySpacing.PageGutter)) {
                 androidx.compose.material3.Text(if (showForecastDetails) "Hide forecast details" else "Forecast details")
             }
             if (showForecastDetails) {

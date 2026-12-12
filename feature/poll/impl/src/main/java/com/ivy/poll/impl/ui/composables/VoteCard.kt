@@ -1,5 +1,6 @@
 package com.ivy.poll.impl.ui.composables
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,7 +32,7 @@ fun VoteCard(
     modifier = modifier
   ) {
     Column(
-      modifier = Modifier.padding(all = 16.dp)
+      modifier = Modifier.padding(all = JvySpacing.Group)
     ) {
       Text(
         text = poll.title,

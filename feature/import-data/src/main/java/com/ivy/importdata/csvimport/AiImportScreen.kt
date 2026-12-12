@@ -24,7 +24,7 @@ import com.ivy.importdata.R
 
 @Composable
 internal fun AiImportEntryCard(onOpen: () -> Unit) {
-    OutlinedCard(Modifier.padding(horizontal = 24.dp, vertical = 12.dp).fillMaxWidth(), shape = JvyShapes.Card) {
+    OutlinedCard(Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.ActionInset).fillMaxWidth(), shape = JvyShapes.Card) {
         Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             Text(stringResource(R.string.ai_import_entry_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.ai_import_entry_body), style = JvyTypography.Supporting)
@@ -111,15 +111,15 @@ internal fun AiImportScreenContent(
                         Text(stringResource(if (onboarding) R.string.ai_import_currency_onboarding else R.string.ai_import_currency_existing), style = JvyTypography.Supporting)
                     }
                     item(key = "confirmation") {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(confirmed, role = Role.Checkbox, onValueChange = { confirmed = it }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(confirmed, role = Role.Checkbox, onValueChange = { confirmed = it }).padding(vertical = JvySpacing.Related), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(confirmed, onCheckedChange = null)
-                            Text(stringResource(R.string.ai_import_confirmation), Modifier.padding(start = 12.dp).weight(1f), style = JvyTypography.Body)
+                            Text(stringResource(R.string.ai_import_confirmation), Modifier.padding(start = JvySpacing.ActionInset).weight(1f), style = JvyTypography.Body)
                         }
                     }
                 }
             }
             HorizontalDivider()
-            Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.ActionInset)) {
                 if (preview == null) JvyOutlinedButton(onChooseFile, Modifier.fillMaxWidth()) { Text(stringResource(R.string.ai_import_choose_json)) }
                 else JvyButton(onConfirm, Modifier.fillMaxWidth(), enabled = confirmed) { Text(stringResource(R.string.ai_import_confirm_import)) }
             }

@@ -1,5 +1,6 @@
 package com.ivy.planned.list
 
+import com.ivy.design.system.JvySpacing
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -76,7 +77,7 @@ fun LazyItemScope.PlannedPaymentCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = JvySpacing.Group)
             .clip(UI.shapes.r4)
             .clickable {
                 if (accounts.find { it.id == plannedPayment.accountId } != null) {
@@ -110,7 +111,7 @@ fun LazyItemScope.PlannedPaymentCard(
         val clock = com.ivy.design.api.LocalTimeProvider.current
         if (plannedPayment.oneTime && plannedPayment.startDate?.atZone(clock.getZoneId())
                 ?.toLocalDate()?.isBefore(clock.localDateNow()) == true) {
-            Text(stringResource(R.string.overdue), Modifier.padding(horizontal = 24.dp),
+            Text(stringResource(R.string.overdue), Modifier.padding(horizontal = JvySpacing.PageGutter),
                 style = com.ivy.design.system.JvyTypography.Supporting,
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -119,7 +120,7 @@ fun LazyItemScope.PlannedPaymentCard(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                modifier = Modifier.padding(horizontal = 24.dp),
+                modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
                 text = plannedPayment.title!!,
                 style = UI.typo.b1.style(
                     fontWeight = FontWeight.ExtraBold,

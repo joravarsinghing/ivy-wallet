@@ -28,7 +28,8 @@ Use the bundled **Raleway** family for interface text and **Open Sans** for dedi
 | Page heading | `PageTitle` / `headlineMedium` | 28 / 36sp | ExtraBold |
 | Subpage heading | `headlineSmall` | 24 / 32sp | Bold |
 | Section heading | `SectionTitle` / `titleLarge` | 20 / 28sp | Bold |
-| Card heading | `titleMedium` | 18 / 24sp | Bold |
+| Dashboard or chart heading | `SectionTitle` | 20 / 28sp | Bold |
+| List/detail card heading | `titleMedium` | 18 / 24sp | Bold |
 | Strong row label | `titleSmall` | 16 / 24sp | SemiBold |
 | Body | `Body` / `bodyLarge`, `bodyMedium` | 16 / 24sp | Medium |
 | Supporting explanation | `Supporting` / `bodySmall` | 14 / 20sp | Medium |
@@ -137,7 +138,7 @@ repair its displayed contrast.
   8dp top and 16dp bottom breathing room; callers still own their horizontal
   fields/selectors. Modern form bodies retain their own documented padding. Do
   not restore old 56–160dp footer-compensation spacers: footers are in layout flow.
-- Interactive targets are at least **48dp**. Use the shared button wrappers, Material IconButton, or another explicitly accessible target. Visual chips can be compact but must retain Material's minimum touch target.
+- Interactive targets are at least **48dp** (`JvySpacing.TouchTarget`). Treat this as a minimum so buttons can grow with translated labels and font scale. Use the shared button wrappers, Material IconButton, or another explicitly accessible target. Visual chips can be compact but must retain Material's minimum touch target.
 - Use one primary action in a decision group. Secondary actions are outlined or text. Allow height to grow with wrapped labels; never fix a text field or button to a height that clips scaled text.
 - Planning pages use `JvyScreenHeader` for a predictable top-left Back action, not a mixture of bottom Back text, circular close controls and floating add buttons. Populated pages use `JvyPrimaryAction` in the layout flow; empty pages show one contextual action through `JvyEmptyState`, not a duplicate footer action. Empty states use meaningful static vector icons, not symbols that resemble loading indicators.
 - Budgets and Goals use adaptive card grids at sufficient content width (360dp minimum column); large text stays single-column. Summary blocks span all columns. Loans retains its saved list position and places labeled Pending/Completed filters above the content; these filters wrap as complete chips rather than breaking words.
@@ -176,6 +177,24 @@ add fields or attachments inside the current task.
 Use the [shared export glyph](../assets/jvy-export.svg) for file export
 actions. Pair it with a label that names what will be saved, especially
 when a screen offers multiple formats or a restore-ready backup.
+
+Dashboard cards use SectionTitle (20sp), Supporting (14sp) for labels and
+context, AmountSmall (16sp, tabular) for inline monetary values, and the
+Material 14sp labelLarge for text actions. Use a 48dp icon action with a
+spoken label for familiar actions such as expanding chart values or exporting.
+
+Use the 16dp Control shape for text and icon buttons with visible containers,
+floating actions, and filter/status chips. Reserve circles for chart markers,
+avatars, and other symbols. Sheets and cards retain their own surface radii.
+
+Use `JvySpacing` for standard layout padding and `JvyShapes` for rounded
+surfaces. Chart marks, illustration dimensions and adaptive breakpoints can
+use dimensions specific to their job. Launcher widgets reuse the typography
+sizes through Glance and use Android's launcher font rendering.
+
+The shared UI tests enforce token values and check production app, feature,
+and widget sources for new inline font sizes, font families, or corner shapes.
+Use an existing token first and add a shared role when a distinct need recurs.
 
 ### One subsection navigation contract
 

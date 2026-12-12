@@ -1,5 +1,6 @@
 package com.ivy.onboarding.steps
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -98,7 +99,7 @@ fun BoxWithConstraintsScope.OnboardingAccounts(
         footer = {
             if (suggestionSubmission.saving) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
             suggestionSubmission.error?.let { error ->
-                Text(error, Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+                Text(error, Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                     color = androidx.compose.material3.MaterialTheme.colorScheme.error, style = com.ivy.design.system.JvyTypography.Supporting)
             }
             if (accounts.isNotEmpty()) com.ivy.design.system.JvyPrimaryAction(
@@ -151,7 +152,7 @@ fun BoxWithConstraintsScope.OnboardingAccounts(
                     }
 
                     Text(
-                        modifier = Modifier.padding(horizontal = 24.dp),
+                        modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
                         text = stringResource(R.string.suggestions),
                         style = UI.typo.b1.style(
                             fontWeight = FontWeight.ExtraBold
@@ -226,10 +227,10 @@ private fun AccountCard(
     androidx.compose.material3.OutlinedCard(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter),
         shape = com.ivy.design.system.JvyShapes.Card,
     ) {
-        Column(Modifier.padding(16.dp),
+        Column(Modifier.padding(JvySpacing.Group),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {

@@ -1,5 +1,6 @@
 package com.ivy.piechart
 
+import com.ivy.design.system.JvySpacing
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -86,7 +87,7 @@ fun PieChart(
                     ).asVerticalBrush(),
                     shape = CircleShape
                 )
-                .padding(all = 16.dp),
+                .padding(all = JvySpacing.Group),
             factory = {
                 PieChartView(it)
             },

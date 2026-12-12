@@ -1,5 +1,6 @@
 package com.ivy.poll.impl.ui.composables
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -26,7 +27,7 @@ fun VotedContent(
   Column(
     modifier = modifier
       .fillMaxSize()
-      .padding(all = 16.dp),
+      .padding(all = JvySpacing.Group),
     verticalArrangement = Arrangement.Center,
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {

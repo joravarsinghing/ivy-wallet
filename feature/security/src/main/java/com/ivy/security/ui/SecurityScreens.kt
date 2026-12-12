@@ -115,7 +115,7 @@ internal fun SecuritySettingsContent(
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().systemBarsPadding().imePadding()
-                .verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(JvySpacing.Section)) {
+                .verticalScroll(rememberScrollState()).padding(JvySpacing.Section), verticalArrangement = Arrangement.spacedBy(JvySpacing.Section)) {
                 com.ivy.design.system.JvyScreenHeader("Security", onBack, horizontalPadding = 0.dp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     JvyLogo(Modifier.size(56.dp))
@@ -200,7 +200,7 @@ internal fun SecuritySettingsContent(
 @Composable
 private fun SecuritySection(content: @Composable ColumnScope.() -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth(), shape = JvyShapes.Card) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related), content = content)
+        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related), content = content)
     }
 }
 

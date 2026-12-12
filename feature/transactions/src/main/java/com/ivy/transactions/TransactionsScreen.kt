@@ -1,5 +1,6 @@
 package com.ivy.transactions
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
@@ -322,7 +323,7 @@ private fun BoxWithConstraintsScope.UI(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(top = 8.dp)
+                .padding(top = JvySpacing.Related)
                 .clip(UI.shapes.r1Top)
                 .background(UI.colors.pure)
                 .testTag("item_stats_lazy_column"),
@@ -532,7 +533,7 @@ private fun LazyListScope.choosePeriodModal(
             )
 
             PeriodSelector(
-                modifier = Modifier.padding(top = 16.dp),
+                modifier = Modifier.padding(top = JvySpacing.Group),
                 period = period,
                 onPreviousMonth = { if (!initWithTransactions) onPreviousMonth() },
                 onNextMonth = { if (!initWithTransactions) onNextMonth() },
@@ -676,7 +677,7 @@ private fun Header(
 
         BalanceRow(
             modifier = Modifier
-                .padding(start = 24.dp)
+                .padding(start = JvySpacing.PageGutter)
                 .testTag("balance")
                 .clickableNoIndication(rememberInteractionSource()) {
                     onBalanceClick()
@@ -697,7 +698,7 @@ private fun Header(
         if (currency != baseCurrency && balanceBaseCurrency != null) {
             BalanceRowMedium(
                 modifier = Modifier
-                    .padding(start = 24.dp)
+                    .padding(start = JvySpacing.PageGutter)
                     .clickableNoIndication(rememberInteractionSource()) {
                         onBalanceClick()
                     },

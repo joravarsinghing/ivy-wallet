@@ -1,5 +1,6 @@
 package com.ivy.onboarding.steps
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,7 @@ fun OnboardingType(
         onBack = { nav.onBackPressed() },
         footer = { JvyPrimaryAction(stringResource(R.string.start_fresh), onStartFresh) },
     ) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(JvySpacing.Section),
             verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Text(stringResource(R.string.from_ivy_or_another_app),
                 style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)

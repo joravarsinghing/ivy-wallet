@@ -1,5 +1,6 @@
 package com.ivy.importdata.csvimport.flow.instructions
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -40,7 +41,7 @@ fun MoneyManagerPraseSteps(
 
     val rootScreen = com.ivy.legacy.rootScreen()
     InstructionButton(
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = Modifier.padding(horizontal = JvySpacing.Group),
         icon = null,
         caption = stringResource(R.string.online_csv_converter_free),
         text = "https://www.zamzar.com/converters/document/xls-to-csv/"

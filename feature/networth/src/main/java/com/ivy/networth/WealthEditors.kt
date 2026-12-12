@@ -1,5 +1,6 @@
 package com.ivy.networth
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -35,19 +36,19 @@ internal fun WealthDialog(close: () -> Unit, footer: (@Composable () -> Unit)? =
 /** The same production frame is rendered in adaptive tests without a platform popup window. */
 @Composable
 internal fun WealthDialogFrame(close: () -> Unit, footer: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(JvySpacing.Group), contentAlignment = Alignment.Center) {
             Surface(Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = minOf(maxHeight, 720.dp)),
                 shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Column {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.ActionInset), horizontalArrangement = Arrangement.End) {
                         com.ivy.design.system.JvyCloseButton(close)
                     }
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter, bottom = JvySpacing.Section),
                         verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
                     footer?.let {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) { it() }
+                        Box(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.ActionInset)) { it() }
                     }
                 }
             }
@@ -192,7 +193,7 @@ internal fun WealthItemEditor(vm: NetWorthViewModel, existing: WealthItem?, cand
         OutlinedTextField(days, { days = it.filter(Char::isDigit).take(4) }, label = { Text("Flag this estimate for review after (days)") }, singleLine = true)
         OutlinedTextField(note, { note = it }, label = { Text("Notes / valuation source") }, modifier = Modifier.fillMaxWidth())
         }
-        Row { Checkbox(included, { included = it }); Text("Count this in my net worth", Modifier.padding(top = 12.dp)) }
+        Row { Checkbox(included, { included = it }); Text("Count this in my net worth", Modifier.padding(top = JvySpacing.ActionInset)) }
         (localError ?: vm.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (existing != null) Text("Changes to type or valuation method start on the chosen date. The earlier setup is kept in your history.", style = MaterialTheme.typography.bodySmall)
         Button(onClick = {

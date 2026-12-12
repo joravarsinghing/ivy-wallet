@@ -14,6 +14,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.ivy.data.settlements.validReceiptStem
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ivy.data.settlements.ClaimReceipt
@@ -72,6 +75,7 @@ internal fun ClaimEvidence(
     }
     var downloadId by rememberSaveable(record.id) { mutableStateOf<String?>(null) }
     var removingId by rememberSaveable(record.id) { mutableStateOf<String?>(null) }
+    var renamingId by rememberSaveable(record.id) { mutableStateOf<String?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.addReceipts(record, uris)
     }
@@ -99,14 +103,42 @@ internal fun ClaimEvidence(
                     JvyTextButton({
                         downloadId = receipt.id
                         val launcher = if (receipt.name.endsWith(".pdf")) savePdf else save
-                        launcher.launch(receipt.exportName)
+                        launcher.launch(receipt.name)
                     }, enabled = !vm.busy) { JvyExportLabel("Save copy") }
+                    JvyTextButton({ vm.clearError(); renamingId = receipt.id }, enabled = !vm.busy) { Text("Rename") }
                     JvyTextButton({ removingId = receipt.id }, enabled = !vm.busy) {
                         Text("Remove", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
         }
+    }
+    val renaming = receipts.firstOrNull { it.id == renamingId }
+    if (renaming != null) {
+        var stem by rememberSaveable(renaming.id) { mutableStateOf(renaming.filenameStem) }
+        val valid = validReceiptStem(stem)
+        AlertDialog(
+            onDismissRequest = { if (!vm.busy) renamingId = null },
+            title = { Text("Rename attachment") },
+            text = {
+                OutlinedTextField(
+                    stem, { stem = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("File name") }, suffix = { Text(".${renaming.extension}") },
+                    supportingText = {
+                        if (!valid) Text("Use up to 48 letters, numbers, spaces, dots, dashes or underscores.")
+                        else vm.error?.let { Text(it) }
+                    },
+                    singleLine = true, isError = !valid || vm.error != null, enabled = !vm.busy, shape = JvyShapes.Control,
+                )
+            },
+            confirmButton = {
+                JvyTextButton(
+                    { vm.renameReceipt(record, renaming, stem) { renamingId = null } },
+                    enabled = valid && !vm.busy,
+                ) { Text("Save") }
+            },
+            dismissButton = { JvyTextButton({ renamingId = null }, enabled = !vm.busy) { Text("Cancel") } },
+        )
     }
     val removing = receipts.firstOrNull { it.id == removingId }
     if (removing != null) AlertDialog(
@@ -123,6 +155,7 @@ internal fun ClaimExportActions(
     claimIds: List<String>,
     visibleClaimIds: List<String>,
     export: (List<String>, ClaimExportFormat, Uri) -> Unit,
+    content: @Composable (exportButton: @Composable () -> Unit) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     var currentStatus by rememberSaveable { mutableStateOf(false) }
@@ -138,7 +171,14 @@ internal fun ClaimExportActions(
             }
         }
     }
-    JvyOutlinedButton({ currentStatus = false; open = true }, enabled = claimIds.isNotEmpty()) { JvyExportLabel("Export reimbursements") }
+    content {
+        OutlinedIconButton(
+            onClick = { currentStatus = false; open = true },
+            modifier = Modifier.size(JvySpacing.TouchTarget).semantics { contentDescription = "Export reimbursements" },
+            enabled = claimIds.isNotEmpty(),
+            shape = JvyShapes.Control,
+        ) { JvyExportIcon() }
+    }
     if (open) {
         val close = { open = false }
         Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {

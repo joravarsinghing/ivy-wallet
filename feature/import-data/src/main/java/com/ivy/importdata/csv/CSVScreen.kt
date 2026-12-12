@@ -1,5 +1,6 @@
 package com.ivy.importdata.csv
 
+import com.ivy.design.system.JvySpacing
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,13 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -119,7 +120,7 @@ private fun ImportUI(
                 Spacer8()
                 Spacer8()
                 Text(
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                    modifier = Modifier.padding(horizontal = JvySpacing.Related),
                     text = stringResource(R.string.import_a_csv_file_to_continue),
                     style = UI.typo.b2,
                     fontWeight = FontWeight.SemiBold,
@@ -149,9 +150,10 @@ private fun ImportButton(
 ) {
     val ivyContext = com.ivy.legacy.ivyWalletCtx()
     Button(
+        shape = com.ivy.design.system.JvyShapes.Control,
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp),
+            .heightIn(min = JvySpacing.TouchTarget),
         onClick = {
             ivyContext.openFile {
                 onFilePick(it)
@@ -231,7 +233,7 @@ private fun CSVCell(
             .thenIf(even) {
                 this.background(medium)
             }
-            .padding(all = 4.dp),
+            .padding(all = JvySpacing.Tight),
         text = text.ifEmpty { " " },
         style = UI.typo.nB1,
         fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
@@ -259,9 +261,9 @@ private fun <M> LazyListScope.mappingRow(
                         status.success -> UI.colors.green
                         else -> UI.colors.medium
                     },
-                    shape = RoundedCornerShape(4.dp),
+                    shape = com.ivy.design.system.JvyShapes.Control,
                 )
-                .padding(vertical = 8.dp, horizontal = 8.dp)
+                .padding(vertical = JvySpacing.Related, horizontal = JvySpacing.Related)
         ) {
             Text(
                 text = mapping.ivyColumn,
@@ -401,7 +403,7 @@ private fun AmountMetadata(
 ) {
     Text(text = "Multiplier", style = UI.typo.nB2)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = {
+        Button(shape = com.ivy.design.system.JvyShapes.Control, onClick = {
             onMetaChange(
                 when {
                     multiplier < 0 -> multiplier * 10
@@ -423,7 +425,7 @@ private fun AmountMetadata(
             color = UI.colors.primary,
         )
         Spacer8(horizontal = true)
-        Button(onClick = {
+        Button(shape = com.ivy.design.system.JvyShapes.Control, onClick = {
             onMetaChange(
                 when {
                     multiplier == -10 -> 1
@@ -532,6 +534,7 @@ private fun EnabledButton(
     onClick: () -> Unit,
 ) {
     Button(
+        shape = com.ivy.design.system.JvyShapes.Control,
         colors = if (enabled) {
             ButtonDefaults.buttonColors()
         } else {
@@ -647,9 +650,10 @@ private fun LazyListScope.continueButton(
         Spacer8()
         Spacer8()
         Button(
+            shape = com.ivy.design.system.JvyShapes.Control,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .heightIn(min = JvySpacing.TouchTarget),
             enabled = enabled,
             onClick = {
                 onEvent(CSVEvent.Continue)

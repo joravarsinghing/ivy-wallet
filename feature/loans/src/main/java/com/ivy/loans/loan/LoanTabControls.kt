@@ -13,7 +13,7 @@ import com.ivy.design.system.JvySpacing
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LoanTabControls(tab: LoanTab, select: (LoanTab) -> Unit) {
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LoanTab.entries.forEach { item ->
             val label = if (item == LoanTab.PENDING) "Pending" else "Completed"
             FilterChip(tab == item, { select(item) }, label = { Text(label) },

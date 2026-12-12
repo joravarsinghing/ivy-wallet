@@ -98,7 +98,7 @@ internal fun MainAddAction(
         )
     }
     if (expanded) ModalBottomSheet(onDismissRequest = { expanded = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = JvySpacing.PageGutter).navigationBarsPadding().padding(bottom = JvySpacing.Section), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Add to your wallet", style = MaterialTheme.typography.headlineSmall)
             Text("Choose what happened. Transfers move money between your accounts.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             listOf(
@@ -108,7 +108,7 @@ internal fun MainAddAction(
                 Triple("Planned payment", "Set up a bill or a future payment", onAddPlannedPayment),
             ).forEach { (title, description, action) ->
                 OutlinedCard(onClick = { expanded = false; action() }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(description, style = MaterialTheme.typography.bodyMedium) }
+                    Column(Modifier.padding(JvySpacing.Group)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(description, style = MaterialTheme.typography.bodyMedium) }
                 }
             }
         }
@@ -137,7 +137,7 @@ internal fun MainNavigation(
                         val active = tab == item.tab
                         Column(Modifier.then(if (active) Modifier.weight(1f) else Modifier.width(48.dp)).heightIn(min = 104.dp)
                             .selectable(selected = active, role = Role.Tab, onClick = { selectTab(item.tab) })
-                            .testTag("nav_${item.tab.name.lowercase()}").padding(horizontal = 4.dp, vertical = 12.dp),
+                            .testTag("nav_${item.tab.name.lowercase()}").padding(horizontal = JvySpacing.Tight, vertical = JvySpacing.ActionInset),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
                             Icon(item.icon, if (active) null else item.label, tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                             if (active) Text(item.label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)
@@ -185,18 +185,18 @@ internal fun MainNavigation(
         }
     } else {
         Surface(modifier.width(railWidth).fillMaxHeight(), tonalElevation = 1.dp) {
-            Column(Modifier.statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(12.dp),
+            Column(Modifier.statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(JvySpacing.ActionInset),
                 verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                JvyLogo(Modifier.padding(vertical = 12.dp).size(44.dp))
+                JvyLogo(Modifier.padding(vertical = JvySpacing.ActionInset).size(44.dp))
                 if (railWidth >= 200.dp) Text("Jvy Wallet", style = MaterialTheme.typography.titleMedium)
                 destinations.forEach { item ->
                     Surface(onClick = { selectTab(item.tab) }, shape = MaterialTheme.shapes.large,
                         color = if (tab == item.tab) selectedBackground else scheme.surface,
                         contentColor = if (tab == item.tab) selectedForeground else scheme.onSurface,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("nav_${item.tab.name.lowercase()}").semantics { role = Role.Tab; selected = tab == item.tab }) {
-                        if (railWidth >= 200.dp && !largeText) Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (railWidth >= 200.dp && !largeText) Row(Modifier.padding(JvySpacing.ActionInset), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Icon(item.icon, null); Text(item.label, style = MaterialTheme.typography.labelLarge, color = if (tab == item.tab && customAccent) selectedForeground else scheme.onSurface)
-                        } else Column(Modifier.padding(vertical = 8.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        } else Column(Modifier.padding(vertical = JvySpacing.Related, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(item.icon, null); Text(item.label, style = if (largeText) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }

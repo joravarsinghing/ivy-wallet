@@ -1,5 +1,6 @@
 package com.ivy.home.customerjourney
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -80,7 +81,7 @@ fun CustomerJourneyCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = JvySpacing.Group)
             .drawColoredShadow(cardData.background.startColor)
             .background(cardData.background.asHorizontalBrush(), UI.shapes.r3)
             .clip(UI.shapes.r3)
@@ -96,7 +97,7 @@ fun CustomerJourneyCard(
             Text(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 24.dp, end = 16.dp),
+                    .padding(start = JvySpacing.PageGutter, end = JvySpacing.Group),
                 text = cardData.title,
                 style = UI.typo.b1.style(
                     fontWeight = FontWeight.ExtraBold,
@@ -110,7 +111,7 @@ fun CustomerJourneyCard(
                         .clickable {
                             onDismiss()
                         }
-                        .padding(8.dp), // enlarge click area
+                        .padding(JvySpacing.Related), // enlarge click area
                     icon = R.drawable.ic_dismiss,
                     tint = cardData.background.startColor.dynamicContrast(),
                     contentDescription = "prompt_dismiss",
@@ -125,7 +126,7 @@ fun CustomerJourneyCard(
         Text(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 32.dp),
+                .padding(start = JvySpacing.PageGutter, end = 32.dp),
             text = cardData.description,
             style = UI.typo.b2.style(
                 fontWeight = FontWeight.Medium,

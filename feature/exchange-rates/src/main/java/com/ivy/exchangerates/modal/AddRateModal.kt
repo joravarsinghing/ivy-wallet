@@ -1,5 +1,6 @@
 package com.ivy.exchangerates.modal
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,8 +70,8 @@ fun BoxWithConstraintsScope.AddRateModal(
         }
     ) {
         IvyNameTextField(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            underlineModifier = Modifier.padding(horizontal = 24.dp),
+            modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
+            underlineModifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
             value = toCurrency,
             hint = "Currency"
         ) {
@@ -80,15 +81,15 @@ fun BoxWithConstraintsScope.AddRateModal(
         SpacerVer(height = 12.dp)
         if (!valid && (toCurrency.text.isNotBlank() || rate != null)) Text(
             androidx.compose.ui.res.stringResource(com.ivy.ui.R.string.jvy_rate_validation),
-            Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.error)
-        submission.error?.let { Text(it, Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.error) }
+            Modifier.padding(horizontal = JvySpacing.PageGutter), color = MaterialTheme.colorScheme.error)
+        submission.error?.let { Text(it, Modifier.padding(horizontal = JvySpacing.PageGutter), color = MaterialTheme.colorScheme.error) }
         Text(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable {
                     amountModalVisible = true
                 }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = JvySpacing.Group, vertical = JvySpacing.ActionInset),
             text = "$baseCurrency-${toCurrency.text} = ${rate ?: "???"}",
             style = UI.typo.nH2.style(
                 color = Orange,

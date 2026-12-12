@@ -2,8 +2,8 @@ package com.ivy.main.settlements
 
 import com.ivy.ui.R as HelpStrings
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -288,11 +288,11 @@ internal fun SettlementList(
                     if (workspace == null) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                             SettlementWorkspace.entries.forEach { option ->
-                                WorkspaceChip(activeWorkspace == option, option.title) {
+                                WorkspaceChip(activeWorkspace == option, option.title, onClick = {
                                     selectedWorkspace = option
                                     query = ""
                                     setShowSettled(false)
-                                }
+                                })
                             }
                         }
                     }
@@ -310,14 +310,44 @@ internal fun SettlementList(
                                 { IconButton({ query = "" }) { Icon(Icons.Outlined.Close, "Clear search") } }
                             } else null,
                             singleLine = true, shape = JvyShapes.Control)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                            WorkspaceChip(!showSettled, if (claim) "In progress" else "Open") { setShowSettled(false) }
-                            WorkspaceChip(showSettled, if (claim) "Completed" else "Settled") { setShowSettled(true) }
-                            if (claim || context.tags.isNotEmpty()) JvyFilterButton(
-                                onClick = { showFilters = !showFilters },
-                                outlined = true,
-                                activeCount = filterCount,
-                            )
+                        val controls: @Composable ((@Composable () -> Unit)?) -> Unit = { exportButton ->
+                            val tools: @Composable () -> Unit = {
+                                Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    if (claim || context.tags.isNotEmpty()) JvyFilterButton(
+                                        onClick = { showFilters = !showFilters },
+                                        outlined = true,
+                                        activeCount = filterCount,
+                                    )
+                                    exportButton?.invoke()
+                                }
+                            }
+                            val activeLabel = if (claim) "In progress" else "Open"
+                            val settledLabel = if (claim) "Completed" else "Settled"
+                            BoxWithConstraints {
+                                if (maxWidth < 288.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                        verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                                        WorkspaceChip(!showSettled, activeLabel, { setShowSettled(false) })
+                                        WorkspaceChip(showSettled, settledLabel, { setShowSettled(true) })
+                                        tools()
+                                    }
+                                } else {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        WorkspaceChip(!showSettled, activeLabel, { setShowSettled(false) }, Modifier.weight(1f))
+                                        WorkspaceChip(showSettled, settledLabel, { setShowSettled(true) }, Modifier.weight(1f))
+                                        tools()
+                                    }
+                                }
+                            }
+                        }
+                        if (claim && onExport != null) {
+                            ClaimExportActions(matching.map { it.id }, filtered.map { it.id }, onExport) { button ->
+                                controls(button)
+                            }
+                        } else {
+                            controls(null)
                         }
                         if (showFilters) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
@@ -342,7 +372,6 @@ internal fun SettlementList(
                                 groupByPayer = false
                             }) { Text("Clear filters") }
                         }
-                        if (claim && onExport != null) ClaimExportActions(matching.map { it.id }, filtered.map { it.id }, onExport)
                         if (claim) exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     }
                 }
@@ -376,9 +405,21 @@ private val SettlementWorkspace.title: String
     get() = if (this == SettlementWorkspace.REIMBURSEMENTS) "Reimbursements" else "Bill splits"
 
 @Composable
-private fun WorkspaceChip(selected: Boolean, label: String, onClick: () -> Unit) {
-    FilterChip(selected, onClick, { Text(label) },
-        modifier = Modifier.heightIn(min = JvySpacing.TouchTarget), shape = CircleShape)
+private fun WorkspaceChip(selected: Boolean, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        selected = selected, onClick = onClick,
+        modifier = modifier.heightIn(min = JvySpacing.TouchTarget),
+        shape = JvyShapes.Control,
+        color = if (selected) colors.secondaryContainer else colors.surface,
+        contentColor = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+        border = if (selected) null else BorderStroke(1.dp, colors.outline),
+    ) {
+        Box(Modifier.padding(horizontal = JvySpacing.Related, vertical = JvySpacing.Tight),
+            contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
 }
 
 @Composable
@@ -534,7 +575,7 @@ internal fun SettlementForm(
                                 }
                             }
                             FilterChip(index == me, { me = index }, { Text("Me") },
-                                Modifier.padding(start = 4.dp).heightIn(min = JvySpacing.TouchTarget)
+                                Modifier.padding(start = JvySpacing.Tight).heightIn(min = JvySpacing.TouchTarget)
                                     .semantics { contentDescription = "Mark ${name.ifBlank { "person ${index + 1}" }} as me" })
                             IconButton(
                                 enabled = index != me && participants.size > 2,

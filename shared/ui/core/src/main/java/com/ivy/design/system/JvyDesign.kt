@@ -68,6 +68,7 @@ object JvyTypography {
 
 object JvyShapes {
     val Logo = RoundedCornerShape(percent = 22)
+    val Marker = RoundedCornerShape(8.dp)
     val Control = RoundedCornerShape(16.dp)
     val Card = RoundedCornerShape(20.dp)
     val Sheet = RoundedCornerShape(24.dp)
@@ -111,18 +112,18 @@ fun JvyLogo(modifier: Modifier = Modifier) {
 @Composable
 fun JvyButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
               colors: ButtonColors = ButtonDefaults.buttonColors(), content: @Composable RowScope.() -> Unit) {
-    androidx.compose.material3.Button(onClick, modifier.heightIn(min = 48.dp), enabled, shape = JvyShapes.Control, colors = colors, content = content)
+    androidx.compose.material3.Button(onClick, modifier.heightIn(min = JvySpacing.TouchTarget), enabled, shape = JvyShapes.Control, colors = colors, content = content)
 }
 
 @Composable
 fun JvyOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
                       colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
                       contentPadding: PaddingValues = ButtonDefaults.ContentPadding, content: @Composable RowScope.() -> Unit) {
-    androidx.compose.material3.OutlinedButton(onClick, modifier.heightIn(min = 48.dp), enabled, shape = JvyShapes.Control, colors = colors, contentPadding = contentPadding, content = content)
+    androidx.compose.material3.OutlinedButton(onClick, modifier.heightIn(min = JvySpacing.TouchTarget), enabled, shape = JvyShapes.Control, colors = colors, contentPadding = contentPadding, content = content)
 }
 
 @Composable
 fun JvyTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
                   content: @Composable RowScope.() -> Unit) {
-    androidx.compose.material3.TextButton(onClick, modifier.heightIn(min = 48.dp), enabled, shape = JvyShapes.Control, content = content)
+    androidx.compose.material3.TextButton(onClick, modifier.heightIn(min = JvySpacing.TouchTarget), enabled, shape = JvyShapes.Control, content = content)
 }

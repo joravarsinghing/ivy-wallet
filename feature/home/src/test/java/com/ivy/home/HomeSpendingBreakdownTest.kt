@@ -7,7 +7,7 @@ import org.junit.Test
 
 class HomeSpendingBreakdownTest {
     @Test
-    fun `ranks top three and groups the rest`() {
+    fun `ranks top four and groups the rest`() {
         val state = buildHomeSpendingBreakdown(
             listOf(
                 row("Food", "50"),
@@ -18,9 +18,9 @@ class HomeSpendingBreakdownTest {
             )
         )
 
-        assertEquals(listOf("Food", "Rent", "Travel", "Other"), state.rows.map { it.label })
+        assertEquals(listOf("Food", "Rent", "Travel", "Other one", "Other"), state.rows.map { it.label })
         assertEquals(BigDecimal("100"), state.total)
-        assertEquals(BigDecimal("10"), state.rows.last().amount)
+        assertEquals(BigDecimal("5"), state.rows.last().amount)
         assertEquals(BigDecimal("100.0000"), state.rows.sumOf { it.percentage })
     }
 

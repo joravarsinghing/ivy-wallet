@@ -1,6 +1,8 @@
 package com.ivy.importdata.csvimport.flow
 
+import com.ivy.design.system.JvySpacing
 import android.annotation.SuppressLint
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -114,7 +116,7 @@ fun ImportResultUI(
 
             if (!isWalletBackup) {
                 IvyDividerLine(
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier.padding(horizontal = JvySpacing.PageGutter)
                 )
 
                 FailedSectionUI(
@@ -126,16 +128,16 @@ fun ImportResultUI(
 
         if (result.failedRows.isNotEmpty()) {
             var expanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-            com.ivy.design.system.JvyTextButton({ expanded = !expanded }, Modifier.padding(horizontal = 24.dp)) {
+            com.ivy.design.system.JvyTextButton({ expanded = !expanded }, Modifier.padding(horizontal = JvySpacing.PageGutter)) {
                 Text(if (expanded) "Hide failed rows" else "Review ${result.failedRows.size} failed rows")
             }
             if (expanded) result.failedRows.take(100).forEach { row ->
                 Text(failedImportRowText(row, com.ivy.design.system.LocalFinancialVisibility.current),
-                    Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                    Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Tight),
                     style = com.ivy.design.system.JvyTypography.Supporting)
             }
             if (expanded && result.failedRows.size > 100) Text("Showing the first 100 failed rows. Check the original file for the remaining rows.",
-                Modifier.padding(horizontal = 24.dp))
+                Modifier.padding(horizontal = JvySpacing.PageGutter))
         }
 
         if (!isManualCsvImport && !isWalletBackup) {
@@ -152,10 +154,11 @@ fun ImportResultUI(
             Spacer(modifier = Modifier.height(8.dp))
 
             Button(
+                shape = com.ivy.design.system.JvyShapes.Control,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
-                    .padding(horizontal = 16.dp),
+                    .heightIn(min = JvySpacing.TouchTarget)
+                    .padding(horizontal = JvySpacing.Group),
                 onClick = {
                     nav.navigateTo(CSVScreen(launchedFromOnboarding = launchedFromOnboarding))
                 }
@@ -183,7 +186,7 @@ fun ImportResultUI(
             OnboardingButton(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = JvySpacing.Group),
                 text = stringResource(R.string.finish),
                 textColor = White,
                 backgroundGradient = GradientIvy,
@@ -197,9 +200,10 @@ fun ImportResultUI(
                 Spacer(Modifier.height(12.dp))
 
                 Button(
+                    shape = com.ivy.design.system.JvyShapes.Control,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = JvySpacing.PageGutter),
                     onClick = onTryAgain,
                     enabled = true
                 ) {

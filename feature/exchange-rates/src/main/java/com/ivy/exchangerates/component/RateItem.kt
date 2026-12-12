@@ -1,5 +1,6 @@
 package com.ivy.exchangerates.component
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,7 @@ fun RateItem(
     Row(
         modifier = modifier
             .padding(
-                horizontal = 16.dp
+                horizontal = JvySpacing.Group
             )
             .clickable(onClick = onClick)
             .border(2.dp, UI.colors.medium, UI.shapes.r4)
@@ -44,7 +45,7 @@ fun RateItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = JvySpacing.Group, vertical = JvySpacing.ActionInset),
             verticalAlignment = Alignment.CenterVertically
 
         ) {

@@ -1,5 +1,6 @@
 package com.ivy.security.ui
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -38,7 +39,7 @@ internal fun SecurityUnlockContent(
     var help by remember { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().systemBarsPadding().imePadding(), contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+            Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(JvySpacing.Section),
                 verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 JvyLogo(Modifier.size(88.dp))
                 Text("Jvy Wallet", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
@@ -88,7 +89,7 @@ internal fun SecurityUnlockContent(
 internal fun ScreenCaptureSetting(allowed: Boolean, onChange: (Boolean) -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Screenshots & screen recording", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 Switch(checked = allowed, onCheckedChange = { if (it) confirm = true else onChange(false) }, modifier = Modifier.semantics { contentDescription = "Allow screenshots and screen recording" })

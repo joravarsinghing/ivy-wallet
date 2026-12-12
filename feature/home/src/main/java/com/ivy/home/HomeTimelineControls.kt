@@ -37,7 +37,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun HomeCurrentHeader(name: String, currency: String, balance: BigDecimal, hidden: Boolean, openBalance: () -> Unit) {
     val nav = navigation()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (name.isBlank()) stringResource(R.string.hi) else stringResource(R.string.hi_name, name),
                 Modifier.weight(1f).testTag("home_greeting_text"), style = MaterialTheme.typography.titleLarge)
@@ -49,7 +49,7 @@ internal fun HomeCurrentHeader(name: String, currency: String, balance: BigDecim
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(if (hidden) "••••" else financialText(formatDecimalMoney(balance, currency)),
             Modifier.fillMaxWidth().clip(JvyShapes.Control).clickable(role = Role.Button, onClick = openBalance)
-                .heightIn(min = 48.dp).padding(vertical = 8.dp).testTag("home_balance"),
+                .heightIn(min = 48.dp).padding(vertical = JvySpacing.Related).testTag("home_balance"),
             style = JvyTypography.Amount, color = MaterialTheme.colorScheme.onBackground)
     }
 }
@@ -79,7 +79,7 @@ internal fun HomeTimelineControls(selection: HomePeriodSelection, applied: HomeP
     window: HomeDateWindow?, loading: Boolean, error: String?, capped: Boolean,
     openChooser: () -> Unit, select: (HomePeriodSelection) -> Unit, retry: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).testTag("home_period_controls"),
+    Column(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter).testTag("home_period_controls"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier.fillMaxWidth(),
@@ -131,7 +131,7 @@ internal fun HomePeriodSummary(stats: IncomeExpensePair, currency: String, hidde
     val converter = LocalTimeConverter.current
     val nav = navigation()
     val minWidth = if (LocalDensity.current.fontScale > 1.3f) 240.dp else 144.dp
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(TransactionType.INCOME to stats.income, TransactionType.EXPENSE to stats.expense).forEach { (type, amount) ->
             val incoming = type == TransactionType.INCOME
@@ -144,7 +144,7 @@ internal fun HomePeriodSummary(stats: IncomeExpensePair, currency: String, hidde
                 shape = JvyShapes.Card, colors = CardDefaults.cardColors(
                     containerColor = surface,
                     contentColor = MaterialTheme.colorScheme.onSurface)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                         Box(Modifier.size(8.dp).background(accent, CircleShape))
                         Text(stringResource(if (incoming) R.string.income else R.string.expenses), style = MaterialTheme.typography.titleSmall)

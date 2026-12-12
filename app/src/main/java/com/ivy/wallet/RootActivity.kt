@@ -102,6 +102,18 @@ class RootActivity : AppCompatActivity(), RootScreen {
         // Fail private before Compose has read the user's unlocked-screen preference.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setupApp()
+        // Register the route stack as the fallback. Compose child handlers take priority.
+        onBackPressedDispatcher.addCallback(object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!viewModel.isAppLocked() && navigation.onBackPressed()) return
+                isEnabled = false
+                try {
+                    onBackPressedDispatcher.onBackPressed()
+                } finally {
+                    isEnabled = true
+                }
+            }
+        })
         if (navigation.currentScreen == null) {
             pendingNavigationState = savedInstanceState?.getStringArrayList("jvy.navigation.v1")
             if (pendingNavigationState != null) {
@@ -389,16 +401,6 @@ class RootActivity : AppCompatActivity(), RootScreen {
 
     override fun onPause() {
         super.onPause()
-    }
-
-    override fun onBackPressed() {
-        if (viewModel.isAppLocked()) {
-            super.onBackPressed()
-        } else {
-            if (!navigation.onBackPressed()) {
-                super.onBackPressed()
-            }
-        }
     }
 
     @Suppress("TooGenericExceptionCaught", "PrintStackTrace")

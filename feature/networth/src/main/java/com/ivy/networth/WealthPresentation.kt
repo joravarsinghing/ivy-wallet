@@ -1,5 +1,6 @@
 package com.ivy.networth
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -53,7 +54,7 @@ internal fun WealthSummary(result: WealthResult, hidden: Boolean) {
 private fun WealthSummaryMetric(label: String, value: BigDecimal, currency: String, hidden: Boolean, debt: Boolean) {
     val ink = if (debt) JvyFinanceColors.debt() else JvyFinanceColors.asset()
     Surface(shape = JvyShapes.Control, color = if (debt) JvyFinanceColors.debtSurface() else JvyFinanceColors.assetSurface()) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(JvySpacing.ActionInset), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(if (debt) Icons.Outlined.RemoveCircleOutline else Icons.Outlined.AddCircleOutline, null, Modifier.size(20.dp), tint = ink)
                 Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
@@ -77,10 +78,10 @@ internal fun WealthPositionRow(line: WealthLine, currency: String, hidden: Boole
     val debt = (line.reportingAmount?.signum() ?: if (line.item.kind.isDebt) -1 else 1) < 0
     val ink = if (debt) JvyFinanceColors.debt() else JvyFinanceColors.asset()
     OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(shape = JvyShapes.Control, color = if (debt) JvyFinanceColors.debtSurface() else JvyFinanceColors.assetSurface()) {
-                    Icon(line.item.kind.symbol(), null, Modifier.padding(12.dp).size(24.dp), tint = ink)
+                    Icon(line.item.kind.symbol(), null, Modifier.padding(JvySpacing.ActionInset).size(24.dp), tint = ink)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(line.item.name, style = MaterialTheme.typography.titleMedium)

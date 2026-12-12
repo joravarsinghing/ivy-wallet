@@ -18,6 +18,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class ClaimReceipt(val id: String, val name: String) {
+    val filenameStem: String get() = name.substringBeforeLast('.')
+    val extension: String get() = name.substringAfterLast('.')
     val proofId: String get() = "P-$id"
     val exportName: String get() = "$proofId-$name"
 }
@@ -80,6 +82,17 @@ class ReceiptStore @Inject constructor(@ApplicationContext context: Context) {
         lock.withLock { file(claimId, receipt).inputStream().use { it.copyTo(output) } }
     }
 
+    suspend fun rename(claimId: String, receipt: ClaimReceipt, newStem: String): Unit = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val original = file(claimId, receipt)
+            val name = renamedReceiptName(newStem, original.extension)
+            val destination = File(original.parentFile, "${receipt.id}--$name")
+            if (original != destination) {
+                check(!destination.exists() && original.renameTo(destination))
+            }
+        }
+    }
+
     suspend fun remove(claimId: String, receipt: ClaimReceipt): Unit = withContext(Dispatchers.IO) {
         lock.withLock { check(file(claimId, receipt).delete()) }
     }
@@ -132,10 +145,22 @@ class ReceiptStore @Inject constructor(@ApplicationContext context: Context) {
         .sortedWith(compareBy(File::lastModified, File::getName))
 
     private fun file(claimId: String, receipt: ClaimReceipt): File =
-        checkNotNull(files(claimId).firstOrNull { it.name == "${receipt.id}--${receipt.name}" })
+        checkNotNull(files(claimId).firstOrNull { it.name.substringBefore("--") == receipt.id })
 
     private companion object {
         const val MAX_RECEIPTS = 20
         const val MAX_BYTES = 15L * 1024 * 1024
     }
+}
+
+private val receiptStemPattern = Regex("[\\p{L}\\p{N} ._-]+")
+
+fun validReceiptStem(value: String): Boolean {
+    val stem = value.trim()
+    return stem.length in 1..48 && stem.trim('.', ' ').isNotEmpty() && receiptStemPattern.matches(stem)
+}
+
+internal fun renamedReceiptName(stem: String, extension: String): String {
+    require(validReceiptStem(stem))
+    return "${stem.trim().trimEnd('.', ' ')}.$extension"
 }

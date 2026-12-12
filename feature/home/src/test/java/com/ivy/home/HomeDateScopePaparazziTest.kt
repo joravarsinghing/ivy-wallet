@@ -88,7 +88,17 @@ class HomeDateScopePaparazziTest(@TestParameter window: JvyPreviewWindow) : JvyA
                     labels = text((view as RootForTest).semanticsOwner.unmergedRootSemanticsNode)
                 }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     HomeTrendCard(HomeTrendState(window = scope), "AED", false, {}, {}, {}, {})
-                    HomeSpendingBreakdownCard(HomeSpendingBreakdownState(), "AED", false, dateWindow = scope)
+                    val spending = buildHomeSpendingBreakdown(
+                        listOf("Insurance", "Food & Drinks", "Bills & Fees", "Transport", "Coffee").mapIndexed { index, name ->
+                            HomeSpendingBreakdownRow(
+                                categoryId = name, label = name,
+                                color = listOf(0xFF8751CE, 0xFF18BA92, 0xFFDF506F, 0xFF4689CA, 0xFFA58247)[index].toInt(),
+                                amount = java.math.BigDecimal.valueOf((5L - index) * 100),
+                                percentage = java.math.BigDecimal.ZERO,
+                            )
+                        },
+                    )
+                    HomeSpendingBreakdownCard(spending, "AED", false, dateWindow = scope)
                     HomeCompactActivity(AppBaseData("AED", persistentListOf(account), persistentListOf()),
                         emptyDue, emptyDue, emptyList(), false, {}, {}, {}, dateWindow = scope)
                 }

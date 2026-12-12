@@ -1,5 +1,6 @@
 package com.ivy.settings
 
+import androidx.compose.material3.MaterialTheme
 import com.ivy.design.system.JvySpacing
 import com.ivy.ui.R as HelpStrings
 import androidx.annotation.DrawableRes
@@ -40,7 +41,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ivy.base.legacy.Theme
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
@@ -761,12 +761,10 @@ private fun AppSwitch(
             )
             if (description.isNotEmpty()) {
                 Text(
-                    modifier = Modifier.padding(end = 8.dp),
+                    modifier = Modifier.padding(end = JvySpacing.Related),
                     text = description,
-                    style = UI.typo.nB2.style(
-                        color = Gray,
-                        fontWeight = FontWeight.Normal
-                    ).copy(fontSize = 14.sp)
+                    style = com.ivy.design.system.JvyTypography.Supporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -789,7 +787,7 @@ private fun AccountCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = JvySpacing.Group)
             .fillMaxWidth()
             .clip(UI.shapes.r2)
             .background(UI.colors.medium, UI.shapes.r2)
@@ -872,7 +870,7 @@ private fun ExportCSV(
 
 @Composable
 private fun TCAndPrivacyPolicy() {
-    com.ivy.design.system.JvyLegalLinks(Modifier.fillMaxWidth().padding(horizontal = 24.dp))
+    com.ivy.design.system.JvyLegalLinks(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter))
 }
 
 @Composable
@@ -916,12 +914,10 @@ private fun SettingsPrimaryButton(
             )
             if (!description.isNullOrEmpty()) {
                 Text(
-                    modifier = Modifier.padding(end = 8.dp),
+                    modifier = Modifier.padding(end = JvySpacing.Related),
                     text = description,
-                    style = UI.typo.nB2.style(
-                        color = Gray,
-                        fontWeight = FontWeight.Normal
-                    ).copy(fontSize = 14.sp)
+                    style = com.ivy.design.system.JvyTypography.Supporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -937,7 +933,7 @@ private fun SettingsButtonRow(
 ) {
     Row(
         modifier = Modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = JvySpacing.Group)
             .thenIf(hasShadow) {
                 drawColoredShadow(color = backgroundGradient.startColor)
             }
@@ -1001,7 +997,7 @@ private fun CurrencyButton(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = JvySpacing.Group)
             .clip(UI.shapes.r4)
             .border(2.dp, UI.colors.medium, UI.shapes.r4)
             .clickable {

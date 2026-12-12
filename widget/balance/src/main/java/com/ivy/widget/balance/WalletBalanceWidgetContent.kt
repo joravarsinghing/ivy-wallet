@@ -1,11 +1,11 @@
 package com.ivy.widget.balance
 
+import com.ivy.design.system.JvyTypography
 import com.ivy.design.system.JvySpacing
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
@@ -59,7 +59,7 @@ fun WalletBalanceWidgetContent(
                     modifier = GlanceModifier.padding(JvySpacing.Related),
                     text = resources.getString(R.string.app_locked),
                     style = TextStyle(
-                        fontSize = 25.sp,
+                        fontSize = JvyTypography.SectionTitle.fontSize,
                         color = ColorProvider(Color.White),
                         textAlign = TextAlign.Center
                     )
@@ -99,12 +99,12 @@ fun BalanceSection(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = GlanceModifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
+        modifier = GlanceModifier.padding(start = JvySpacing.ActionInset, end = JvySpacing.ActionInset, top = JvySpacing.ActionInset),
     ) {
         Text(
             text = currency,
             style = TextStyle(
-                fontSize = 30.sp,
+                fontSize = JvyTypography.Body.fontSize,
                 color = ColorProvider(Color.White)
             )
         )
@@ -112,7 +112,7 @@ fun BalanceSection(
         Text(
             text = balance,
             style = TextStyle(
-                fontSize = 34.sp,
+                fontSize = JvyTypography.AmountLarge.fontSize,
                 fontWeight = FontWeight.Bold,
                 color = ColorProvider(Color.White)
             )
@@ -143,7 +143,7 @@ fun IncomeExpenseSection(
             Text(
                 text = "$income $currency",
                 style = TextStyle(
-                    fontSize = 16.sp,
+                    fontSize = JvyTypography.AmountSmall.fontSize,
                     fontWeight = FontWeight.Bold,
                     color = ColorProvider(Color.White)
                 )
@@ -164,7 +164,7 @@ fun IncomeExpenseSection(
             Text(
                 text = "$expense $currency",
                 style = TextStyle(
-                    fontSize = 16.sp,
+                    fontSize = JvyTypography.AmountSmall.fontSize,
                     fontWeight = FontWeight.Bold,
                     color = ColorProvider(Color.Black)
                 )

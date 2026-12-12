@@ -259,7 +259,7 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
             }
             if (expanded) {
                 VerticalDivider()
-                Box(Modifier.widthIn(min = 300.dp, max = 440.dp).weight(0.65f).fillMaxHeight().padding(24.dp).verticalScroll(rememberScrollState())) {
+                Box(Modifier.widthIn(min = 300.dp, max = 440.dp).weight(0.65f).fillMaxHeight().padding(JvySpacing.Section).verticalScroll(rememberScrollState())) {
                     val line = workspace?.current?.lines?.firstOrNull { it.item.id == selected }
                     if (line == null) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Make sense of your money", style = MaterialTheme.typography.titleLarge)

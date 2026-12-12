@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.design.system.JvyTypography
 import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.compositeOver
@@ -13,6 +14,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -65,7 +71,7 @@ fun HomeCompactActivity(
             Column(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter)
                 .clip(com.ivy.design.system.JvyShapes.Card).background(UI.colors.medium).padding(vertical = JvySpacing.Group)) {
                 Text(stringResource(R.string.planned_payments_inline), Modifier.padding(horizontal = JvySpacing.Group),
-                    style = UI.typo.b1.style(UI.colors.pureInverse, FontWeight.ExtraBold))
+                    style = JvyTypography.SectionTitle, color = UI.colors.pureInverse)
                 Spacer(Modifier.height(JvySpacing.Related))
                 planned.take(3).forEach { transaction ->
                     CompactActivityRow(transaction = transaction, baseData = baseData, hideBalance = hideBalance,
@@ -95,15 +101,17 @@ fun HomeCompactActivity(
             HomeCardHeading(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group),
                 heading = {
-                    Text("Recent activity", style = UI.typo.b1.style(UI.colors.pureInverse, FontWeight.ExtraBold))
+                    Text("Recent activity", style = JvyTypography.SectionTitle, color = UI.colors.pureInverse)
                     Text(dateWindow?.let { stringResource(R.string.home_chart_range_caption, it.displayLabel()) }
                         ?: stringResource(R.string.home_chart_range_loading),
-                        style = UI.typo.c.style(UI.colors.gray, FontWeight.Medium))
+                        style = JvyTypography.Supporting, color = UI.colors.gray)
                 },
                 action = {
-                    com.ivy.design.system.JvyTextButton(onClick = {
+                    IconButton(onClick = {
                         nav.navigateTo(TransactionsScreen(allTransactions = true, browserRange = dateWindow?.navigationRange(converter)))
-                    }) { Text("View history") }
+                    }, modifier = Modifier.size(JvySpacing.TouchTarget)) {
+                        Icon(Icons.Outlined.History, "View transaction history", tint = MaterialTheme.colorScheme.primary)
+                    }
                 },
             )
             if (recent.isNotEmpty()) {
@@ -130,7 +138,7 @@ fun HomeCompactActivity(
                 Text(
                     text = stringResource(R.string.home_activity_period_empty),
                     modifier = Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Group),
-                    style = UI.typo.c.style(UI.colors.gray, FontWeight.Medium),
+                    style = JvyTypography.Supporting, color = UI.colors.gray,
                 )
             }
         }
@@ -212,9 +220,9 @@ internal fun CompactActivityRow(
                     text = account?.name ?: "Account",
                     maxLines = if (stacked || actionLabel != null) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = UI.typo.c.style(UI.colors.gray, FontWeight.Medium),
+                    style = JvyTypography.Supporting, color = UI.colors.gray,
                 )
-                if (stacked) Text(amount, Modifier.padding(top = 4.dp),
+                if (stacked) Text(amount, Modifier.padding(top = JvySpacing.Tight),
                     style = com.ivy.design.system.JvyTypography.AmountSmall, color = amountColor)
                 if (isOverdue) Text(stringResource(R.string.overdue),
                     style = com.ivy.design.system.JvyTypography.Supporting,
@@ -225,7 +233,7 @@ internal fun CompactActivityRow(
         if (actionLabel != null && onAction != null) {
             com.ivy.design.system.JvyTextButton(
                 onClick = onAction,
-                modifier = Modifier.align(Alignment.End).padding(end = 8.dp),
+                modifier = Modifier.align(Alignment.End).padding(end = JvySpacing.Related),
             ) { Text(actionLabel) }
         }
     }

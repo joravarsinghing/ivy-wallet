@@ -1,9 +1,11 @@
 package com.ivy.importdata.csvimport.flow
 
+import com.ivy.design.system.JvySpacing
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -89,10 +91,11 @@ fun BoxWithConstraintsScope.ImportFrom(
             Spacer(Modifier.height(8.dp))
             val nav = navigation()
             Button(
+                shape = com.ivy.design.system.JvyShapes.Control,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
-                    .padding(horizontal = 16.dp),
+                    .heightIn(min = JvySpacing.TouchTarget)
+                    .padding(horizontal = JvySpacing.Group),
                 onClick = {
                     nav.navigateTo(CSVScreen(launchedFromOnboarding))
                 }
@@ -128,11 +131,11 @@ private fun ImportOption(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = JvySpacing.Group)
             .clip(UI.shapes.r3)
             .background(UI.colors.medium, UI.shapes.r3)
             .clickable(onClick = onClick)
-            .padding(vertical = 24.dp),
+            .padding(vertical = JvySpacing.Section),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(Modifier.width(20.dp))
@@ -140,7 +143,7 @@ private fun ImportOption(
         logo()
 
         Text(
-            modifier = Modifier.padding(start = 16.dp, end = 32.dp),
+            modifier = Modifier.padding(start = JvySpacing.Group, end = 32.dp),
             text = label,
             style = UI.typo.b2.style(
                 fontWeight = FontWeight.Bold,

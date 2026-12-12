@@ -1,5 +1,6 @@
 package com.ivy.onboarding.steps
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -45,7 +46,7 @@ fun BoxWithConstraintsScope.OnboardingSplashLogin(
             contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(JvySpacing.Section),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     JvyLogo(Modifier.size(88.dp))
@@ -68,7 +69,7 @@ fun BoxWithConstraintsScope.OnboardingSplashLogin(
                     com.ivy.design.system.JvyLegalLinks()
 
                 }
-                JvyButton(onSkip, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                JvyButton(onSkip, Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.ActionInset),
                     enabled = onboardingState != OnboardingState.SPLASH) {
                     Text(stringResource(R.string.offline_account))
                 }

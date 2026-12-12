@@ -147,7 +147,7 @@ fun LoanPlanningContent(state: LoanScreenState, modifier: Modifier = Modifier, o
         LoanTabControls(state.selectedTab) { onEvent(LoanScreenEvent.OnTabChanged(it)) }
         if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.loadError?.let { error ->
-            Column(Modifier.padding(horizontal = 24.dp)) {
+            Column(Modifier.padding(horizontal = JvySpacing.PageGutter)) {
                 Text(error, Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                     style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.error)
                 com.ivy.design.system.JvyTextButton({ onEvent(LoanScreenEvent.Retry) }) { Text("Try again") }
@@ -156,7 +156,7 @@ fun LoanPlanningContent(state: LoanScreenState, modifier: Modifier = Modifier, o
         LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(top = JvySpacing.Group, bottom = JvyFloatingAddClearance),
             verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
             if (state.totalOweAmount.isNotEmpty() || state.totalOwedAmount.isNotEmpty()) item {
-                Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                Column(Modifier.padding(horizontal = JvySpacing.PageGutter), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                     if (state.totalOweAmount.isNotEmpty()) Text(stringResource(R.string.you_owe, com.ivy.design.system.financialText(state.totalOweAmount)), style = JvyTypography.Supporting)
                     if (state.totalOwedAmount.isNotEmpty()) Text(stringResource(R.string.you_are_owed, com.ivy.design.system.financialText(state.totalOwedAmount)), style = JvyTypography.Supporting)
                 }
@@ -179,11 +179,11 @@ private fun LoanItem(displayLoan: DisplayLoan, onClick: () -> Unit) {
     val loan = displayLoan.loan
     val currency = displayLoan.currencyCode ?: getDefaultFIATCurrency().currencyCode
     val remaining = displayLoan.loanTotalAmount - displayLoan.amountPaid
-    OutlinedCard(onClick, Modifier.padding(horizontal = 24.dp).fillMaxWidth().testTag("loan_item"), shape = JvyShapes.Card) {
+    OutlinedCard(onClick, Modifier.padding(horizontal = JvySpacing.PageGutter).fillMaxWidth().testTag("loan_item"), shape = JvyShapes.Card) {
         Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = JvyShapes.Control, color = loan.color.toComposeColor()) {
-                    ItemIconSDefaultIcon(modifier = Modifier.padding(8.dp), iconName = loan.icon,
+                    ItemIconSDefaultIcon(modifier = Modifier.padding(JvySpacing.Related), iconName = loan.icon,
                         defaultIcon = R.drawable.ic_custom_loan_s, tint = findContrastTextColor(loan.color.toComposeColor()))
                 }
                 Spacer(Modifier.width(8.dp))

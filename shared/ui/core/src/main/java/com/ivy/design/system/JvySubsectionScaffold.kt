@@ -19,7 +19,7 @@ import com.ivy.ui.R
 fun JvyBackButton(onClick: () -> Unit, modifier: Modifier = Modifier,
                   tint: Color = Color.Unspecified, enabled: Boolean = true) {
     val iconTint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onBackground else tint
-    IconButton(onClick, modifier.size(48.dp).testTag("subsection_back"), enabled = enabled) {
+    IconButton(onClick, modifier.size(JvySpacing.TouchTarget).testTag("subsection_back"), enabled = enabled) {
         Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.jvy_navigation_back),
             tint = if (enabled) iconTint else iconTint.copy(alpha = .38f))
     }
@@ -27,7 +27,7 @@ fun JvyBackButton(onClick: () -> Unit, modifier: Modifier = Modifier,
 
 @Composable
 fun JvyCloseButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    IconButton(onClick, modifier.size(48.dp), enabled = enabled) {
+    IconButton(onClick, modifier.size(JvySpacing.TouchTarget), enabled = enabled) {
         Icon(Icons.Outlined.Close, stringResource(R.string.cancel), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .38f))
     }
 }

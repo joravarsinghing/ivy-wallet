@@ -88,7 +88,7 @@ fun BoxWithConstraintsScope.AccountsContent(
             }
             if (!state.hideTotalBalance) item(key = "totals", contentType = "totals") {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Wallet balance", style = MaterialTheme.typography.titleSmall)
                         Text(com.ivy.design.system.financialText(accountMoney(state.totalBalanceWithoutExcluded.toBigDecimalOrNull(), state.baseCurrency, state.hideBalances)), style = JvyTypography.Amount)
                         Text("Accounts included in your wallet total. This is not your net worth.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -143,7 +143,7 @@ internal fun AccountCardContent(data: AccountData, baseCurrency: String, compact
     OutlinedCard(onClick = onClick, interactionSource = interaction, shape = JvyShapes.Card,
         modifier = modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }.testTag("account_${data.account.id.value}"),
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
+        Column(Modifier.fillMaxWidth().padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ItemIconSDefaultIcon(iconName = data.account.icon?.id, defaultIcon = R.drawable.ic_custom_account_s, tint = accent)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

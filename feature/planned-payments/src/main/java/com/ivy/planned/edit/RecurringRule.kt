@@ -1,5 +1,6 @@
 package com.ivy.planned.edit
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -87,7 +88,7 @@ private fun RecurringRuleCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = JvySpacing.Group)
             .clip(UI.shapes.r4)
             .background(UI.colors.medium, UI.shapes.r4)
             .clickable(onClick = onClick)

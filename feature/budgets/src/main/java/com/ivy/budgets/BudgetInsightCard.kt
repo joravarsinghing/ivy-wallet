@@ -1,5 +1,6 @@
 package com.ivy.budgets
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,7 +28,7 @@ fun BudgetInsightCard(insight: BudgetInsight, currency: String, modifier: Modifi
             .fillMaxWidth()
             .clip(JvyShapes.Card)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(16.dp),
+            .padding(JvySpacing.Group),
     ) {
         Text("Budget health", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))

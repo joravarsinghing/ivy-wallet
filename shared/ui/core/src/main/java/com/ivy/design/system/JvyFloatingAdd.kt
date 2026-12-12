@@ -29,6 +29,7 @@ fun JvyFloatingAdd(label: String, actionLabel: String, onClick: () -> Unit, modi
         onClick = onClick,
         modifier = modifier.padding(end = JvySpacing.PageGutter, bottom = JvySpacing.Group)
             .semantics { contentDescription = actionLabel },
+        shape = JvyShapes.Control,
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
         icon = { Icon(Icons.Outlined.Add, null) },

@@ -13,6 +13,7 @@ fun AgreeButton(
     onClick: () -> Unit
 ) {
     Button(
+        shape = com.ivy.design.system.JvyShapes.Control,
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         onClick = onClick,

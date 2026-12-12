@@ -162,6 +162,15 @@ class NavigationLayoutContractTest {
         assertTrue(welcome.contains("verticalScroll("))
     }
 
+    @Test fun `activity back is a fallback after nested Compose screens`() {
+        val activity = source("app/src/main/java/com/ivy/wallet/RootActivity.kt")
+        val fallback = activity.indexOf("onBackPressedDispatcher.addCallback")
+        assertTrue(fallback >= 0 && fallback < activity.indexOf("setContent {"))
+        assertFalse(activity.contains("override fun onBackPressed()"))
+        assertTrue(source("feature/main/src/main/java/com/ivy/main/settlements/SettlementsScreen.kt")
+            .contains("BackHandler(editingStructure || create != null"))
+    }
+
     @Test fun `editor restoration is scoped to visits not just equal route arguments`() {
         val rootActivity = source("app/src/main/java/com/ivy/wallet/RootActivity.kt")
         assertTrue(rootActivity.contains("SaveableStateProvider(\"route:\$entryId\")"))

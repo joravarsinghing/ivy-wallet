@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.design.system.JvyTypography
 import com.ivy.design.system.JvySpacing
 import androidx.compose.ui.res.stringResource
 import com.ivy.ui.R as HelpStrings
@@ -92,10 +93,7 @@ fun SafeToSpendCard(
             Text(
                 modifier = Modifier.weight(1f),
                 text = "Safe to spend",
-                style = UI.typo.b1.style(
-                    color = visualStyle.textColor,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
+                style = JvyTypography.SectionTitle, color = visualStyle.textColor,
             )
             com.ivy.design.system.JvySectionHelp(
                 HelpStrings.string.help_safe_title,

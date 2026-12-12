@@ -1,5 +1,6 @@
 package com.ivy.poll.impl.ui.composables
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -30,7 +31,7 @@ fun PollContent(
     modifier = modifier
       .fillMaxSize()
       .verticalScroll(rememberScrollState())
-      .padding(horizontal = 16.dp)
+      .padding(horizontal = JvySpacing.Group)
   ) {
     Spacer(Modifier.height(48.dp))
     Text(
@@ -65,6 +66,7 @@ private fun VoteButton(
   onClick: () -> Unit,
 ) {
   Button(
+    shape = com.ivy.design.system.JvyShapes.Control,
     modifier = modifier
       .fillMaxWidth()
       .defaultMinSize(minHeight = 48.dp),

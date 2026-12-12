@@ -154,7 +154,7 @@ internal fun BoxWithConstraintsScope.ExchangeRatesContent(
                 Text(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = JvySpacing.Group),
                     text = "${it.from}-${it.to}",
                     style = UI.typo.nH2.style(
                         textAlign = TextAlign.Center,

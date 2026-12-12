@@ -1,5 +1,6 @@
 package com.ivy.releases
 
+import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyTopAppBar
 
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +70,7 @@ private fun ReleasesUi(
         }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            modifier = Modifier.padding(start = JvySpacing.ActionInset, end = JvySpacing.ActionInset, bottom = JvySpacing.ActionInset),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = innerPadding,
         ) {
@@ -134,7 +135,7 @@ private fun ReleaseInfoCard(
             browser.openUri(releaseInfo.releaseUrl)
         }
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(JvySpacing.ActionInset)) {
             ReleaseInfoRow(releaseInfo = releaseInfo)
 
             if (releaseInfo.releaseCommits.isNotEmpty()) {
@@ -207,6 +208,7 @@ private fun ReleasesErrorState(
             color = MaterialTheme.colorScheme.error
         )
         ElevatedButton(
+            shape = com.ivy.design.system.JvyShapes.Control,
             onClick = onClick
         ) {
             Text(text = stringResource(R.string.try_again))
@@ -220,6 +222,7 @@ private fun GitHubButton(
     onClick: () -> Unit
 ) {
     FloatingActionButton(
+        shape = com.ivy.design.system.JvyShapes.Control,
         modifier = modifier,
         onClick = onClick,
         containerColor = MaterialTheme.colorScheme.primary,

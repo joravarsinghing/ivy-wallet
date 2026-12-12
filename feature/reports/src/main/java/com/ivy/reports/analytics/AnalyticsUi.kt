@@ -40,7 +40,7 @@ internal sealed interface ExploreLoad {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReportModeControls(explore: Boolean, onExplore: (Boolean) -> Unit) {
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected = !explore, onClick = { onExplore(false) }, label = { Text("Transactions") },
             modifier = Modifier.heightIn(min = 48.dp), shape = JvyShapes.Control)
@@ -70,7 +70,7 @@ internal fun rememberExploreLoad(state: ReportScreenState, section: ExploreSecti
 @Composable
 internal fun ExploreControls(section: ExploreSection, onSection: (ExploreSection) -> Unit,
                              advanced: Boolean, onAdvanced: (Boolean) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Explore your money", style = JvyTypography.SectionTitle, color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,20 +101,20 @@ internal fun LazyListScope.exploreItems(load: ExploreLoad, advanced: Boolean, on
                                       onWorkspace: (() -> Unit)? = null) {
     when (load) {
         ExploreLoad.Loading -> item(key = "explore-loading", contentType = "status") {
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(JvySpacing.Section), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text("Preparing analysis…", style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onBackground)
             }
         }
         ExploreLoad.Failed -> item(key = "explore-failed", contentType = "status") {
-            Column(Modifier.padding(24.dp)) {
+            Column(Modifier.padding(JvySpacing.Section)) {
                 Text("Analysis couldn't load. Your records are unchanged.", color = MaterialTheme.colorScheme.onBackground)
                 JvyTextButton(onRetry) { Text("Retry") }
             }
         }
         is ExploreLoad.Ready -> {
             item(key = "explore-caption", contentType = "scope") {
-                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(JvySpacing.Section), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(load.board.caption, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onBackground)
                     load.board.notices.forEach { Text(it, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     JvyTextButton(onRetry) { Text("Refresh analysis") }

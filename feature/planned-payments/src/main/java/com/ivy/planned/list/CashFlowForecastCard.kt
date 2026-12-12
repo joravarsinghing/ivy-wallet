@@ -1,5 +1,6 @@
 package com.ivy.planned.list
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,13 +28,13 @@ fun CashFlowForecastCard(forecast: CashFlowForecast, currency: String, modifier:
     )
     Surface(
         modifier = modifier
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = JvySpacing.PageGutter)
             .fillMaxWidth(),
         shape = JvyShapes.Card,
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Cash-flow forecast · $currency", style = JvyTypography.SectionTitle)
             val largeText = LocalDensity.current.fontScale > 1.3f
             BoxWithConstraints {

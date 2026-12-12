@@ -1,5 +1,6 @@
 package com.ivy.onboarding.steps
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -101,7 +102,7 @@ fun BoxWithConstraintsScope.OnboardingCategories(
         footer = {
             if (suggestionSubmission.saving) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
             suggestionSubmission.error?.let { error ->
-                Text(error, Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics {
+                Text(error, Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related).semantics {
                     liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
                 }, color = androidx.compose.material3.MaterialTheme.colorScheme.error,
                     style = com.ivy.design.system.JvyTypography.Supporting)
@@ -152,7 +153,7 @@ fun BoxWithConstraintsScope.OnboardingCategories(
                     }
 
                     Text(
-                        modifier = Modifier.padding(horizontal = 24.dp),
+                        modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
                         text = stringResource(R.string.suggestions),
                         style = UI.typo.b1.style(
                             fontWeight = FontWeight.ExtraBold
@@ -219,10 +220,10 @@ private fun CategoryCard(category: Category, enabled: Boolean = true, onClick: (
     androidx.compose.material3.OutlinedCard(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter),
         shape = com.ivy.design.system.JvyShapes.Card,
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.padding(JvySpacing.Group), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
             ItemIconSDefaultIcon(
                 modifier = Modifier.background(categoryColor, CircleShape),

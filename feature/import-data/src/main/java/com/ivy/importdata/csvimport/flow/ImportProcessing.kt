@@ -1,5 +1,6 @@
 package com.ivy.importdata.csvimport.flow
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,7 +65,7 @@ fun ImportProcessing(
         Spacer(Modifier.height(24.dp))
 
         IvyDividerLine(
-            modifier = Modifier.padding(horizontal = 24.dp)
+            modifier = Modifier.padding(horizontal = JvySpacing.PageGutter)
         )
 
         Spacer(modifier = Modifier.weight(1f))
@@ -97,7 +98,7 @@ private fun ProgressBar(
         modifier = Modifier
             .fillMaxWidth()
             .height(32.dp)
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = JvySpacing.PageGutter)
             .background(UI.colors.medium, UI.shapes.rFull),
         verticalAlignment = Alignment.CenterVertically
     ) {

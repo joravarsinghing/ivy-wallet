@@ -1,5 +1,6 @@
 package com.ivy.balance
 
+import com.ivy.design.system.JvySpacing
 import com.ivy.domain.usecase.analytics.ContextCharts
 import com.ivy.design.system.chart.JvyAnalyticsCard
 
@@ -115,7 +116,7 @@ private fun BoxWithConstraintsScope.UI(
 
         IvyDividerLine(
             modifier = Modifier
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = JvySpacing.PageGutter)
         )
 
         Spacer(Modifier.height(40.dp))

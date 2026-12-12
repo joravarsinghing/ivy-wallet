@@ -1,5 +1,7 @@
 package com.ivy.home
 
+import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyTypography
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,7 +97,7 @@ fun EmergencyFundCoverageCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = JvySpacing.PageGutter)
             .drawColoredShadow(visualStyle.shadowColor)
             .background(visualStyle.background.asHorizontalBrush(), UI.shapes.r3)
             .testTag("emergency_fund_coverage_card"),
@@ -103,18 +105,15 @@ fun EmergencyFundCoverageCard(
         Spacer(Modifier.height(16.dp))
 
         Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
+            modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
             text = "Safety cushion",
-            style = UI.typo.b1.style(
-                color = visualStyle.textColor,
-                fontWeight = FontWeight.ExtraBold,
-            ),
+            style = JvyTypography.SectionTitle, color = visualStyle.textColor,
         )
 
         Spacer(Modifier.height(4.dp))
 
         Row(
-            modifier = Modifier.padding(horizontal = 24.dp),
+            modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -128,7 +127,7 @@ fun EmergencyFundCoverageCard(
 
         Spacer(Modifier.height(4.dp))
 
-        Row(modifier = Modifier.padding(horizontal = 24.dp)) {
+        Row(modifier = Modifier.padding(horizontal = JvySpacing.PageGutter)) {
             AmountCurrencyB1(
                 amount = coverage.protectedBuffer.toDouble(),
                 currency = currency,
@@ -140,7 +139,7 @@ fun EmergencyFundCoverageCard(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+            modifier = Modifier.padding(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter, bottom = 20.dp),
             text = coverage.educationalMessage(),
             style = UI.typo.b2.style(
                 color = visualStyle.textColor,

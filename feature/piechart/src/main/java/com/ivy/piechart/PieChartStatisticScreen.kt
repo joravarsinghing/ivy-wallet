@@ -1,5 +1,6 @@
 package com.ivy.piechart
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -176,7 +177,7 @@ private fun BoxWithConstraintsScope.UI(
 
             BalanceRow(
                 modifier = Modifier
-                    .padding(start = 32.dp, end = 16.dp)
+                    .padding(start = 32.dp, end = JvySpacing.Group)
                     .testTag("piechart_total_amount")
                     .alpha(percentExpanded),
                 currency = state.baseCurrency,
@@ -264,7 +265,7 @@ private fun Header(
             .fillMaxWidth()
             .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
             .statusBarsPadding()
-            .padding(top = 16.dp),
+            .padding(top = JvySpacing.Group),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(Modifier.width(20.dp))
@@ -378,7 +379,7 @@ private fun CategoryAmountCard(
 
     Row(
         modifier = Modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = JvySpacing.Group)
             .fillMaxWidth()
             .thenIf(selectedState) {
                 drawColoredShadow(backgroundColor)
@@ -388,7 +389,7 @@ private fun CategoryAmountCard(
             .clickable {
                 onClick()
             }
-            .padding(vertical = 16.dp),
+            .padding(vertical = JvySpacing.Group),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(Modifier.width(20.dp))
@@ -420,7 +421,7 @@ private fun CategoryAmountCard(
                 Text(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(end = 16.dp),
+                        .padding(end = JvySpacing.Group),
                     text = category?.name?.value ?: stringResource(R.string.unspecified),
                     style = UI.typo.b2.style(
                         color = textColor,

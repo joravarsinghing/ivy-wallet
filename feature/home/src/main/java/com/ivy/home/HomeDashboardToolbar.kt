@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,7 +13,7 @@ import com.ivy.design.system.JvyTypography
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeDashboardToolbar(onOpenEditor: () -> Unit, modifier: Modifier = Modifier) {
-    FlowRow(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+    FlowRow(modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Tight),
         horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Your dashboard", Modifier.padding(vertical = 14.dp), style = JvyTypography.Supporting,
             color = MaterialTheme.colorScheme.onSurfaceVariant)

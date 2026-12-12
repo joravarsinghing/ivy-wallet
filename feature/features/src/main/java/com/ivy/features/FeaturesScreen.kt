@@ -1,5 +1,6 @@
 package com.ivy.features
 
+import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyTopAppBar
 
 import androidx.compose.foundation.layout.Arrangement
@@ -123,7 +124,7 @@ private fun FeatureRow(
         onClick = onToggleClick,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -155,7 +156,7 @@ private fun FeatureSectionDivider(
         Spacer(Modifier.height(16.dp))
 
         Text(
-            modifier = Modifier.padding(start = 16.dp),
+            modifier = Modifier.padding(start = JvySpacing.Group),
             text = text,
             style = MaterialTheme.typography.titleMedium.copy(
                 color = color,

@@ -125,7 +125,7 @@ fun BoxWithConstraintsScope.GoalsScreenContent(state: GoalScreenState, modifier:
 @Composable
 private fun ReservedSummary(amount: Double, currency: String, count: Int) {
     Surface(shape = JvyShapes.Card, color = MaterialTheme.colorScheme.surfaceVariant) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+        Column(Modifier.fillMaxWidth().padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             Text("Reserved for goals", style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(money(amount, currency), style = JvyTypography.Amount, color = MaterialTheme.colorScheme.onSurface)
             Text("$count active ${if (count == 1) "goal" else "goals"} · Excluded from Safe to Spend.",

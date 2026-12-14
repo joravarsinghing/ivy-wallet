@@ -26,6 +26,7 @@ class NetWorthViewModel @Inject constructor(
     private val reader: WealthWorkspaceUseCase,
     private val repository: WealthRepository,
     private val prefs: SharedPrefs,
+    private val rateRefresh: WealthRateRefresh,
 ) : ViewModel() {
     var workspace by mutableStateOf<WealthWorkspace?>(null)
         private set
@@ -146,6 +147,46 @@ class NetWorthViewModel @Inject constructor(
             load()
         } catch (_: Exception) { error = "Could not save the setup review." }
     }
+    var refreshingRates by mutableStateOf(false)
+        private set
+    var rateRefreshMessage by mutableStateOf<String?>(null)
+        private set
+    private var lastRateCheck by mutableStateOf<Pair<String, String>?>(null)
+
+    fun rateCheck(currency: String): Pair<String, String>? {
+        val raw = lastRateCheck?.takeIf { it.first == currency }?.second
+            ?: prefs.getString("net_worth_rate_check_$currency", null)
+        val parts = raw?.split('|') ?: return null
+        if (parts.size != 2) return null
+        return runCatching { LocalDate.parse(parts[0]).toString() to Instant.parse(parts[1]).toString() }.getOrNull()
+    }
+
+    fun refreshRates() {
+        val current = workspace ?: return
+        if (refreshingRates || loading) return
+        val reporting = current.current.currency
+        val foreign = current.current.lines.filter { it.included }.map { it.item.currency }.toSet() - reporting
+        if (foreign.isEmpty()) {
+            rateRefreshMessage = "Add an item in another currency to refresh its rate."
+            return
+        }
+        refreshingRates = true
+        rateRefreshMessage = null
+        viewModelScope.launch {
+            try {
+                val result = rateRefresh.refresh(reporting, foreign)
+                val check = "${result.rateDate}|${result.fetchedAt}"
+                prefs.putString("net_worth_rate_check_$reporting", check)
+                lastRateCheck = reporting to check
+                rateRefreshMessage = if (result.missing.isEmpty()) "Rates checked. Manual rates are kept."
+                    else "Source has no rate for ${result.missing.sorted().joinToString()}. Saved rates are kept."
+                load()
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { rateRefreshMessage = "Could not refresh online rates. Saved rates are still available." }
+            finally { refreshingRates = false }
+        }
+    }
+
     fun useWalletRates() = viewModelScope.launch {
         try { reader.captureWalletRates(); load() }
         catch (_: Exception) { error = "Could not read the existing wallet exchange rates." }

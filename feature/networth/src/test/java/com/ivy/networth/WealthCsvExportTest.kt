@@ -17,7 +17,7 @@ class WealthCsvExportTest {
         assertTrue(runCatching { WealthCsvExport.create(LocalDate.of(2026, 11, 1), false, "") }.isFailure)
     }
     @Test fun `pending export is live viewmodel memory and never enters process saved state`() {
-        fun vm() = NetWorthViewModel(mockk(), mockk(), mockk(relaxed = true))
+        fun vm() = NetWorthViewModel(mockk(), mockk(), mockk(relaxed = true), mockk())
         val retained = vm()
         val request = WealthCsvExport.create(LocalDate.of(2026, 11, 1), true, "Fictional private CSV")
         retained.pendingExport = request

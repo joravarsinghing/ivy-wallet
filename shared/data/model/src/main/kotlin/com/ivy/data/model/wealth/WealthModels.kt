@@ -47,6 +47,21 @@ data class WealthPolicy(
 )
 
 @Serializable
+data class BanknoteCount(val denomination: String, val count: Int)
+
+fun banknoteTotal(notes: List<BanknoteCount>): java.math.BigDecimal {
+    require(notes.size in 1..50) { "Enter between 1 and 50 denominations." }
+    return notes.fold(java.math.BigDecimal.ZERO) { total, note ->
+        require(note.denomination.matches(Regex("[0-9]{1,12}(\\.[0-9]{1,4})?")) && note.count in 0..999999) {
+            "Enter a positive face value and a whole bill count."
+        }
+        val face = note.denomination.toBigDecimal()
+        require(face.signum() > 0) { "Face value must be greater than zero." }
+        total + face * note.count.toBigDecimal()
+    }
+}
+
+@Serializable
 data class WealthValuation(
     val id: String,
     val itemId: String,
@@ -59,6 +74,9 @@ data class WealthValuation(
     val note: String = "",
     val recordedAt: String,
     val supersedesId: String? = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val banknotes: List<BanknoteCount> = emptyList(),
 )
 
 @Serializable

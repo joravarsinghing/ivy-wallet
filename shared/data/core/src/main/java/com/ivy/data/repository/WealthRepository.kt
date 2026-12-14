@@ -72,7 +72,10 @@ class WealthRepository @Inject constructor(private val db: IvyRoomDatabase) {
         }
         data.policies.forEach { require(items[it.itemId] != null) { "Inclusion decision has no asset or liability." } }
         data.valuations.forEach { value ->
-            require(items[value.itemId] != null) { "Valuation has no asset or liability." }
+            val item = requireNotNull(items[value.itemId]) { "Valuation has no asset or liability." }
+            require(value.banknotes.isEmpty() || item.kind == WealthKind.CASH && item.source == WealthSource.MANUAL) {
+                "Banknotes must belong to a manual cash asset."
+            }
             value.supersedesId?.let { id ->
                 val previous = data.valuations.firstOrNull { it.id == id }
                 require(previous != null && previous.itemId == value.itemId && previous.effectiveDate == value.effectiveDate && previous.id != value.id) { "A correction must refer to the same item and valuation date." }
@@ -98,6 +101,11 @@ class WealthRepository @Inject constructor(private val db: IvyRoomDatabase) {
         data.valuations.forEach {
             LocalDate.parse(it.effectiveDate); Instant.parse(it.recordedAt)
             require(BigDecimal(it.amount) >= BigDecimal.ZERO) { "Value must not be negative." }
+            if (it.banknotes.isNotEmpty()) {
+                require(it.quantity == null && it.unitPrice == null && banknoteTotal(it.banknotes).compareTo(BigDecimal(it.amount)) == 0) {
+                    "Banknote totals must match the recorded cash value."
+                }
+            }
             listOfNotNull(it.quantity, it.unitPrice, it.contribution, it.withdrawal).forEach { n -> require(BigDecimal(n) >= BigDecimal.ZERO) }
             require((it.quantity == null) == (it.unitPrice == null)) { "Quantity and unit price are both required." }
         }

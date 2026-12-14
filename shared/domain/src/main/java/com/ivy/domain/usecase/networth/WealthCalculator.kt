@@ -91,7 +91,8 @@ object WealthCalculator {
                 }.multiply(BigDecimal(policy.ownership), mc).divide(BigDecimal("100"), mc)
             }
             val fx = rate(data.rates, item.currency, currency, asOf)
-            if (native != null && fx == null) issue = "Missing ${item.currency}/$currency exchange rate"
+            val emptyCollection = valuation?.banknotes?.isNotEmpty() == true && native?.signum() == 0
+            if (native != null && fx == null && !emptyCollection) issue = "Missing ${item.currency}/$currency exchange rate"
             val warning = when {
                 fx?.second?.source?.contains("date unknown") == true -> "Cached rate: original date unknown"
                 valuationDate != null && ChronoUnit.DAYS.between(LocalDate.parse(valuationDate), date) > item.reviewDays -> "Valuation needs review ($valuationDate)"
@@ -99,7 +100,7 @@ object WealthCalculator {
                 else -> null
             }
             visiting.remove(item.id)
-            return WealthLine(item, native, if (issue == null) native?.multiply(fx!!.first, mc) else null, valuationDate, fx?.second?.id, issue, warning, exchangeRate = fx?.first).also { lines[item.id] = it }
+            return WealthLine(item, native, if (issue != null) null else if (emptyCollection) BigDecimal.ZERO else native?.multiply(fx!!.first, mc), valuationDate, fx?.second?.id, issue, warning, exchangeRate = fx?.first).also { lines[item.id] = it }
         }
         active.forEach(::value)
         val top = active.filter { it.parentId == null }.map { lines.getValue(it.id) }
@@ -135,8 +136,12 @@ object WealthCalculator {
         return null
     }
     private fun directRate(rates: List<WealthFx>, from: String, to: String, date: String): Pair<BigDecimal, WealthFx?>? {
-        val latest = rates.filter { (it.from == from && it.to == to || it.from == to && it.to == from) && it.effectiveDate <= date }
-            .maxWithOrNull(compareBy<WealthFx> { it.effectiveDate }.thenBy { java.time.Instant.parse(it.recordedAt) }.thenBy { it.id })
+        val eligible = rates.filter { (it.from == from && it.to == to || it.from == to && it.to == from) && it.effectiveDate <= date }
+        val candidates = if (eligible.any { it.source == WealthRateRefresh.SOURCE }) {
+            eligible.filterNot { it.source.startsWith("Wallet cache") }
+        } else eligible
+        val latest = candidates.maxWithOrNull(compareBy<WealthFx> { it.effectiveDate }
+            .thenBy { java.time.Instant.parse(it.recordedAt) }.thenBy { it.id })
         return latest?.let { (if (it.from == from) BigDecimal(it.rate) else BigDecimal.ONE.divide(BigDecimal(it.rate), mc)) to it }
     }
     /** Reconciliation, not an assertion of investment returns. Every penny has a bucket. */

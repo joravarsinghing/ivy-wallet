@@ -2,6 +2,8 @@ package com.ivy.importdata.csvimport.flow
 
 import com.ivy.design.system.JvySpacing
 import com.ivy.ui.R as HelpStrings
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,9 +21,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.legacy.domain.deprecated.logic.csv.model.ImportType
+import com.ivy.importdata.R as ImportDataR
+import com.ivy.design.system.JvyTextButton
 import com.ivy.navigation.CSVScreen
 import com.ivy.navigation.navigation
 import com.ivy.ui.R
@@ -51,6 +60,27 @@ fun BoxWithConstraintsScope.ImportFrom(
     onAiGuide: () -> Unit = {},
 ) {
     val importTypes = ImportType.values()
+    var showBackupPickerInstructions by rememberSaveable { mutableStateOf(false) }
+    val closeBackupPickerInstructions = { showBackupPickerInstructions = false }
+    if (showBackupPickerInstructions) {
+        AlertDialog(
+            onDismissRequest = closeBackupPickerInstructions,
+            title = { Text(stringResource(ImportDataR.string.wallet_backup_picker_title)) },
+            text = {
+                Text(stringResource(ImportDataR.string.wallet_backup_picker_help),
+                    Modifier.verticalScroll(rememberScrollState()))
+            },
+            confirmButton = {
+                JvyTextButton({
+                    closeBackupPickerInstructions()
+                    onChooseBackupFile()
+                }) { Text(stringResource(ImportDataR.string.wallet_backup_picker_choose)) }
+            },
+            dismissButton = {
+                JvyTextButton(closeBackupPickerInstructions) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -72,7 +102,7 @@ fun BoxWithConstraintsScope.ImportFrom(
         }
 
         item(key = "jvy-wallet-backup") {
-            ImportOption("Jvy Wallet", onChooseBackupFile) {
+            ImportOption("Jvy Wallet", { showBackupPickerInstructions = true }) {
                 com.ivy.design.system.JvyLogo(Modifier.size(32.dp))
             }
         }

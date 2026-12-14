@@ -16,6 +16,9 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
@@ -249,7 +252,11 @@ class RootActivity : AppCompatActivity(), RootScreen {
                         androidx.compose.material3.AlertDialog(
                             onDismissRequest = { pendingExport = null },
                             title = { androidx.compose.material3.Text(getString(R.string.jvy_export_private_title)) },
-                            text = { androidx.compose.material3.Text(getString(R.string.jvy_export_private_message)) },
+                            text = {
+                                val message = if (request.name.isWalletBackupFile()) R.string.jvy_backup_private_message
+                                else R.string.jvy_export_private_message
+                                androidx.compose.material3.Text(getString(message), Modifier.verticalScroll(rememberScrollState()))
+                            },
                             confirmButton = { com.ivy.design.system.JvyTextButton({
                                 pendingExport = null
                                 onFileCreated = request.onCreated
@@ -315,31 +322,33 @@ class RootActivity : AppCompatActivity(), RootScreen {
         openFileLauncher()
     }
 
+    private fun String.isWalletBackupFile() = endsWith(".zip", ignoreCase = true)
+
     private fun createFileLauncher() {
         createFileLauncher = activityForResultLauncher(
             createIntent = { _, fileName ->
                 Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = when {
-                        fileName.endsWith(".zip", ignoreCase = true) -> "application/zip"
+                        fileName.isWalletBackupFile() -> "application/zip"
                         fileName.endsWith(".json", ignoreCase = true) -> "application/json"
                         else -> "text/csv"
                     }
                     putExtra(Intent.EXTRA_TITLE, fileName)
 
-                    // Optionally, specify a URI for the directory that should be opened in
-                    // the system file picker before your app creates the document.
-                    putExtra(
-                        DocumentsContract.EXTRA_INITIAL_URI,
-                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                            .toURI()
-                    )
+                    // Let Android choose the starting location for backups, including document providers.
+                    if (!fileName.isWalletBackupFile()) {
+                        putExtra(
+                            DocumentsContract.EXTRA_INITIAL_URI,
+                            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).toURI()
+                        )
+                    }
                 }
             }
-        ) { _, intent ->
+        ) { resultCode, intent ->
             val callback = onFileCreated
             onFileCreated = null
-            intent?.data?.also {
+            if (resultCode == android.app.Activity.RESULT_OK) intent?.data?.also {
                 if (callback != null) callback(it) else fileRequestExpired()
             }
         }
@@ -357,10 +366,10 @@ class RootActivity : AppCompatActivity(), RootScreen {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "*/*"
             }
-        ) { _, intent ->
+        ) { resultCode, intent ->
             val callback = onFileOpened
             onFileOpened = null
-            intent?.data?.also {
+            if (resultCode == android.app.Activity.RESULT_OK) intent?.data?.also {
                 if (callback != null) callback(it) else fileRequestExpired()
             }
         }

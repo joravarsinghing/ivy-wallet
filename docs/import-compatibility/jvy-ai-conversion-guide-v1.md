@@ -1132,6 +1132,25 @@ JSON SCHEMA:
                                                 "type": "null"
                                             }
                                         ]
+                                    },
+                                    "banknotes": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "properties": {
+                                                "denomination": {
+                                                    "type": "string"
+                                                },
+                                                "count": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "denomination",
+                                                "count"
+                                            ]
+                                        }
                                     }
                                 },
                                 "required": [

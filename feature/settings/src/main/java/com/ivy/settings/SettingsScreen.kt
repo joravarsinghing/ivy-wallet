@@ -105,6 +105,9 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         progressState = uiState.progressState,
         treatTransfersAsIncomeExpense = uiState.treatTransfersAsIncomeExpense,
         nameLocalAccount = uiState.name,
+        googleAccountSection = {
+            GoogleAccountSection(viewModel.googleAccountEmail, viewModel::setGoogleAccountEmail)
+        },
         startDateOfMonth = uiState.startDateOfMonth.toInt(),
         languageOptionVisible = uiState.languageOptionVisible,
         onSetCurrency = {
@@ -178,7 +181,8 @@ private fun BoxWithConstraintsScope.UI(
     onDeleteAllUserData: () -> Unit = {},
     onDeleteCloudUserData: () -> Unit = {},
     onSwitchLanguage: () -> Unit = {},
-    onSetAccent: (String?) -> Unit = {}
+    onSetAccent: (String?) -> Unit = {},
+    googleAccountSection: @Composable () -> Unit = {},
 ) {
     var currencyModalVisible by remember { mutableStateOf(false) }
     var nameModalVisible by remember { mutableStateOf(false) }
@@ -230,9 +234,7 @@ private fun BoxWithConstraintsScope.UI(
             ) {
                 nameModalVisible = true
             }
-
-//            Spacer(Modifier.height(20.dp))
-//            Premium()
+            googleAccountSection()
         }
 
         item {

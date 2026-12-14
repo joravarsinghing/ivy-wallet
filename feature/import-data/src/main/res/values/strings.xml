@@ -42,5 +42,8 @@
     <string name="backup_review_planning">%1$d planned payment rules · %2$d budgets · %3$d goals · %4$d loans</string>
     <string name="backup_review_other">%1$d splits and reimbursements · %2$d net worth items · %3$d tags · %4$d saved reports</string>
     <string name="backup_review_effect">What restore changes</string>
+    <string name="wallet_backup_picker_title">Choose a Jvy Wallet backup</string>
+    <string name="wallet_backup_picker_help">Pick a backup ZIP or JSON from Drive or your device. If Drive is missing from the picker, download the backup in the Drive app first. You can review what will be restored before continuing.</string>
+    <string name="wallet_backup_picker_choose">Choose file</string>
     <string name="backup_review_receipts">Receipt images and PDFs aren’t included in wallet backups. Copies saved separately or exported in a reimbursement ZIP stay where you saved them.</string>
 </resources>

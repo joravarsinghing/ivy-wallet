@@ -35,7 +35,7 @@
     <string name="help_import_body">Tap the app that created your file. For a Jvy backup, tap Jvy Wallet and choose the ZIP or JSON file. Review what Jvy found before restoring.</string>
     <string name="help_import_why">Bring your records back when you switch phones or reinstall.</string>
     <string name="help_backup_title">How do I keep a copy of my records?</string>
-    <string name="help_backup_body">Export a Jvy backup and keep the ZIP somewhere private that you can reach from your next phone. To bring it back, tap Import from, then Jvy Wallet.</string>
+    <string name="help_backup_body">Save a Jvy backup somewhere private you can reach from your next phone, such as Google Drive. To restore it, open Import data and tap Jvy Wallet. Save receipt images and PDFs separately through a reimbursement ZIP.</string>
     <string name="help_backup_why">A backup helps you recover your records if your phone is lost or replaced.</string>
     <string name="help_split_title">How do I split this bill?</string>
     <string name="help_split_body">Enter the bill total and everyone who shared it. Mark yourself as Me, then choose who paid from the list. Jvy splits it evenly unless you enter exact shares. If you already entered the expense, tap Link existing expense.</string>

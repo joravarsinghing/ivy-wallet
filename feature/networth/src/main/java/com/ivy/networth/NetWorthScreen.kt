@@ -97,6 +97,7 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
     var ownReviewDraft by rememberSaveable(vm.date.toString()) { mutableStateOf<Boolean?>(null) }
     var oweReviewDraft by rememberSaveable(vm.date.toString()) { mutableStateOf<Boolean?>(null) }
     var repaymentsHelp by rememberSaveable { mutableStateOf(false) }
+    var addingBanknotes by rememberSaveable { mutableStateOf(false) }
     var rates by rememberSaveable { mutableStateOf(false) }
     var guide by rememberSaveable { mutableStateOf(false) }
     var tools by remember { mutableStateOf(false) }
@@ -274,6 +275,7 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
         if (workspace != null && !vm.loading) JvyFloatingAddMenu("Item", "Add net worth item", listOf(
             "What I own" to { addDebt = false; adding = true },
             "What I owe" to { addDebt = true; adding = true },
+            "Banknote collection" to { addingBanknotes = true },
         ), Modifier.align(Alignment.BottomEnd).padding(bottom = LocalJvyBottomOverlay.current))
         if (!expanded && selected != null && workspace != null) {
             workspace.current.lines.firstOrNull { it.item.id == selected }?.let { line -> WealthDialog({ selected = null }) { ItemDetail(line, workspace, vm, { editorId = line.item.id }, { selected = it }); TextButton(onClick = { selected = null }) { Text("Close") } } }
@@ -290,7 +292,14 @@ fun NetWorthScreenContent(vm: NetWorthViewModel, onBack: () -> Unit, modifier: M
             { ownReviewDraft = it }, { oweReviewDraft = it }, { source -> candidateKey = "${source.source}:${source.id}"; review = false })
         }
     }
-    if (workspace != null && (adding || editor != null || candidate != null)) WealthItemEditor(vm, editor, candidate, addDebt, onClose = { review = candidateKey != null; adding = false; editorId = null; candidateKey = null })
+    val editingBanknotes = editor != null && workspace?.data?.valuations?.any {
+        it.itemId == editor.id && it.banknotes.isNotEmpty()
+    } == true
+    if (workspace != null && (addingBanknotes || editingBanknotes)) {
+        BanknoteEditor(vm, editor.takeIf { editingBanknotes }) { addingBanknotes = false; editorId = null }
+    } else if (workspace != null && (adding || editor != null || candidate != null)) {
+        WealthItemEditor(vm, editor, candidate, addDebt, onClose = { review = candidateKey != null; adding = false; editorId = null; candidateKey = null })
+    }
     if (repaymentsHelp) WealthDialog({ repaymentsHelp = false }) {
         Text("Why a repayment may not change net worth", style = MaterialTheme.typography.titleLarge)
         Text("Cash used to repay principal reduces both cash and debt. These movements offset; only interest, fees or other changes reduce net worth.")
@@ -322,7 +331,10 @@ private fun ItemDetail(line: WealthLine, workspace: WealthWorkspace, vm: NetWort
     var calculationDetails by rememberSaveable(line.item.id) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(line.item.name, style = MaterialTheme.typography.titleLarge)
-        Text(line.item.kind.title())
+        val countedNotes = workspace.data.valuations.filter { it.itemId == line.item.id && it.effectiveDate == line.valuationDate }
+            .maxWithOrNull(compareBy<WealthValuation> { java.time.Instant.parse(it.recordedAt) }.thenBy { it.id })
+            ?.banknotes.orEmpty()
+        Text(if (countedNotes.isEmpty()) line.item.kind.title() else "Banknote collection")
         Text(money(line.reportingAmount, workspace.current.currency, vm.hidden), style = JvyTypography.Amount)
         Text(if ((line.reportingAmount?.signum() ?: 0) < 0) "This debt is subtracted from your total." else "This is the amount counted in your total.")
         val policy = workspace.data.policies.filter { it.itemId == line.item.id && it.effectiveDate <= vm.date.toString() }
@@ -332,13 +344,14 @@ private fun ItemDetail(line: WealthLine, workspace: WealthWorkspace, vm: NetWort
         JvyAnalyticsCard(itemHistory, horizontalPadding = 0.dp, verticalPadding = 0.dp, hidden = vm.hidden)
         TextButton(onClick = { calculationDetails = !calculationDetails }) { Text(if (calculationDetails) "Hide calculation details" else "How was this amount worked out?") }
         if (calculationDetails) {
+        if (!vm.hidden) countedNotes.forEach { note -> Text("${note.count} × ${note.denomination} ${line.item.currency}") }
         Text("Your share before currency conversion", style = MaterialTheme.typography.bodySmall)
         Text(money(line.nativeAmount?.abs(), line.item.currency, vm.hidden), style = JvyTypography.AmountSmall)
         HelpHeading("Your share: ${if (vm.hidden) "••••" else policy?.ownership ?: "Not reviewed"}%", WealthHelp.OWNERSHIP)
         line.rateId?.let { id ->
             HelpHeading("Currency conversion used", WealthHelp.CURRENCY)
             Text("Conversion multiplier: ${if (vm.hidden) "••••" else line.exchangeRate?.stripTrailingZeros()?.toPlainString()}")
-            id.split('+').forEach { rateId -> workspace.data.rates.firstOrNull { it.id == rateId }?.let { rate -> Text("1 ${rate.from} = ${if (vm.hidden) "••••" else rate.rate} ${rate.to} · checked ${rate.effectiveDate} · ${rate.source}") } }
+            id.split('+').forEach { rateId -> workspace.data.rates.firstOrNull { it.id == rateId }?.let { rate -> Text("1 ${rate.from} = ${if (vm.hidden) "••••" else rate.rate} ${rate.to} · rate date ${rate.effectiveDate} · ${rate.source}") } }
         }
         }
         (line.issue ?: line.warning)?.let { Text(it, color = MaterialTheme.colorScheme.error) }

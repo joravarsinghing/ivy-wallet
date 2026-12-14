@@ -20,6 +20,31 @@ class WealthCalculatorTest {
     private fun calculate(data: WealthBackup, sources: List<WealthSourceValue> = emptyList(), date: LocalDate = day) = WealthCalculator.calculate(data, sources, date, "AED")
     private fun equal(expected: String, actual: BigDecimal) { assertEquals(0, BigDecimal(expected).compareTo(actual)) }
 
+    @Test fun `online rate payload retains the provider date and rejects future data`() {
+        val body = """{"result":"success","base_code":"USD","time_last_update_unix":86400,"rates":{"USD":1,"AED":3.6725,"BAD":0}}"""
+        val (date, rates) = parseWealthRateQuotes(body, java.time.Instant.ofEpochSecond(100000))
+        assertEquals("1970-01-02", date)
+        equal("3.6725", rates.getValue("AED"))
+        assertFalse(rates.containsKey("BAD"))
+        assertThrows(IllegalArgumentException::class.java) {
+            parseWealthRateQuotes(body, java.time.Instant.EPOCH)
+        }
+    }
+
+    @Test fun `banknote counts convert at dated rates without contributing to older estimates`() {
+        val bills = item("notes", "USD").copy(kind = WealthKind.CASH)
+        val denominations = listOf(BanknoteCount("20", 3), BanknoteCount("5", 2))
+        val rate = WealthFx("rate", "USD", "AED", "3.67", day.toString(), WealthRateRefresh.SOURCE, stamp)
+        val data = WealthBackup(items = listOf(bills), policies = listOf(policy(bills.id)),
+            valuations = listOf(value(bills.id, banknoteTotal(denominations).toPlainString()).copy(banknotes = denominations)),
+            rates = listOf(rate))
+        equal("256.90", calculate(data).netWorth)
+        assertNull(calculate(data, date = day.minusDays(1)).lines.single().reportingAmount)
+        val empty = denominations.map { it.copy(count = 0) }
+        equal("0", calculate(data.copy(rates = emptyList(),
+            valuations = listOf(value(bills.id, "0").copy(banknotes = empty)))).lines.single().reportingAmount!!)
+    }
+
     @Test fun `property ownership and mortgage produce equity without double subtraction`() {
         val data = WealthBackup(items = listOf(item("home"), item("mortgage", convention = BalanceConvention.POSITIVE_OWED)),
             policies = listOf(policy("home", ownership = "50"), policy("mortgage")),

@@ -235,14 +235,28 @@ internal fun FxEditor(vm: NetWorthViewModel, currentCurrency: String, close: () 
         HelpHeading("Add different currencies fairly", WealthHelp.CURRENCY)
         OutlinedTextField(reporting, { reporting = it.uppercase().take(12) }, label = { Text("Show my total in · e.g. AED") }, singleLine = true)
         TextButton(onClick = { vm.chooseCurrency(reporting) }) { Text("Use this currency for my total") }
-        Text("If an item uses another currency, add an exchange rate below. Rates stay offline and won't update automatically.")
+        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+        TextButton(onClick = { uriHandler.openUri("https://www.exchangerate-api.com") }) { Text("Rates by ExchangeRate-API") }
+        val check = vm.rateCheck(currentCurrency)
+        if (check == null) Text("Online rates have not been fetched for $currentCurrency.")
+        else {
+            Text("Provider date · ${check.first}")
+            val fetched = Instant.parse(check.second).atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM))
+            Text("Last fetched · $fetched")
+        }
+        OutlinedButton(onClick = vm::refreshRates, enabled = !vm.refreshingRates && !vm.loading) {
+            Text(if (vm.refreshingRates) "Refreshing…" else "Refresh rates")
+        }
+        vm.rateRefreshMessage?.let { Text(it, style = com.ivy.design.system.JvyTypography.Supporting) }
+        Text("Rates are saved with their provider date. For a missing rate or an older valuation date, you can enter a dated rate below.")
         TextButton(onClick = vm::useWalletRates) { Text("Use existing wallet rates (original dates unknown)") }
         OutlinedTextField(from, { from = it.uppercase().take(12) }, label = { Text("Currency the item is in · e.g. USD") }, singleLine = true)
         DecimalField("1 ${from.ifBlank { "item currency" }} = how many ${reporting.ifBlank { "total currency" }}?", rate, { rate = it }, 12)
         WealthDateField("Rate checked on", date, { date = it })
         TextButton(onClick = { vm.addRate(from, reporting, rate, date) { rate = "" } }) { Text("Save exchange rate") }
         vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        vm.workspace?.data?.rates?.sortedByDescending { it.effectiveDate }?.take(12)?.forEach { Text("${it.effectiveDate} · 1 ${it.from} = ${if (vm.hidden) "••••" else it.rate} ${it.to}") }
+        vm.workspace?.data?.rates?.sortedByDescending { it.effectiveDate }?.take(12)?.forEach { Text("${it.effectiveDate} · 1 ${it.from} = ${if (vm.hidden) "••••" else it.rate} ${it.to} · ${it.source}") }
         TextButton(onClick = close) { Text("Done") }
     }
 }

@@ -11,6 +11,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewModelScope
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
@@ -40,6 +42,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private const val GOOGLE_ACCOUNT_EMAIL = "jvy_google_account_email"
+
 @Stable
 @SuppressLint("StaticFieldLeak")
 @HiltViewModel
@@ -58,6 +62,15 @@ class SettingsViewModel @Inject constructor(
     private val exportCsvUseCase: ExportCsvUseCase,
     @ApplicationContext private val context: Context
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
+
+    internal var googleAccountEmail by mutableStateOf(sharedPrefs.getString(GOOGLE_ACCOUNT_EMAIL, null))
+        private set
+
+    internal fun setGoogleAccountEmail(email: String?) {
+        if (email == null) sharedPrefs.remove(GOOGLE_ACCOUNT_EMAIL)
+        else sharedPrefs.putString(GOOGLE_ACCOUNT_EMAIL, email)
+        googleAccountEmail = email
+    }
 
     private val currencyCode = mutableStateOf("")
     private val name = mutableStateOf("")

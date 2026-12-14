@@ -252,6 +252,10 @@ Jvy Wallet is a Kotlin/Jetpack Compose Android project and an independent contin
 
 See [Contributing](CONTRIBUTING.md), [developer guidelines](docs/guidelines/README.md), [design language](docs/design/JVY-DESIGN-LANGUAGE.md), [APK generation rules](docs/standards/APK-GENERATION.md) and [release checklist](docs/releases/PUBLIC-RELEASE-CHECKLIST.md). Releases require the appropriate private signing setup; don't publish a debug build as a production APK. The public release's v0.7.0 source corresponds to commit `7768a762436d6ab3f4597063142325a310fd5edc` plus subsequent documentation/metadata preparation.
 
+To enable optional Google sign-in, configure an OAuth consent screen in your own Google Cloud project. Create an Android OAuth client for the app package and signing certificate SHA-1. Use `com.ivy.wallet` for release and `com.ivy.wallet.debug` for debug builds. Create a Web application OAuth client in the same project and pass its public client ID as `JVY_GOOGLE_WEB_CLIENT_ID` or the Gradle property `jvyGoogleWebClientId`. If the consent screen is in testing, add the Google accounts that will try the feature. Standard builds without a client ID omit the sign-in action.
+
+Google sign-in remembers the selected email on the device. It grants no Drive access and creates no server session. Android’s file picker still chooses the Drive account for manual backups.
+
 Bug reports and pull requests are welcome at [GitHub Issues](https://github.com/joravarsinghing/ivy-wallet/issues). Include app version, Android version and steps to reproduce — **never attach real financial records, backup files, PINs or recovery codes**.
 
 ## Credits and license

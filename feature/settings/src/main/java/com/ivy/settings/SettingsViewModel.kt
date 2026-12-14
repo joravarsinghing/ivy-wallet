@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +30,7 @@ import com.ivy.legacy.LogoutLogic
 import com.ivy.legacy.domain.action.settings.UpdateSettingsAct
 import com.ivy.base.file.WalletExportName
 import com.ivy.legacy.utils.ioThread
+import java.time.Instant
 import java.time.LocalDateTime
 import com.ivy.legacy.utils.uiThread
 import com.ivy.ui.ComposeViewModel
@@ -42,6 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private const val LAST_WALLET_BACKUP = "jvy_last_wallet_backup"
 private const val GOOGLE_ACCOUNT_EMAIL = "jvy_google_account_email"
 
 @Stable
@@ -62,6 +65,11 @@ class SettingsViewModel @Inject constructor(
     private val exportCsvUseCase: ExportCsvUseCase,
     @ApplicationContext private val context: Context
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
+
+    internal var lastWalletBackup by mutableStateOf(SavedWalletBackup.decode(sharedPrefs.getString(LAST_WALLET_BACKUP, null)))
+        private set
+    internal var backupFailed by mutableStateOf(false)
+        private set
 
     internal var googleAccountEmail by mutableStateOf(sharedPrefs.getString(GOOGLE_ACCOUNT_EMAIL, null))
         private set
@@ -320,22 +328,42 @@ class SettingsViewModel @Inject constructor(
 
     private fun exportToZip() {
         if (progressState.value) return
-        ivyContext.createNewFile(
-            WalletExportName.BACKUP.forTime(LocalDateTime.now())
-        ) { fileUri ->
+        val suggestedName = WalletExportName.BACKUP.forTime(LocalDateTime.now())
+        ivyContext.createNewFile(suggestedName) { fileUri ->
             viewModelScope.launch {
                 progressState.value = true
+                backupFailed = false
                 try {
-                    ioThread { backupDataUseCase.exportToFile(zipFileUri = fileUri) }
+                    val saved = ioThread {
+                        backupDataUseCase.exportToFile(zipFileUri = fileUri)
+                        SavedWalletBackup(Instant.now(), backupDisplayName(fileUri))
+                    }
+                    sharedPrefs.putString(LAST_WALLET_BACKUP, saved.encode())
+                    lastWalletBackup = saved
                     sharedPrefs.putBoolean(SharedPrefs.DATA_BACKUP_COMPLETED, true)
                     ivyContext.dataBackupCompleted = true
                     notifyExport(com.ivy.ui.R.string.jvy_backup_saved)
                 } catch (error: kotlinx.coroutines.CancellationException) {
                     throw error
-                } catch (_: Exception) { notifyExportFailure() }
-                finally { progressState.value = false }
+                } catch (_: Exception) {
+                    backupFailed = true
+                    notifyExportFailure()
+                } finally {
+                    progressState.value = false
+                }
             }
         }
+    }
+
+    private fun backupDisplayName(uri: Uri): String? = try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0)?.trim()?.takeIf(String::isNotBlank) else null
+            }
+    } catch (error: kotlinx.coroutines.CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
     }
 
     private fun notifyExportFailure() = notifyExport(com.ivy.ui.R.string.jvy_export_failed)

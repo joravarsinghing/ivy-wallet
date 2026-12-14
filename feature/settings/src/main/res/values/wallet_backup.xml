@@ -1,0 +1,9 @@
+<resources>
+    <string name="wallet_backups_title">Wallet backups</string>
+    <string name="wallet_backups_manual">Save a manual copy to your device or Drive. Check Drive for upload progress.</string>
+    <string name="wallet_backups_google">Google account connected. Choose a Drive account in the file picker.</string>
+    <string name="wallet_backups_none">No backup save recorded on this device.</string>
+    <string name="wallet_backups_last_saved">Last saved · %1$s</string>
+    <string name="wallet_backups_failed">Couldn’t save this backup. Choose a destination and try again.</string>
+    <string name="wallet_backups_saving">Saving…</string>
+</resources>

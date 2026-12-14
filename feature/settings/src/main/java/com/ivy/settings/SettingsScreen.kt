@@ -116,6 +116,9 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onSetName = {
             viewModel.onEvent(SettingsEvent.SetName(it))
         },
+        lastWalletBackup = viewModel.lastWalletBackup,
+        connectedToGoogle = viewModel.googleAccountEmail != null,
+        backupFailed = viewModel.backupFailed,
         onBackupData = {
             viewModel.onEvent(SettingsEvent.BackupData)
         },
@@ -170,6 +173,9 @@ private fun BoxWithConstraintsScope.UI(
     progressState: Boolean = false,
     treatTransfersAsIncomeExpense: Boolean = false,
     onSetName: (String) -> Unit = {},
+    lastWalletBackup: SavedWalletBackup? = null,
+    connectedToGoogle: Boolean = false,
+    backupFailed: Boolean = false,
     onBackupData: () -> Unit = {},
     onExportToCSV: () -> Unit = {},
     onSetLockApp: (Boolean) -> Unit = {},
@@ -261,13 +267,7 @@ private fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(JvySpacing.Related))
 
-            SettingsDefaultButton(
-                icon = R.drawable.ic_jvy_export,
-                text = stringResource(R.string.backup_data),
-                iconPadding = 6.dp
-            ) {
-                onBackupData()
-            }
+            BackupStatus(lastWalletBackup, connectedToGoogle, progressState, backupFailed, onBackupData)
 
             Spacer(Modifier.height(JvySpacing.Related))
 

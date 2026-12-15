@@ -31,6 +31,8 @@
     <string name="ai_import_currency_onboarding">Next, choose the base currency used for budgets, goal targets, reservations and unlinked loans in the conversion report. Linked loans use their account’s currency. Account currencies are stored separately.</string>
     <string name="ai_import_confirmation">I checked the conversion report, currencies and counts, and backed up any existing wallet data.</string>
     <string name="ai_import_confirm_import">Confirm and import</string>
+    <string name="backup_drive_review_expired">This Drive preview expired. Return to Google Drive backup and try again.</string>
+    <string name="import_google_drive">Google Drive</string>
     <string name="backup_review_title">Review wallet backup</string>
     <string name="backup_review_confirm">Restore backup</string>
     <string name="backup_review_format">File format: %1$s</string>

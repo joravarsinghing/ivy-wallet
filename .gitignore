@@ -22,6 +22,7 @@ out/
 build/
 **/build/
 artifacts/apk/
+artifacts/web/
 artifacts/ui-review/
 artifacts/fixtures/marketing-2026-10/
 

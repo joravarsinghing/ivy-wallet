@@ -1,5 +1,6 @@
 package com.ivy.main.settlements
 
+import com.ivy.base.file.spreadsheetSafeText
 import com.ivy.data.settlements.ClaimReceipt
 import com.ivy.data.settlements.Settlement
 import com.ivy.data.settlements.settlementCurrencyScale
@@ -69,8 +70,7 @@ internal class ReimbursementExport(private val claims: List<ExportClaim>) {
         expenses.forEach { row ->
             writer.write(row.joinToString(",") { cell ->
                 val value = cell.toString()
-                val neutral = if (cell is String && (value.firstOrNull() in listOf('\t', '\r', '\n') ||
-                        value.trimStart().firstOrNull() in listOf('=', '+', '-', '@', '＝', '＋', '－', '＠'))) "'$value" else value
+                val neutral = if (cell is String) spreadsheetSafeText(value) else value
                 '"' + neutral.replace("\"", "\"\"") + '"'
             })
             writer.write("\r\n")

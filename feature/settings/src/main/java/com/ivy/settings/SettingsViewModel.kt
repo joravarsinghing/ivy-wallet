@@ -19,6 +19,8 @@ import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.refreshWidget
 import com.ivy.data.backup.BackupDataUseCase
+import com.ivy.data.backup.DriveWalletBackupReview
+import java.util.UUID
 import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
 import com.ivy.data.model.primitive.AssetCode
@@ -30,6 +32,7 @@ import com.ivy.legacy.LogoutLogic
 import com.ivy.legacy.domain.action.settings.UpdateSettingsAct
 import com.ivy.base.file.WalletExportName
 import com.ivy.legacy.utils.ioThread
+import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
 import com.ivy.legacy.utils.uiThread
@@ -44,8 +47,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private const val DRIVE_CONNECTED_EMAIL = "jvy_drive_connected_email"
+private const val LAST_DRIVE_BACKUP = "jvy_last_drive_backup"
 private const val LAST_WALLET_BACKUP = "jvy_last_wallet_backup"
 private const val GOOGLE_ACCOUNT_EMAIL = "jvy_google_account_email"
+
+internal enum class DriveAction { Upload, Restore }
 
 @Stable
 @SuppressLint("StaticFieldLeak")
@@ -56,6 +63,7 @@ class SettingsViewModel @Inject constructor(
     private val logoutLogic: LogoutLogic,
     private val sharedPrefs: SharedPrefs,
     private val backupDataUseCase: BackupDataUseCase,
+    private val driveWalletBackupReview: DriveWalletBackupReview,
     private val startDayOfMonthAct: StartDayOfMonthAct,
     private val updateStartDayOfMonthAct: UpdateStartDayOfMonthAct,
     private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,
@@ -68,13 +76,121 @@ class SettingsViewModel @Inject constructor(
 
     internal var lastWalletBackup by mutableStateOf(SavedWalletBackup.decode(sharedPrefs.getString(LAST_WALLET_BACKUP, null)))
         private set
+    internal var localBackupSaving by mutableStateOf(false)
+        private set
     internal var backupFailed by mutableStateOf(false)
         private set
 
     internal var googleAccountEmail by mutableStateOf(sharedPrefs.getString(GOOGLE_ACCOUNT_EMAIL, null))
         private set
 
+    internal var lastDriveBackup by mutableStateOf(SavedWalletBackup.decode(sharedPrefs.getString(LAST_DRIVE_BACKUP, null)))
+        private set
+    internal var pendingDriveReview by mutableStateOf<UUID?>(null)
+        private set
+    internal var driveAction by mutableStateOf<DriveAction?>(null)
+        private set
+    internal var driveStage by mutableStateOf<Int?>(null)
+        private set
+    internal val driveBusy get() = driveStage != null
+    internal var driveError by mutableStateOf<Int?>(null)
+        private set
+
+    internal fun showDriveError(action: DriveAction, message: Int?) {
+        driveAction = action
+        driveError = message
+    }
+
+    internal fun clearDriveReview() {
+        pendingDriveReview = null
+    }
+
+    internal fun restoreLatestDriveBackup(email: String, token: String) {
+        if (driveBusy || progressState.value || googleAccountEmail != email) return
+        showDriveError(DriveAction.Restore, null)
+        driveStage = R.string.drive_restore_finding
+        viewModelScope.launch {
+            try {
+                val client = DriveBackupClient(token)
+                val backup = ioThread {
+                    client.verifyAccount(email)
+                    client.latestAndroidBackup()
+                }
+                driveStage = R.string.drive_restore_downloading
+                val file = ioThread { File.createTempFile("jvy-restore-", ".zip", context.cacheDir) }
+                val preview = try {
+                    ioThread { client.download(backup, file) }
+                    driveStage = R.string.drive_restore_reading
+                    backupDataUseCase.prepareWalletBackup(Uri.fromFile(file))
+                } finally {
+                    file.delete()
+                }
+                pendingDriveReview = driveWalletBackupReview.stage(backup.name, preview)
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                driveError = when {
+                    error is DriveBackupNotFound -> R.string.drive_restore_empty
+                    error is DriveBackupInvalidSize -> R.string.drive_restore_size
+                    error is DriveBackupException && error.httpStatus in listOf(401, 403) ->
+                        R.string.drive_backup_permission_failed
+                    driveStage == R.string.drive_restore_reading -> R.string.drive_restore_invalid
+                    else -> R.string.drive_restore_failed
+                }
+            } finally {
+                driveStage = null
+            }
+        }
+    }
+
+    internal fun authorizeDrive(email: String, token: String) {
+        if (driveBusy || progressState.value || googleAccountEmail != email) return
+        showDriveError(DriveAction.Upload, null)
+        driveStage = R.string.drive_backup_checking
+        viewModelScope.launch {
+            try {
+                val client = DriveBackupClient(token)
+                ioThread { client.verifyAccount(email) }
+                sharedPrefs.putString(DRIVE_CONNECTED_EMAIL, email)
+                driveStage = R.string.drive_backup_preparing
+                val name = WalletExportName.BACKUP.forTime(LocalDateTime.now())
+                val file = ioThread { File.createTempFile("jvy-drive-", ".zip", context.cacheDir) }
+                try {
+                    ioThread { backupDataUseCase.exportToFile(Uri.fromFile(file)) }
+                    driveStage = R.string.drive_backup_uploading
+                    ioThread { client.upload(file, name) }
+                } finally {
+                    file.delete()
+                }
+                val saved = SavedWalletBackup(Instant.now(), name)
+                sharedPrefs.putString(LAST_DRIVE_BACKUP, saved.encode())
+                lastDriveBackup = saved
+                sharedPrefs.putBoolean(SharedPrefs.DATA_BACKUP_COMPLETED, true)
+                ivyContext.dataBackupCompleted = true
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                driveError = when {
+                    error is DriveBackupException && error.httpStatus in listOf(401, 403) ->
+                        R.string.drive_backup_permission_failed
+                    driveStage == R.string.drive_backup_checking -> R.string.drive_backup_connect_failed
+                    driveStage == R.string.drive_backup_preparing -> R.string.drive_backup_prepare_failed
+                    else -> R.string.drive_backup_upload_failed
+                }
+            } finally {
+                driveStage = null
+            }
+        }
+    }
+
     internal fun setGoogleAccountEmail(email: String?) {
+        if (driveBusy) return
+        if (email != googleAccountEmail) {
+            sharedPrefs.remove(DRIVE_CONNECTED_EMAIL)
+            sharedPrefs.remove(LAST_DRIVE_BACKUP)
+            driveError = null
+            lastDriveBackup = null
+        }
         if (email == null) sharedPrefs.remove(GOOGLE_ACCOUNT_EMAIL)
         else sharedPrefs.putString(GOOGLE_ACCOUNT_EMAIL, email)
         googleAccountEmail = email
@@ -90,6 +206,7 @@ class SettingsViewModel @Inject constructor(
     private val treatTransfersAsIncomeExpense = mutableStateOf(false)
     private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
+    internal val fileExportBusy get() = progressState.value
     private val currencyError = mutableStateOf<String?>(null)
 
     @Composable
@@ -308,7 +425,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun exportToCSV() {
-        if (progressState.value) return
+        if (progressState.value || driveBusy) return
         ivyContext.createNewFile(
             WalletExportName.TRANSACTIONS.forTime(LocalDateTime.now())
         ) { fileUri ->
@@ -327,11 +444,12 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun exportToZip() {
-        if (progressState.value) return
+        if (progressState.value || driveBusy) return
         val suggestedName = WalletExportName.BACKUP.forTime(LocalDateTime.now())
         ivyContext.createNewFile(suggestedName) { fileUri ->
             viewModelScope.launch {
                 progressState.value = true
+                localBackupSaving = true
                 backupFailed = false
                 try {
                     val saved = ioThread {
@@ -349,6 +467,7 @@ class SettingsViewModel @Inject constructor(
                     backupFailed = true
                     notifyExportFailure()
                 } finally {
+                    localBackupSaving = false
                     progressState.value = false
                 }
             }

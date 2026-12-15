@@ -1,0 +1,1071 @@
+import './style.css';
+import googleMark from './google-mark.svg?raw';
+import { closeDriveSession, connectDrive, downloadDriveBackup, driveAccount, driveAvailable, listDriveBackups, prepareDrive, uploadWebBackup } from './drive.js';
+import { balances, blankWallet, isPosted, limit, minor, money, normalizeWallet, readWalletFile } from './wallet.js';
+import { loadWallet, saveWallet, WalletChangedError } from './storage.js';
+import { icon } from './icons.js';
+import { defaultPins, destinations, pinnable, planning, shortLabels, validPins } from './destinations.js';
+import { cashFlow, colorOf, dateInput, periodDates, periods, spending, trend, walletTotals, widgets } from './dashboard.js';
+import { decimalMinor, importedData, importedRows, outstanding, settlementMinor, sourceDate } from './imported.js';
+import { csvCell, evidenceBytes, evidenceLimit, evidenceName, namedEvidence, readEvidence, totalEvidenceLimit } from './claims.js';
+
+const screen = document.querySelector('main');
+const status = document.querySelector('#status');
+const input = document.querySelector('#backup-file');
+const editor = document.querySelector('#editor');
+const safe = value => (typeof value === 'string' || typeof value === 'number' ? String(value) : '')
+  .replace(/[&<>"']/g, char =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+const date = value => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(value);
+const button = (action, label, glyph = '', style = 'secondary') =>
+  `<button type="button" class="${style}" data-action="${action}">${glyph ? icon(glyph) : ''}${label}</button>`;
+
+let driveWorking = '';
+let driveError = '';
+let driveReady = false;
+let driveFiles = null;
+let wallet = blankWallet();
+let walletRevision = 0;
+let accountsById = new Map();
+let categoriesById = new Map();
+let recentFirst = [];
+let activityFirst = [];
+let searchEntries;
+
+function setWallet(value) {
+  wallet = value;
+  accountsById = new Map(value.accounts.map(item => [item.id, item]));
+  categoriesById = new Map(value.categories.map(item => [item.id, item]));
+  activityFirst = [...value.transactions].sort((a, b) => (b.dateTime ?? b.dueDate ?? 0) - (a.dateTime ?? a.dueDate ?? 0));
+  recentFirst = value.transactions.filter(row => row.dateTime !== null).sort((a, b) => b.dateTime - a.dateTime);
+  searchEntries = null;
+}
+let available = true;
+let busy = false;
+let pendingImport = null;
+let search = '';
+let filter = 'all';
+let shown = 60;
+let messageTimeout;
+let route = 'overview';
+let detail = '';
+let native = {};
+let nativeSource;
+let parentRoute = '';
+let period = '30';
+let customPeriod = [];
+let showTrend = false;
+let showAccounts = false;
+let claimCompleted = false;
+let claimSearch = '';
+let claimPayer = '';
+let claimCategory = '';
+let activityAccount = '';
+let activityStart = '';
+let activityEnd = '';
+let activityCategory = '';
+let chartCurrency = '';
+const nav = document.querySelector('.navigation');
+const preferenceKey = 'jvy-wallet-preferences';
+let preferences = {};
+try {
+  const saved = JSON.parse(localStorage.getItem(preferenceKey));
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) preferences = saved;
+} catch { /* defaults */ }
+let pins = validPins(preferences.pins);
+
+function updatePreferences(changes) {
+  preferences = { ...preferences, ...changes };
+  document.documentElement.dataset.theme = ['light', 'dark', 'amoled'].includes(preferences.theme) ? preferences.theme : 'system';
+  try { localStorage.setItem(preferenceKey, JSON.stringify(preferences)); } catch { /* current session */ }
+}
+updatePreferences({});
+
+const format = (total, currency) => {
+  if (preferences.hideAmounts && total !== null && currency) return '••••';
+  return total !== null && /^[A-Z]{3}$/.test(currency ?? '') ? safe(money(total, currency)) : '—';
+};
+const fab = (action, label) => button(action, label, 'plus', 'primary fab');
+const iconButton = (action, label, glyph, extra = '') =>
+  `<button type="button" class="icon-button" data-action="${action}" aria-label="${label}" title="${label}" ${extra}>${icon(glyph)}</button>`;
+function going(key, id) {
+  const route = '#' + key;
+  if (typeof id !== 'string' || !id || id.length > 128) return route;
+  try { return route + '/' + encodeURIComponent(id); } catch { return route; }
+}
+const numeral = (value, currency) => format(decimalMinor(value), currency);
+
+
+function report(message, error = false) {
+  clearTimeout(messageTimeout);
+  status.textContent = message;
+  status.classList.toggle('error', error);
+  status.classList.toggle('above-fab', Boolean(screen.querySelector('.fab')));
+  if (message) messageTimeout = setTimeout(() => { status.textContent = ''; }, error ? 9000 : 4200);
+}
+
+const account = id => accountsById.get(id);
+const category = id => categoriesById.get(id)?.name;
+
+function activityRow(row) {
+  const from = account(row.accountId);
+  const to = account(row.toAccountId);
+  const when = row.dateTime !== null ? date(row.dateTime) : row.dueDate !== null ? date(row.dueDate) : 'No date';
+  const scheduled = !isPosted(row);
+  const amount = from ? format(minor(row.amount), from.currency) : 'Currency unknown';
+  const sign = row.type === 'EXPENSE' ? '−' : row.type === 'INCOME' ? '+' : '';
+  const details = [from?.name ?? 'Missing account', row.type === 'TRANSFER' ? to?.name : category(row.categoryId), when].filter(Boolean);
+  return `<button type="button" class="ledger-row" data-action="record" data-id="${safe(row.id)}">
+    <span class="account-icon ${row.type.toLowerCase()}">${icon(row.type.toLowerCase())}</span><span class="ledger-copy"><strong>${safe(row.title)}</strong><span>${details.map(safe).join(' · ')}</span>
+    ${row.needsReview ? '<small>Needs review</small>' : scheduled ? '<small>Scheduled</small>' : ''}</span>
+    <span class="amount ${row.type.toLowerCase()}">${preferences.hideAmounts ? '' : sign}${amount}</span>
+  </button>`;
+}
+
+function badge(item) {
+  const tint = colorOf(item);
+  return `<span class="account-icon"${tint ? ` style="--badge:${tint}"` : ''}>${icon('account')}</span>`;
+}
+
+function accountRows(items, totals) {
+  return `<ul class="accounts">${items.map(item => `<li><a class="account-row" href="${safe(going('accounts', item.id))}">
+    ${badge(item)}<span><strong>${safe(item.name)}</strong>${item.includeInBalance ? '' : '<small>Excluded from wallet balance</small>'}</span>
+    <strong class="amount">${format(totals.get(item.id), item.currency)}</strong>
+  </a></li>`).join('')}</ul>`;
+}
+
+function balanceAmounts(totals) {
+  return totals.size ? `<ul class="balance-amounts">${[...totals].map(([currency, total]) =>
+    `<li class="amount">${format(total, currency)}</li>`).join('')}</ul>` : '<p class="quiet">No accounts included in wallet balance.</p>';
+}
+
+function flowSummary(totals) {
+  const values = [['Income', 'income'], ['Expenses', 'expense']];
+  return `<div class="flow-summary">${values.map(([label, key]) => `<section class="panel inset">
+    <h2><span class="swatch ${key}"></span>${label}</h2>
+    ${[...totals].map(([currency, item]) => `<p class="amount ${key}">${format(item[key], currency)}</p>`).join('')}
+    </section>`).join('')}</div>`;
+}
+
+function overview() {
+  if (!wallet.accounts.length) return `${heading(wallet.name ? 'Hi ' + wallet.name : 'Home', iconButton('activity', 'Search transactions', 'search'))}
+    <section class="welcome"><h2>Open your wallet</h2>
+      <p>Import a Jvy Wallet backup or create your first account.</p>
+      <div class="actions">${button('import', 'Import data', 'import', 'primary')}${button('account', 'New account', 'plus')}</div>
+    </section>`;
+  const byAccount = balances(wallet);
+  const totals = walletTotals(wallet, byAccount);
+  const dates = periodDates(period, customPeriod);
+  const flow = cashFlow(wallet, ...dates);
+  const currencies = [...new Set([...(wallet.currency ? [wallet.currency] : []), ...flow.keys()])];
+  const activeCurrency = currencies.includes(chartCurrency) ? chartCurrency : currencies[0] ?? wallet.accounts[0].currency;
+  const activeFlow = flow.get(activeCurrency);
+  const review = wallet.transactions.some(row => row.needsReview && isPosted(row));
+  const recent = [];
+  for (const row of recentFirst) {
+    if (row.dateTime < dates[0]) break;
+    if (isPosted(row) && row.dateTime <= dates[1]) recent.push(row);
+    if (recent.length === 5) break;
+  }
+  const periodLabel = Number.isFinite(dates[0]) ? safe(date(dates[0]) + ' – ' + date(dates[1])) : 'All time';
+  const hidden = Array.isArray(preferences.hiddenWidgets) ? preferences.hiddenWidgets : [];
+  const order = Array.isArray(preferences.widgets) && preferences.widgets.length === widgets.length &&
+    widgets.every(item => preferences.widgets.includes(item)) ? preferences.widgets : widgets;
+  const cards = {
+    'Account summary': accountRows(showAccounts ? wallet.accounts : wallet.accounts.slice(0, 3), byAccount) +
+      (wallet.accounts.length > 3 ? button('toggle-accounts', showAccounts ? 'Show fewer accounts' : 'Show all accounts', '', 'text') : ''),
+    'Balance trend': activeFlow ? trend(activeFlow, activeCurrency, dates, format, showTrend) : '<p class="quiet">No activity in this period.</p>',
+    'Where your money went': activeFlow ? spending(activeFlow, activeCurrency, wallet.categories, safe, format) : '<p class="quiet">No spending in this period.</p>',
+    'Recent activity': recent.length ? recent.map(activityRow).join('') : '<p class="quiet">No recent transactions in this period.</p>',
+  };
+  return `${heading(wallet.name ? 'Hi ' + wallet.name : 'Home', iconButton('activity', 'Search transactions', 'search'))}
+    <section class="home-balance"><p class="quiet">Current balance · Today</p>${balanceAmounts(totals)}
+      ${review ? '<p class="quiet">Records that need review are excluded from totals.</p>' : ''}</section>
+    <div class="date-controls">
+      <div class="date-presets" aria-label="Date presets">${periods.map(([key, label]) =>
+        `<button type="button" class="secondary" data-action="period" data-id="${key}" aria-pressed="${period === key}">${label}</button>`).join('')}</div>
+      ${iconButton('period-dialog', 'Choose a date range', 'plan')}
+    </div>
+    <p class="quiet">Showing · ${periodLabel}</p>
+    ${flowSummary(flow.size ? flow : new Map([[activeCurrency,{ income: 0n, expense: 0n }]]))}
+    <div class="dashboard-tools"><span>Your dashboard</span>${button('customize', 'Customize', '', 'text')}</div>
+    ${currencies.length > 1 ? `<label class="currency-choice">Chart currency <select id="chart-currency">${currencies.map(code =>
+      `<option${code === activeCurrency ? ' selected' : ''}>${safe(code)}</option>`).join('')}</select></label>` : ''}
+    <div class="dashboard">${order.filter(title => !hidden.includes(title)).map(title => `<section class="panel inset dashboard-card">
+      <div class="card-heading"><div><h2>${title}</h2>${title === 'Account summary' ? '' : `<p class="quiet">Period · ${periodLabel}</p>`}</div>
+      ${title === 'Recent activity' ? `<a class="text button-link" href="#activity">View history</a>` : ''}</div>${cards[title]}</section>`).join('')}</div>
+    ${fab('add', 'Transaction')}`;
+}
+
+function activity() {
+  const count = [filter !== 'all', activityAccount, activityStart || activityEnd, activityCategory].filter(Boolean).length;
+  return `${heading('Transactions')}
+    <div class="list-tools"><label class="search-field">${icon('search')}<input type="search" id="search" aria-label="Search transactions" placeholder="Search transactions…" value="${safe(search)}"></label>
+      ${iconButton('activity-filter', count ? `Filters, ${count} active` : 'Filters', 'filter', count ? 'data-active="true"' : '')}</div>
+    <div id="results"></div>${fab('add', 'Transaction')}`;
+}
+
+function listActivity() {
+  const results = document.querySelector('#results');
+  if (!results) return;
+  const term = search.toLocaleLowerCase().trim();
+  const from = activityStart ? Date.parse(activityStart + 'T00:00:00') : -Infinity;
+  const to = activityEnd ? Date.parse(activityEnd + 'T23:59:59.999') : Infinity;
+  if (term && !searchEntries) {
+    searchEntries = new Map(activityFirst.map(row => [row.id, [row.title, row.description,
+      account(row.accountId)?.name, account(row.toAccountId)?.name, category(row.categoryId)].filter(Boolean)
+      .map(value => value.toLocaleLowerCase())]));
+  }
+  const rows = [];
+  const now = Date.now();
+  for (const row of activityFirst) {
+    if (filter !== 'all' && filter !== row.type && !(filter === 'scheduled' && !isPosted(row, now))) continue;
+    if (activityAccount && row.accountId !== activityAccount && row.toAccountId !== activityAccount) continue;
+    if (activityCategory && row.categoryId !== activityCategory) continue;
+    const when = row.dateTime ?? row.dueDate;
+    if ((activityStart || activityEnd) && (when === null || when < from || when > to)) continue;
+    if (term && !searchEntries.get(row.id).some(value => value.includes(term)) &&
+      !(preferences.hideAmounts !== true && row.amount.includes(term))) continue;
+    rows.push(row);
+    if (rows.length > shown) break;
+  }
+  results.innerHTML = rows.length ? `<div class="ledger">${rows.slice(0, shown).map(activityRow).join('')}</div>
+    ${rows.length > shown ? `<div class="more">${button('more', 'More transactions')}</div>` : ''}`
+    : '<p class="empty">No matching transactions.</p>';
+}
+
+function heading(title, actions = '') {
+  const parent = detail ? route : parentRoute || (route === 'drive' ? 'settings' : planning.includes(route) ? 'plan' : 'more');
+  const back = detail || !pins.includes(route);
+  return `<header class="page-heading"><div>${back ? `<a class="icon-button" href="${safe(going(parent))}" data-action="back" aria-label="Back">${icon('back')}</a>` : ''}
+    <h1>${safe(title)}</h1></div>${actions}</header>`;
+}
+
+function hubLink(key) {
+  const [title, glyph, description] = destinations[key];
+  return `<a class="hub-card" href="${going(key)}">${icon(glyph)}<span><strong>${safe(title)}</strong>${description ? `<span>${safe(description)}</span>` : ''}</span>${icon('next')}</a>`;
+}
+
+function hub(isPlan) {
+  let items = isPlan ? planning : ['activity', 'reports', 'categories', ...pinnable.filter(key => !pins.includes(key)), 'settings'];
+  items = [...new Set(items)].filter(key => key !== 'more' && key !== 'overview');
+  return `${heading(isPlan ? 'Make a plan' : 'More', isPlan ? '' : iconButton('settings', 'Settings', 'settings'))}
+    <div class="hub-list">${items.map(hubLink).join('')}</div>
+    ${isPlan ? '' : button('navigation', 'Edit navigation', 'settings', 'secondary')}`;
+}
+
+function accountsView() {
+  const byAccount = balances(wallet);
+  const item = detail ? account(detail) : null;
+  if (detail) {
+    if (!item) return `${heading('Account')}<p class="quiet">This account is unavailable.</p>`;
+    const activity = [];
+    for (const row of activityFirst) {
+      if (row.accountId === item.id || row.toAccountId === item.id) activity.push(row);
+      if (activity.length > 20) break;
+    }
+    return `${heading(item.name, iconButton('edit-account', 'Edit account', 'settings'))}
+      <section class="panel inset account-balance"><p class="quiet">${safe(item.currency)} · ${item.includeInBalance ? 'Included in wallet' : 'Excluded from wallet'}</p>
+        <p class="amount">${format(byAccount.get(item.id), item.currency)}</p></section>
+      <h2>Transactions</h2>${activity.slice(0, 20).map(activityRow).join('') || '<p class="quiet">No transactions yet.</p>'}
+      ${activity.length > 20 ? button('account-history', 'View all transactions', 'next', 'text') : ''}
+      ${fab('add', 'Transaction')}`;
+  }
+  return `${heading('Accounts')}<p class="quiet page-intro">Your everyday money, in one place</p>
+    <section class="panel inset account-balance"><h2>Wallet balance</h2>${balanceAmounts(walletTotals(wallet, byAccount))}</section>
+    <div class="account-directory">${wallet.accounts.map(entry => `<section class="panel">${accountRows([entry], byAccount)}</section>`).join('') ||
+      '<p class="quiet">Create an account or import your wallet to see your balances.</p>'}</div>${fab('account', 'Account')}`;
+}
+
+function snapshotNote() {
+  return '<p class="quiet page-intro">From your Android backup. Manage these records in the Android app.</p>';
+}
+
+function snapshotCard(title, meta, value = '', href = '') {
+  const content = `<div><h2>${safe(title)}</h2><p class="quiet">${safe(meta)}</p></div>${value ? `<strong class="amount">${value}</strong>` : ''}`;
+  return href ? `<a class="panel snapshot-card" href="${safe(href)}">${content}${icon('next')}</a>` : `<section class="panel snapshot-card">${content}</section>`;
+}
+
+function sourceRows(key, source = native) { return importedRows(source, key); }
+function showSourceDate(value) {
+  const parsed = sourceDate(value);
+  return parsed === null ? '' : date(parsed);
+}
+
+function snapshots(key) {
+  const title = destinations[key][0];
+  const cards = {
+    budgets: () => sourceRows('budgets').map(row => snapshotCard(row.name || 'Budget', 'Budget limit', numeral(row.amount, wallet.currency))),
+    upcoming: () => sourceRows('plannedPaymentRules').map(row => snapshotCard(row.title || 'Planned payment',
+      [row.oneTime ? 'One-time rule' : 'Recurring rule', showSourceDate(row.startDate), account(row.accountId)?.name].filter(Boolean).join(' · '),
+      numeral(row.amount, account(row.accountId)?.currency))),
+    goals: () => sourceRows('goals').map(row => snapshotCard(row.name || 'Savings goal', [row.isActive === false ? 'Inactive' : 'Target',
+      showSourceDate(row.deadline)].filter(Boolean).join(' · '), numeral(row.targetAmount, wallet.currency))),
+    loans: () => sourceRows('loans').map(row => snapshotCard(row.name || 'Loan', 'Original loan amount', numeral(row.amount, wallet.currency))),
+    worth: () => sourceRows('items', native.wealth).map(row => snapshotCard(row.name || 'Net worth item',
+      [String(row.kind || '').replaceAll('_', ' ').toLowerCase(), row.currency].filter(Boolean).join(' · '))),
+  };
+  const rows = cards[key]();
+  return `${heading(title)}${snapshotNote()}<div class="snapshot-list">${rows.join('') || '<p class="quiet">No records in this backup.</p>'}</div>`;
+}
+
+function claimCards(key) {
+  const split = key === 'splits';
+  const title = destinations[key][0];
+  const source = sourceRows('settlements').filter(row => row.kind === (split ? 'SHARED_BILL' : 'REIMBURSEMENT'));
+  const recorded = row => Array.isArray(row.balances) && row.balances.length > 0 && row.balances.every(balance => outstanding(balance) === 0);
+  const records = source.map(row => {
+    const balances = Array.isArray(row.balances) ? row.balances : [];
+    const party = split ? row.payer : balances[0]?.from;
+    const completed = recorded(row);
+    return { ...row, balances, title: row.title || title, amount: settlementMinor(row.total, row.currency),
+      party: typeof party === 'string' ? party : '', completed,
+      date: row.expenseDate ?? row.createdAt, status: completed ? 'Completed' : split ? 'Open' : row.submitted ? 'Submitted' : 'To submit' };
+  });
+  if (!split) records.push(...wallet.claims.map(row => ({
+    ...row, web: true, party: row.payer, date: row.expenseDate, amount: minor(row.amount),
+    completed: row.status === 'received',
+    status: { draft: 'To submit', submitted: 'Submitted', received: 'Received' }[row.status],
+  })));
+  return records;
+}
+
+function claimDetail(record, title) {
+  if (!record) return `${heading(title)}<p class="quiet">This record is unavailable.</p>`;
+  const lines = record.balances ?? [];
+  return `${heading(record.title, record.web ? iconButton('edit-claim', 'Edit claim', 'settings') : '')}
+    ${record.web ? '' : snapshotNote()}
+    <section class="panel inset account-balance"><p class="quiet">${route === 'splits' ? 'Bill total' : 'Claim total'} · ${safe(record.status)}</p>
+      <p class="amount">${format(record.amount, record.currency)}</p>
+      <p class="quiet">${[record.party, category(record.categoryId), showSourceDate(record.date)].filter(Boolean).map(safe).join(' · ')}</p></section>
+    ${record.web ? `<div class="snapshot-list"><h2>Evidence</h2>
+      ${(record.evidence ?? []).map(file => `<div class="panel snapshot-card evidence-row"><span>${safe(file.name)}</span>
+        ${iconButton('download-evidence', 'Download ' + safe(file.name), 'export', `data-id="${safe(file.id)}"`)}
+        ${iconButton('rename-evidence', 'Rename ' + safe(file.name), 'settings', `data-id="${safe(file.id)}"`)}
+      </div>`).join('') || '<p class="quiet">No evidence attached.</p>'}
+      </div><p class="quiet">Claim status changes do not post a transaction. Record money received in Transactions to update your balance.</p>` :
+        `<h2>Payments</h2><div class="snapshot-list">${lines.filter(Boolean).map(balance => snapshotCard(
+          `${balance.from ?? record.selfName ?? 'You'} pays ${balance.to ?? record.selfName ?? 'you'}`,
+          'Remaining', format(settlementMinor(outstanding(balance), record.currency), record.currency))).join('')}</div>`}
+    ${record.notes ? `<p class="record-note">${safe(record.notes)}</p>` : ''}`;
+}
+
+function filteredClaims(key) {
+  const term = claimSearch.trim().toLocaleLowerCase();
+  return claimCards(key).filter(row => row.completed === claimCompleted &&
+    (!claimPayer || claimPayer === row.party) &&
+    (!claimCategory || claimCategory === row.categoryId) &&
+    (!term || [row.title, row.party, row.notes, category(row.categoryId)].some(value => typeof value === 'string' && value.toLocaleLowerCase().includes(term))))
+    .sort((a, b) => (sourceDate(b.date) ?? 0) - (sourceDate(a.date) ?? 0));
+}
+
+function renderClaimResults() {
+  const results = document.querySelector('#claim-results');
+  if (!results) return;
+  results.innerHTML = filteredClaims(route).map(row => {
+    const meta = [row.status, row.party, category(row.categoryId), showSourceDate(row.date)].filter(Boolean).join(' · ');
+    return snapshotCard(row.title, meta, format(row.amount, row.currency),
+      typeof row.id === 'string' ? going(route, row.id) : '');
+  }).join('') || '<p class="quiet">No matching records.</p>';
+}
+
+function claims(key) {
+  const split = key === 'splits';
+  const title = destinations[key][0];
+  if (detail) return claimDetail(claimCards(key).find(row => row.id === detail), title);
+  const active = [claimPayer, claimCategory].filter(Boolean).length;
+  return `${heading(title)}${split ? snapshotNote() : ''}
+    <div class="list-tools"><label class="search-field">${icon('search')}<input type="search" id="claim-search" aria-label="Search ${split ? 'bill splits' : 'claims'}" placeholder="Search ${split ? 'bill splits' : 'claims'}…" value="${safe(claimSearch)}"></label></div>
+    <div class="actions claim-controls"><button class="secondary" data-action="claim-open" aria-pressed="${!claimCompleted}">In progress</button>
+    <button class="secondary" data-action="claim-completed" aria-pressed="${claimCompleted}">Completed</button>
+    ${split ? '' : `${iconButton('claim-filter', active ? `Filters, ${active} active` : 'Filters', 'filter', active ? 'data-active="true"' : '')}
+      ${iconButton('claim-export', 'Export reimbursements', 'export')}`}</div>
+    <div class="snapshot-list" id="claim-results"></div>${split ? '' : fab('new-claim', 'Claim')}`;
+}
+
+function openClaim(item) {
+  const payers = [...new Set(claimCards('claims').map(row => row.party).filter(Boolean))];
+  const defaultCurrency = item?.currency ?? wallet.currency ?? '';
+  dialog(item ? 'Edit claim' : 'New claim', `<form data-form="claim" data-id="${safe(item?.id)}">
+    <label>Claim name <input name="title" required maxlength="120" value="${safe(item?.title)}"></label>
+    <label>Who will pay? <input name="payer" required maxlength="120" list="known-payers" value="${safe(item?.payer)}"></label>
+    <datalist id="known-payers">${payers.map(name => `<option value="${safe(name)}"></option>`).join('')}</datalist>
+    <div class="compact-grid"><label>Amount <input name="amount" required inputmode="decimal" maxlength="18" value="${safe(item?.amount)}"></label>
+    <label>Currency <input name="currency" required maxlength="3" pattern="[A-Za-z]{3}" value="${safe(defaultCurrency)}"></label></div>
+    <label>Expense date <input name="date" type="date" required value="${safe(item?.expenseDate ?? dateInput(new Date()))}"></label>
+    <label>Category <select name="category"><option value="">Uncategorized</option>${categoryOptions(item?.categoryId)}</select></label>
+    <label>Status <select name="status">${[['draft','To submit'], ['submitted','Submitted'], ['received','Received']].map(([key, label]) => option(key, label, item?.status)).join('')}</select></label>
+    <p class="quiet">Tracking a claim leaves account balances untouched.</p>
+    <label>Evidence <input type="file" name="files" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.heic,.heif,.pdf" multiple></label>
+    ${(item?.evidence ?? []).map(file => `<label class="check"><input name="remove" type="checkbox" value="${safe(file.id)}">Remove ${safe(file.name)}</label>`).join('')}
+    <label>Notes (optional) <textarea name="notes" maxlength="2000">${safe(item?.notes)}</textarea></label>
+    <button class="primary" type="submit">Save claim</button>
+  </form>`);
+}
+
+function openClaimFilters() {
+  const payers = [...new Set(claimCards('claims').map(row => row.party).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  dialog('Reimbursement filters', `<form data-form="claim-filters">
+    <label>Payer <select name="payer"><option value="">All payers</option>${payers.map(name => option(name, name, claimPayer)).join('')}</select></label>
+    <label>Category <select name="category"><option value="">All categories</option>${categoryOptions(claimCategory)}</select></label>
+    <div class="actions">${button('clear-claim-filters', 'Clear filters', '', 'text')}<button class="primary" type="submit">Apply filter</button></div>
+  </form>`);
+}
+
+function claimExport() {
+  const rows = [['Claim', 'Payer', 'Category', 'Expense date', 'Currency', 'Amount', 'Status', 'Evidence files']];
+  for (const item of filteredClaims('claims')) {
+    const timestamp = sourceDate(item.date);
+    const amount = item.amount === null ? '' : `${item.amount / 100000000n}.${String(item.amount % 100000000n).padStart(8, '0').replace(/0+$/, '') || '00'}`;
+    rows.push([item.title, item.party, category(item.categoryId), timestamp === null ? '' : dateInput(new Date(timestamp)),
+      item.currency, amount, item.status, item.evidence?.map(file => file.name).join(' | ')]);
+  }
+  download('\ufeff' + rows.map(row => row.map(csvCell).join(',')).join('\r\n'), 'Jvy_Wallet_Reimbursements.csv', 'text/csv;charset=utf-8');
+}
+
+function settings() {
+  return `${heading('Settings')}<div class="settings-stack">${backups()}
+    <section class="panel inset dashboard-card"><h2>Appearance</h2>
+      <label>Theme <select id="theme">${['system', 'light', 'dark', 'amoled'].map(theme => `<option value="${theme}"${preferences.theme === theme ? ' selected' : ''}>${theme === 'amoled' ? 'AMOLED' : theme[0].toUpperCase() + theme.slice(1)}</option>`).join('')}</select></label>
+      <label class="check"><input id="hide-balances" type="checkbox"${preferences.hideAmounts ? ' checked' : ''}> Hide amounts</label>
+      ${button('navigation', 'Edit navigation', 'settings', 'secondary')}
+    </section>
+    </div>`;
+}
+
+function backups() {
+  return `<section class="panel inset dashboard-card">
+      <h2>Wallet backups</h2>
+      <div class="actions"><a class="secondary button-link" href="#drive">${googleMark} Google Drive backup</a></div>
+      <p class="quiet">Open an Android or web backup. Wallet data and edits are stored in this browser.</p>
+      <div class="actions">${button('import', 'Import data', 'import', 'primary')}${button('export', 'Backup data', 'export')}</div>
+      ${wallet.androidSource ? button('original', 'Download original Android JSON', 'export', 'text') : ''}
+    </section>`;
+}
+
+function driveSettings() {
+  const email = driveAccount();
+  const backup = preferences.driveBackup;
+  const saved = email && backup?.email === email && typeof backup.id === 'string' &&
+    /^[A-Za-z0-9_-]{1,256}$/.test(backup.id) && Number.isFinite(backup.at) &&
+    Number.isFinite(new Date(backup.at).getTime()) ? backup : null;
+  const disabled = driveWorking ? ' disabled' : '';
+  const driveButton = (action, label, style = 'secondary') =>
+    `<button type="button" class="${style}" data-action="${action}"${disabled}>${label}</button>`;
+  return `${heading('Google Drive backup')}<div class="settings-stack drive-stack">
+    <section class="panel inset dashboard-card">
+      <h2 class="drive-title">${googleMark} Google Drive</h2>
+      ${driveAvailable ? `<p class="quiet">${email ? 'Destination · ' + safe(email) : 'Connect Google Drive for this browser session.'}</p>
+        ${email ? driveButton('drive-disconnect', 'Disconnect this session', 'text') : driveButton('drive-connect',
+          driveReady ? 'Connect Google Drive' : 'Load Google sign-in')}
+        ` : '<p class="quiet">Open the HTTPS version of Jvy to connect Drive. You can save or open a backup file here and move it with Google Drive.</p>'}
+    </section>
+    <section class="panel inset dashboard-card">
+      <h2>Back up your wallet</h2>
+      <p class="quiet">Save a dated copy of the wallet in this browser.</p>
+      <div role="status" class="drive-status">${driveWorking ? `<progress aria-label="${safe(driveWorking)}"></progress><span>${safe(driveWorking)}</span>` :
+        saved ? 'Last verified upload · ' + safe(date(saved.at)) : 'No verified Drive backup in this session.'}</div>
+      ${driveError ? `<p role="alert" class="error">${safe(driveError)}</p>` : ''}
+      <div class="actions">${email ? driveButton('drive-upload-confirm', 'Back up to Drive', 'primary') : ''}
+        ${driveButton('export', 'Save backup file')}${saved ? `<a class="text button-link" href="https://drive.google.com/open?id=${encodeURIComponent(saved.id)}" target="_blank" rel="noopener noreferrer">Open last backup in Drive</a>` : ''}</div>
+    </section>
+    <section class="panel inset dashboard-card">
+      <h2>Restore a backup</h2><p class="quiet">Review a backup before replacing this browser’s wallet.</p>
+      <div class="actions">${email ? driveButton('drive-list', 'Find backups on Drive') : ''}${driveButton('import', 'Choose backup file')}</div>
+      ${driveFiles ? `<div class="drive-files">${driveFiles.length ? driveFiles.map(file => `<button class="secondary" type="button" data-action="drive-restore" data-id="${safe(file.id)}"${disabled}>${safe(file.name)}</button>`).join('') :
+        '<p class="quiet">No Jvy backups available to this connection. Download a backup from Drive and choose the file here.</p>'}</div>` : ''}
+    </section>
+  </div>`;
+}
+
+async function runDrive(message, operation, focusAction) {
+  if (driveWorking) return;
+  driveWorking = message;
+  driveError = '';
+  render();
+  try {
+    await operation();
+  } catch (error) {
+    driveError = error.message || 'Couldn’t reach Google Drive. Try again.';
+    if (!driveAccount()) driveFiles = null;
+  } finally {
+    driveWorking = '';
+    render();
+    if (!editor.open) restoreFocus(focusAction);
+  }
+}
+
+function reviewImport(preview, filename) {
+  dialog('Review backup', `<div class="record-body"><p>${safe(filename)}</p><dl>
+    <dt>Accounts</dt><dd>${preview.accounts.length}</dd>
+    <dt>Transactions</dt><dd>${preview.transactions.length}</dd>
+    <dt>Need review</dt><dd>${preview.transactions.filter(row => row.needsReview).length}</dd>
+    </dl>${wallet.accounts.length || wallet.claims.length ? '<p>This replaces this browser’s wallet. Save a backup first if you want to keep it.</p>' : ''}
+    <button type="button" class="primary" data-action="confirm-import">Open backup</button></div>`);
+  pendingImport = preview;
+}
+
+function reportsView() {
+  const summary = cashFlow(wallet);
+  return `${heading('Reports')}${summary.size ? flowSummary(summary) : '<p class="quiet">Add transactions to see income and expenses.</p>'}`;
+}
+
+function render() {
+  const [key, encoded] = location.hash.slice(1).split('/');
+  route = key === 'backups' ? 'settings' : Object.hasOwn(destinations, key) ? key : 'overview';
+  try { detail = encoded ? decodeURIComponent(encoded) : ''; } catch { detail = ''; }
+  if (!['accounts', 'splits', 'claims'].includes(route)) detail = '';
+  parentRoute = history.state?.parent && Object.hasOwn(destinations, history.state.parent) ? history.state.parent : '';
+  if (nativeSource !== wallet.androidSource) {
+    nativeSource = wallet.androidSource;
+    native = importedData(nativeSource);
+  }
+  nav.hidden = Boolean(detail) || !pins.includes(route);
+  document.body.classList.toggle('show-nav', !nav.hidden);
+  nav.innerHTML = pins.map(key => {
+    const [title, glyph] = destinations[key];
+    const label = shortLabels[key] ?? title;
+    return `<a href="${going(key)}" aria-label="${label}" title="${label}"${route === key ? ' aria-current="page"' : ''}>${icon(glyph)}<span>${label}</span></a>`;
+  }).join('');
+  const pages = {
+    overview, accounts: accountsView, plan: () => hub(true), more: () => hub(false), activity, settings, drive: driveSettings,
+    splits: () => claims('splits'), claims: () => claims('claims'),
+    reports: reportsView,
+    categories: () => `${heading('Categories')}<div class="snapshot-list">${wallet.categories.map(item => snapshotCard(item.name, '')).join('') || '<p class="quiet">No categories yet.</p>'}</div>`,
+  };
+  screen.innerHTML = pages[route] ? pages[route]() : snapshots(route);
+  screen.setAttribute('aria-busy', 'false');
+  status.classList.toggle('above-fab', Boolean(screen.querySelector('.fab')));
+  if (route === 'overview') {
+    const presets = screen.querySelector('.date-presets');
+    const selected = presets?.querySelector('[aria-pressed="true"]');
+    if (selected && selected.offsetLeft + selected.offsetWidth > presets.offsetLeft + presets.clientWidth) {
+      presets.scrollLeft = selected.offsetLeft - presets.offsetLeft;
+    }
+  }
+  if (route === 'activity') listActivity();
+  if (route === 'claims' || route === 'splits') renderClaimResults();
+}
+
+function dialog(title, content) {
+  editor.innerHTML = `<div class="dialog-head"><h2 id="editor-title">${title}</h2>
+    <button type="button" class="icon-button" data-action="close" aria-label="Close">${icon('close')}</button></div>
+    ${content}`;
+  if (!editor.open) editor.showModal();
+}
+
+function openAccount(item) {
+  const editing = Boolean(item);
+  dialog(editing ? 'Edit account' : 'New account', `<form data-form="account" data-id="${safe(item?.id)}">
+    <label>Account name <input name="name" required maxlength="80" value="${safe(item?.name)}" placeholder="e.g. Cash"></label>
+    <label>Currency code <input name="currency" required value="${safe(item?.currency ?? wallet.currency ?? '')}" pattern="[A-Za-z]{3}" maxlength="3" placeholder="e.g. AED" autocapitalize="characters"${editing ? ' readonly' : ''}></label>
+    <label class="check"><input type="checkbox" name="included"${item?.includeInBalance === false ? '' : ' checked'}> Include in wallet balance</label>
+    <button class="primary" type="submit">Save account</button></form>`);
+}
+
+function option(value, label, current) {
+  return `<option value="${safe(value)}"${value === current ? ' selected' : ''}>${safe(label)}</option>`;
+}
+function accountOptions(current) {
+  return wallet.accounts.map(item => option(item.id, item.name + ' · ' + item.currency, current)).join('');
+}
+function categoryOptions(current) {
+  return wallet.categories.map(item => option(item.id, item.name, current)).join('');
+}
+
+function openTransaction(row) {
+  if (!wallet.accounts.length) { openAccount(); return; }
+  const selected = row?.accountId ?? (route === 'accounts' ? detail : '');
+  const when = row?.dateTime ?? Date.now();
+  const time = new Date(when);
+  const localTime = dateInput(time) + 'T' + [time.getHours(), time.getMinutes()].map(value => String(value).padStart(2, '0')).join(':');
+  const kinds = [['EXPENSE', 'Expense'], ['INCOME', 'Income']];
+  if (wallet.accounts.length > 1) kinds.push(['TRANSFER', 'Transfer']);
+  dialog(row ? 'Edit transaction' : 'New transaction', `<form data-form="transaction" data-id="${safe(row?.id)}">
+    <label>Type <select name="kind">${kinds.map(([key, label]) => option(key, label, row?.type)).join('')}</select></label>
+    <label>Account <select name="account">${accountOptions(selected)}</select></label>
+    <label data-transfer>To account <select name="destination"><option value="">Choose an account</option>${accountOptions(row?.toAccountId)}</select></label>
+    <label>Amount <input name="amount" required inputmode="decimal" maxlength="18" value="${safe(row?.amount)}" placeholder="0.00"></label>
+    <label data-transfer>Amount received <input name="received" inputmode="decimal" maxlength="18" value="${safe(row?.toAmount)}" placeholder="Same amount if left empty for the same currency"></label>
+    <label>Title <input name="title" required maxlength="120" value="${safe(row?.title)}"></label>
+    <label>Category <select name="category"><option value="">Uncategorized</option>${categoryOptions(row?.categoryId)}</select></label>
+    <label>Date and time <input name="date" type="datetime-local" required value="${localTime}"></label>
+    <label>Notes (optional) <textarea name="notes" maxlength="2000">${safe(row?.description)}</textarea></label>
+    <button class="primary" type="submit">Save transaction</button>
+  </form>`);
+  syncTransferFields(editor.querySelector('form'));
+}
+
+function syncTransferFields(form) {
+  const transfer = form.elements.kind.value === 'TRANSFER';
+  for (const field of form.querySelectorAll('[data-transfer]')) {
+    field.hidden = !transfer;
+    field.querySelector('input, select').disabled = !transfer;
+  }
+}
+
+function openPeriod() {
+  const dates = periodDates(period, customPeriod);
+  const first = Number.isFinite(dates[0]) ? new Date(dates[0]) : new Date();
+  dialog('Date range', `<form data-form="period">
+    <div class="compact-grid"><label>Start date <input type="date" name="start" required value="${dateInput(first)}"></label>
+    <label>End date <input type="date" name="end" required value="${dateInput(new Date(dates[1]))}"></label></div>
+    <button class="primary" type="submit">Apply filter</button></form>`);
+}
+
+function openFilters() {
+  const options = [['all', 'All transactions'], ['INCOME', 'Income'], ['EXPENSE', 'Expenses'], ['TRANSFER', 'Transfers'], ['scheduled', 'Scheduled']];
+  dialog('Transaction filters', `<form data-form="filters">
+    <div class="compact-grid"><label>Start date <input type="date" name="start" value="${safe(activityStart)}"></label>
+    <label>End date <input type="date" name="end" value="${safe(activityEnd)}"></label></div>
+    <label>Type <select name="type">${options.map(([key, label]) => option(key, label, filter)).join('')}</select></label>
+    <label>Account <select name="account"><option value="">All accounts</option>${accountOptions(activityAccount)}</select></label>
+    <label>Category <select name="category"><option value="">All categories</option>${categoryOptions(activityCategory)}</select></label>
+    <div class="actions">${button('clear-filters', 'Clear filters', '', 'text')}<button class="primary" type="submit">Apply filter</button></div>
+    </form>`);
+}
+
+let ordering = [];
+let hiddenCards = [];
+
+function openOrder(kind) {
+  const isNav = kind === 'navigation';
+  const items = isNav ? [...ordering, ...pinnable.filter(key => !ordering.includes(key))] : ordering;
+  dialog(isNav ? 'Edit navigation' : 'Edit Home', `<div class="record-body">
+    <p class="quiet">${isNav ? 'Choose up to five destinations. Home and More always stay available.' : 'Choose which cards to show and change their order.'}</p>
+    <div class="order-list">${items.map(key => {
+      const selected = ordering.includes(key);
+      const index = ordering.indexOf(key);
+      const title = isNav ? destinations[key][0] : key;
+      const label = safe(title);
+      const locked = isNav && ['overview', 'more'].includes(key);
+      const checked = isNav ? selected : !hiddenCards.includes(key);
+      const disabled = locked || (isNav && !selected && ordering.length === 5);
+      return `<div class="order-row">
+        <label class="check"><input type="checkbox" data-order-toggle="${label}" value="${safe(key)}"${checked ? ' checked' : ''}${disabled ? ' disabled' : ''}>${label}</label>
+        ${selected ? iconButton('order-move', 'Move ' + label + ' up', 'up', `data-index="${index}" data-step="-1"${index === 0 ? ' disabled' : ''}`) +
+          iconButton('order-move', 'Move ' + label + ' down', 'down', `data-index="${index}" data-step="1"${index === ordering.length - 1 ? ' disabled' : ''}`) : ''}
+        </div>`;
+    }).join('')}</div>
+    <div class="actions">${button('order-reset', 'Restore defaults', '', 'text')}${button('order-save', 'Done', '', 'primary')}</div>
+  </div>`);
+  editor.dataset.order = kind;
+}
+
+function openRecord(id) {
+  const row = wallet.transactions.find(item => item.id === id);
+  if (!row) return;
+  const posted = isPosted(row);
+  const from = account(row.accountId);
+  const to = account(row.toAccountId);
+  dialog(safe(row.title), `<div class="record-body">
+    ${from ? `<p class="amount">${format(minor(row.amount), from.currency)}</p>` : ''}
+    <dl><dt>Account</dt><dd>${safe(from?.name ?? 'Missing account')}</dd>
+      ${row.type === 'TRANSFER' ? `<dt>Destination</dt><dd>${safe(to?.name ?? 'Missing account')}</dd>` : ''}
+      <dt>Status</dt><dd>${row.needsReview ? 'Needs review' : posted ? 'Posted' : 'Scheduled'}</dd>
+      ${row.dateTime !== null ? `<dt>Date</dt><dd>${safe(date(row.dateTime))}</dd>` : ''}
+    </dl>${row.description ? `<p class="record-note">${safe(row.description)}</p>` : ''}
+    ${row.local ? `<div class="actions">
+       <button type="button" class="secondary" data-action="edit" data-id="${safe(id)}">Edit</button>
+       <button type="button" class="text danger" data-action="delete-review" data-id="${safe(id)}">Delete</button>
+    </div>` : '<p class="quiet">Imported record</p>'}
+  </div>`);
+}
+
+async function persist(candidate, message) {
+  if (!available || busy) return;
+  busy = true;
+  editor.querySelectorAll('button').forEach(button => button.disabled = true);
+  try {
+    walletRevision = await saveWallet(candidate, walletRevision);
+    setWallet(candidate);
+    if (pendingImport) {
+      search = '';
+      filter = 'all';
+      activityAccount = activityStart = activityEnd = activityCategory = '';
+      shown = 60;
+      claimSearch = claimCategory = claimPayer = '';
+    }
+    pendingImport = null;
+    editor.close();
+    render();
+    report(message);
+  } catch (error) {
+    const warning = document.createElement('p');
+    warning.className = 'dialog-error';
+    warning.setAttribute('role', 'alert');
+    warning.textContent = error instanceof WalletChangedError
+      ? 'The wallet changed in another tab. Reload this tab before saving again. Your newer saved data is safe.'
+      : 'The browser couldn’t save the wallet. Your previous data was kept.';
+    editor.querySelector('.dialog-error')?.remove();
+    editor.append(warning);
+  } finally {
+    busy = false;
+    editor.querySelectorAll('button').forEach(button => button.disabled = false);
+  }
+}
+
+function download(data, filename, type = 'application/json') {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+document.addEventListener('click', event => {
+  const target = event.target.closest('[data-action]');
+  if (event.target.closest('#skip')) { event.preventDefault(); screen.focus(); return; }
+  if (!target || busy || !available || (driveWorking && target.dataset.action?.startsWith('drive-'))) return;
+  const { action, id } = target.dataset;
+  if (action === 'drive-connect') {
+    if (!driveReady) void runDrive('Loading Google sign-in…', async () => {
+      await prepareDrive();
+      driveReady = true;
+    }, 'drive-connect');
+    else void runDrive('Connecting to Google Drive…', connectDrive, 'drive-upload-confirm');
+  }
+  if (action === 'drive-disconnect' && !driveWorking) {
+    closeDriveSession();
+    driveFiles = null;
+    driveError = '';
+    render();
+    restoreFocus('drive-connect');
+  }
+  if (action === 'drive-upload-confirm' && driveAccount()) {
+    dialog('Back up to Drive', `<div class="record-body">
+      <p>Save an unencrypted copy of this browser’s wallet to ${safe(driveAccount())}. It includes your browser reimbursement evidence and original Android backup data, if present.</p>
+      ${button('drive-upload', 'Back up to Drive', 'export', 'primary')}
+    </div>`);
+  }
+  if (action === 'drive-upload') {
+    editor.close();
+    void runDrive('Uploading and verifying your backup…', async () => {
+      const email = driveAccount();
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const saved = await uploadWebBackup(JSON.stringify(wallet), `Jvy_Web_Backup_${stamp}.json`, limit);
+      updatePreferences({ driveBackup: { id: saved.id, at: Date.now(), email } });
+      driveFiles = null;
+    }, 'drive-upload-confirm');
+  }
+  if (action === 'drive-list') void runDrive('Finding backups…', async () => { driveFiles = await listDriveBackups(); }, 'drive-list');
+  if (action === 'drive-restore') {
+    const file = driveFiles?.find(item => item.id === id);
+    if (file) void runDrive('Preparing backup review…', async () => {
+      const bytes = await downloadDriveBackup(file, limit);
+      if (route === 'drive' && !editor.open) reviewImport(readWalletFile(bytes), file.name);
+    }, 'drive-list');
+  }
+  if (action === 'account') openAccount();
+  if (action === 'edit-account') openAccount(account(detail));
+  if (action === 'activity' || action === 'settings') navigate(action);
+  if (action === 'account-history') {
+    activityAccount = detail;
+    activityStart = activityEnd = activityCategory = search = '';
+    filter = 'all';
+    navigate('activity');
+  }
+  if (action === 'period') { period = id; render(); restoreFocus('period', id); }
+  if (action === 'period-dialog') openPeriod();
+  if (action === 'toggle-accounts') { showAccounts = !showAccounts; render(); restoreFocus(action); }
+  if (action === 'trend-values') { showTrend = !showTrend; render(); restoreFocus(action); }
+  if (action === 'activity-filter') openFilters();
+  if (action === 'clear-filters') {
+    activityAccount = activityStart = activityEnd = activityCategory = '';
+    filter = 'all';
+    shown = 60;
+    editor.close();
+    render();
+    restoreFocus('activity-filter');
+  }
+  if (action === 'new-claim') openClaim();
+  if (action === 'edit-claim') {
+    const item = wallet.claims.find(row => row.id === detail);
+    if (item) openClaim(item);
+  }
+  if (action === 'claim-filter') openClaimFilters();
+  if (action === 'clear-claim-filters') {
+    claimPayer = claimCategory = '';
+    editor.close();
+    render();
+    restoreFocus('claim-filter');
+  }
+  if (action === 'claim-export') claimExport();
+  if (action === 'download-evidence' || action === 'rename-evidence') {
+    const file = wallet.claims.find(row => row.id === detail)?.evidence.find(row => row.id === id);
+    if (!file) return;
+    if (action === 'download-evidence') {
+      const bytes = Uint8Array.from(atob(file.data), char => char.charCodeAt(0));
+      download(bytes, file.name, file.mime);
+    } else {
+      dialog('Rename evidence', `<form data-form="rename-evidence" data-id="${safe(id)}">
+        <label>File name <input required maxlength="120" name="name" value="${safe(file.name)}"></label>
+        <button class="primary" type="submit">Save name</button></form>`);
+    }
+  }
+  if (action === 'claim-open' || action === 'claim-completed') {
+    claimCompleted = action === 'claim-completed';
+    render();
+    restoreFocus(action);
+  }
+  if (action === 'navigation' || action === 'customize') {
+    const savedWidgets = preferences.widgets;
+    const cardOrder = Array.isArray(savedWidgets) && savedWidgets.length === widgets.length &&
+      widgets.every(item => savedWidgets.includes(item)) ? savedWidgets : widgets;
+    ordering = [...(action === 'navigation' ? pins : cardOrder)];
+    hiddenCards = Array.isArray(preferences.hiddenWidgets) ? [...preferences.hiddenWidgets] : [];
+    openOrder(action);
+  }
+  if (action === 'order-reset') {
+    ordering = [...(editor.dataset.order === 'navigation' ? defaultPins : widgets)];
+    hiddenCards = [];
+    openOrder(editor.dataset.order);
+    restoreFocus(action, undefined, editor);
+  }
+  if (action === 'order-move') {
+    const index = Number(target.dataset.index);
+    const next = index + Number(target.dataset.step);
+    [ordering[index], ordering[next]] = [ordering[next], ordering[index]];
+    openOrder(editor.dataset.order);
+    const controls = editor.querySelectorAll(`[data-index="${next}"]:not(:disabled)`);
+    (Array.from(controls).find(control => control.dataset.step === target.dataset.step) ?? controls[0])?.focus();
+  }
+  if (action === 'order-save') {
+    const navEditing = editor.dataset.order === 'navigation';
+    if (navEditing) { pins = [...ordering]; updatePreferences({ pins }); }
+    else updatePreferences({ widgets: [...ordering], hiddenWidgets: [...hiddenCards] });
+    editor.close();
+    render();
+    restoreFocus(navEditing ? 'navigation' : 'customize');
+  }
+  if (action === 'back' && history.state?.parent) {
+    event.preventDefault();
+    history.back();
+  }
+  if (action === 'add') openTransaction();
+  if (action === 'record') openRecord(id);
+  if (action === 'edit') openTransaction(wallet.transactions.find(row => row.id === id && row.local));
+  if (action === 'delete-review') dialog('Delete transaction?', `<div class="record-body"><p>This removes the transaction from this browser.</p>
+    <button type="button" class="primary" data-action="delete" data-id="${safe(id)}">Delete transaction</button></div>`);
+  if (action === 'delete') void persist({ ...wallet, transactions: wallet.transactions.filter(row => row.id !== id || !row.local) }, 'Transaction deleted.');
+  if (action === 'close') editor.close();
+  if (action === 'more') { shown += 60; listActivity(); }
+  if (action === 'import') input.click();
+  if (action === 'confirm-import' && pendingImport) void persist(pendingImport, 'Backup opened.');
+  if (action === 'export') download(JSON.stringify(wallet), `JvyWebBackup_${new Date().toISOString().slice(0, 10)}.json`);
+  if (action === 'original' && wallet.androidSource) download(wallet.androidSource, 'JvyWallet_Backup.json');
+});
+
+editor.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+editor.addEventListener('close', () => { if (!editor.open) pendingImport = null; });
+
+input.addEventListener('change', async () => {
+  const file = input.files[0];
+  input.value = '';
+  if (!file || busy) return;
+  busy = true;
+  try {
+    if (file.size > limit) throw new Error('Choose a backup under 64 MB.');
+    reviewImport(readWalletFile(await file.arrayBuffer()), file.name);
+  } catch (error) { report(error.message || 'Could not open this backup.', true); }
+  finally { busy = false; }
+});
+
+document.addEventListener('input', event => {
+  const field = event.target;
+  if (field.id === 'search') { search = field.value; shown = 60; listActivity(); }
+  if (field.id === 'claim-search') { claimSearch = field.value; renderClaimResults(); }
+});
+document.addEventListener('change', event => {
+  const field = event.target;
+  if (field.id === 'chart-currency') { chartCurrency = field.value; render(); screen.querySelector('#chart-currency')?.focus(); }
+  if (field.id === 'theme') updatePreferences({ theme: field.value });
+  if (field.id === 'hide-balances') updatePreferences({ hideAmounts: field.checked });
+  if (field.name === 'kind' && field.form?.dataset.form === 'transaction') syncTransferFields(field.form);
+  if (field.hasAttribute('data-order-toggle')) {
+    if (editor.dataset.order === 'navigation') {
+      ordering = field.checked ? [...ordering, field.value] : ordering.filter(key => key !== field.value);
+    } else {
+      hiddenCards = field.checked ? hiddenCards.filter(key => key !== field.value) : [...hiddenCards, field.value];
+    }
+    openOrder(editor.dataset.order);
+    Array.from(editor.querySelectorAll('[data-order-toggle]')).find(input => input.value === field.value)?.focus();
+  }
+});
+
+function newId() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+function positiveAmount(text) {
+  const amount = String(text ?? '').trim().replace(',', '.');
+  if (!/^\d{1,12}(\.\d{1,4})?$/.test(amount) || minor(amount) <= 0n) throw new Error('Enter a positive amount with up to four decimal places.');
+  return amount;
+}
+function restoreFocus(action, id, container = screen) {
+  Array.from(container.querySelectorAll('[data-action]')).find(element => element.dataset.action === action &&
+    (id === undefined || element.dataset.id === id))?.focus({ preventScroll: true });
+}
+function navigate(key, id) {
+  const href = going(key, id);
+  if (href === location.hash) return;
+  if (key === 'splits' || key === 'claims') {
+    if (key !== route) { claimCompleted = false; claimSearch = claimCategory = claimPayer = ''; }
+  }
+  history.pushState({ parent: route }, '', href);
+  render();
+  window.scrollTo(0, 0);
+  screen.focus({ preventScroll: true });
+}
+
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!form.dataset.form) return;
+  event.preventDefault();
+  if (busy || !available) return;
+  const data = new FormData(form);
+  try {
+    const kind = form.dataset.form;
+    if (kind === 'claim-filters') {
+      claimPayer = data.get('payer');
+      claimCategory = data.get('category');
+      editor.close();
+      render();
+      restoreFocus('claim-filter');
+      return;
+    }
+    if (kind === 'rename-evidence') {
+      const fileName = evidenceName(data.get('name'));
+      if (!fileName) throw new Error('Enter a file name.');
+      const claims = wallet.claims.map(item => item.id !== detail ? item : {
+        ...item, evidence: item.evidence.map(file => {
+          if (file.id !== form.dataset.id) return file;
+          return { ...file, name: namedEvidence(fileName, file.mime) };
+        }),
+      });
+      void persist(normalizeWallet({ ...wallet, claims }), 'Evidence renamed.');
+      return;
+    }
+    if (kind === 'claim') {
+      const old = wallet.claims.find(row => row.id === form.dataset.id);
+      const title = data.get('title').trim();
+      const payer = data.get('payer').trim();
+      if (!title || !payer) throw new Error('Enter a claim name and payer.');
+      const amount = positiveAmount(data.get('amount'));
+      const removed = data.getAll('remove');
+      const existing = old?.evidence.filter(file => !removed.includes(file.id)) ?? [];
+      const incoming = data.getAll('files').filter(file => file.size > 0);
+      if (incoming.some(file => file.size > evidenceLimit)) throw new Error('Use images or PDFs under 8 MB each.');
+      const occupied = wallet.claims.filter(item => item.id !== old?.id).reduce((total, item) => total + evidenceBytes(item.evidence), 0);
+      if (existing.length + incoming.length > 20 || occupied + evidenceBytes(existing) +
+          incoming.reduce((sum, file) => sum + Math.ceil(file.size / 3) * 3, 0) > totalEvidenceLimit) {
+        throw new Error('Use up to 20 files per claim and 20 MB per web wallet.');
+      }
+      let evidence;
+      busy = true;
+      editor.querySelectorAll('button').forEach(button => button.disabled = true);
+      try { evidence = [...existing, ...await Promise.all(incoming.map(file => readEvidence(file, newId())))]; }
+      finally { busy = false; editor.querySelectorAll('button').forEach(button => button.disabled = false); }
+      const item = { id: old?.id ?? newId(), title, payer, amount, currency: data.get('currency').trim().toUpperCase(),
+        expenseDate: data.get('date'), status: data.get('status'), categoryId: data.get('category'), notes: data.get('notes'), evidence };
+      const claims = [...wallet.claims.filter(row => row.id !== item.id), item];
+      claimCompleted = item.status === 'received';
+      void persist(normalizeWallet({ ...wallet, claims }), 'Claim saved.');
+      return;
+    }
+    if (kind === 'period' || kind === 'filters') {
+      const start = data.get('start');
+      const end = data.get('end');
+      if (start && end && start > end) throw new Error('Choose an end date on or after the start date.');
+      if (kind === 'period') {
+        period = 'custom';
+        customPeriod = [start, end];
+      } else {
+        activityStart = start;
+        activityEnd = end;
+        filter = data.get('type');
+        activityAccount = data.get('account');
+        activityCategory = data.get('category');
+        shown = 60;
+      }
+      editor.close();
+      render();
+      restoreFocus(kind === 'period' ? 'period-dialog' : 'activity-filter');
+      return;
+    }
+    let next;
+    if (kind === 'account') {
+      const old = account(form.dataset.id);
+      const currency = old?.currency ?? data.get('currency').trim().toUpperCase();
+      if (!data.get('name').trim()) throw new Error('Enter an account name.');
+      const item = { ...old, id: old?.id ?? newId(), name: data.get('name'), currency, includeInBalance: data.has('included') };
+      next = normalizeWallet({ ...wallet, currency: wallet.currency ?? currency,
+        accounts: old ? wallet.accounts.map(entry => entry.id === old.id ? item : entry) : [...wallet.accounts, item] });
+    } else {
+      const old = wallet.transactions.find(row => row.id === form.dataset.id && row.local);
+      const type = data.get('kind');
+      const from = account(data.get('account'));
+      const to = type === 'TRANSFER' ? account(data.get('destination')) : null;
+      const amount = positiveAmount(data.get('amount'));
+      if (!from || (type === 'TRANSFER' && (!to || to.id === from.id))) throw new Error('Choose two different accounts for a transfer.');
+      const received = data.get('received')?.trim();
+      const toAmount = to ? !received && from.currency === to.currency ? amount : positiveAmount(received) : null;
+      const dateTime = Date.parse(data.get('date'));
+      if (!Number.isFinite(dateTime)) throw new Error('Enter a valid date and time.');
+      if (!data.get('title').trim()) throw new Error('Enter a title.');
+      const row = { id: old?.id ?? newId(), local: true, type, title: data.get('title'),
+        description: data.get('notes'), accountId: from.id, toAccountId: to?.id, toAmount, amount, dateTime, categoryId: data.get('category') || null };
+      next = normalizeWallet({ ...wallet, transactions: [...wallet.transactions.filter(item => item.id !== row.id), row] });
+    }
+    void persist(next, kind === 'account' ? 'Account saved.' : 'Transaction saved.');
+  } catch (error) {
+    let warning = form.querySelector('[role="alert"]');
+    if (!warning) {
+      warning = document.createElement('p');
+      warning.className = 'error';
+      warning.setAttribute('role', 'alert');
+      form.prepend(warning);
+    }
+    warning.textContent = error.message;
+  }
+});
+
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+    link.id === 'skip' || link.dataset.action === 'back') return;
+  const [key, id] = link.hash.slice(1).split('/');
+  if (!Object.hasOwn(destinations, key)) return;
+  if (link.closest('nav') && key === 'activity') {
+    activityAccount = activityStart = activityEnd = activityCategory = search = '';
+    filter = 'all';
+  }
+  event.preventDefault();
+  navigate(key, id ? decodeURIComponent(id) : undefined);
+});
+
+window.addEventListener('hashchange', () => {
+  if (!available) return;
+  if (editor.open && !busy) editor.close();
+  render();
+  screen.focus();
+});
+
+try {
+  const saved = await loadWallet();
+  walletRevision = saved.revision;
+  setWallet(saved.wallet ? normalizeWallet(saved.wallet) : blankWallet());
+  render();
+  if (import.meta.env.PROD && location.protocol !== 'file:' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+} catch {
+  available = false;
+  screen.setAttribute('aria-busy', 'false');
+  screen.innerHTML = '<h1>Storage unavailable</h1><p>Try opening Jvy in a regular Safari tab with browser storage enabled.</p>';
+}

@@ -22,6 +22,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +60,7 @@ fun BoxWithConstraintsScope.ImportFrom(
 
     onSkip: () -> Unit = {},
     onChooseBackupFile: () -> Unit = {},
+    onGoogleDrive: (() -> Unit)? = null,
     onImportFrom: (ImportType) -> Unit = {},
     onAiGuide: () -> Unit = {},
 ) {
@@ -104,6 +109,14 @@ fun BoxWithConstraintsScope.ImportFrom(
         item(key = "jvy-wallet-backup") {
             ImportOption("Jvy Wallet", { showBackupPickerInstructions = true }) {
                 com.ivy.design.system.JvyLogo(Modifier.size(32.dp))
+            }
+        }
+        onGoogleDrive?.let { openDrive ->
+            item(key = "google-drive") {
+                ImportOption(stringResource(ImportDataR.string.import_google_drive), openDrive) {
+                    Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(32.dp),
+                        tint = MaterialTheme.colorScheme.primary)
+                }
             }
         }
         items(importTypes) { type ->

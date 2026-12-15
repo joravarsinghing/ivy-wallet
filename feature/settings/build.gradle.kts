@@ -17,6 +17,8 @@ android {
 }
 
 dependencies {
+    implementation("com.google.android.gms:play-services-auth:21.1.1")
+    implementation(libs.kotlin.coroutines.googleplay.temp)
     implementation(libs.androidx.credential.manager)
     implementation(libs.androidx.credential.play.auth)
     implementation(libs.google.identity.googleid)

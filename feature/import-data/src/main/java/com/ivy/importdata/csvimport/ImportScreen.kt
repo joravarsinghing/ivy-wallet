@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.platform.LocalContext
@@ -23,7 +24,7 @@ import com.ivy.data.backup.ImportResult
 @OptIn(ExperimentalStdlibApi::class)
 @ExperimentalFoundationApi
 @Composable
-fun BoxWithConstraintsScope.ImportCSVScreen(screen: ImportScreen) {
+fun BoxWithConstraintsScope.ImportCSVScreen(screen: ImportScreen, onGoogleDrive: (() -> Unit)? = null) {
     val viewModel: ImportViewModel = viewModel()
 
     val importStep by viewModel.importStep.observeAsState(ImportStep.IMPORT_FROM)
@@ -34,6 +35,11 @@ fun BoxWithConstraintsScope.ImportCSVScreen(screen: ImportScreen) {
     val aiPreview by viewModel.aiPreview.observeAsState()
     val backupPreview by viewModel.backupPreview.observeAsState()
     val aiError by viewModel.aiError.observeAsState()
+    val driveBackupName by viewModel.driveBackupName.observeAsState()
+    val unavailableMessage = stringResource(R.string.backup_drive_review_expired)
+    LaunchedEffect(screen.driveReviewId) {
+        screen.driveReviewId?.let { viewModel.openDriveReview(it, unavailableMessage) }
+    }
 
     val onboardingViewModel: OnboardingViewModel = viewModel()
 
@@ -52,10 +58,12 @@ fun BoxWithConstraintsScope.ImportCSVScreen(screen: ImportScreen) {
         isWalletBackup = isWalletBackup,
         aiPreview = aiPreview,
         backupPreview = backupPreview,
+        driveBackupName = driveBackupName,
         onCancelBackup = viewModel::cancelBackupPreview,
         onConfirmBackup = viewModel::confirmBackupRestore,
         aiError = aiError,
         onChooseBackupFile = viewModel::selectBackupFile,
+        onGoogleDrive = onGoogleDrive,
         onAiGuide = viewModel::openAiGuide,
         onChooseAiFile = viewModel::selectAiFile,
         onConfirmAiImport = viewModel::confirmAiImport,
@@ -89,10 +97,12 @@ private fun BoxWithConstraintsScope.UI(
     isWalletBackup: Boolean = false,
     aiPreview: com.ivy.data.backup.AiImportPreview? = null,
     backupPreview: com.ivy.data.backup.WalletBackupPreview? = null,
+    driveBackupName: String? = null,
     onCancelBackup: () -> Unit = {},
     onConfirmBackup: () -> Unit = {},
     aiError: String? = null,
     onChooseBackupFile: () -> Unit = {},
+    onGoogleDrive: (() -> Unit)? = null,
     onAiGuide: () -> Unit = {},
     onChooseAiFile: () -> Unit = {},
     onConfirmAiImport: () -> Unit = {},
@@ -109,6 +119,7 @@ private fun BoxWithConstraintsScope.UI(
                 launchedFromOnboarding = screen.launchedFromOnboarding,
                 onSkip = onSkip,
                 onChooseBackupFile = onChooseBackupFile,
+                onGoogleDrive = onGoogleDrive,
                 onAiGuide = onAiGuide,
                 onImportFrom = onChooseImportType
             )
@@ -149,6 +160,9 @@ private fun BoxWithConstraintsScope.UI(
                 ) {
                     androidx.compose.material3.Text(stringResource(R.string.backup_review_contents),
                         style = com.ivy.design.system.JvyTypography.SectionTitle)
+                    driveBackupName?.let { name ->
+                        androidx.compose.material3.Text(name, style = com.ivy.design.system.JvyTypography.Supporting)
+                    }
                     androidx.compose.material3.Text(stringResource(R.string.backup_review_format, preview.format.name))
                     androidx.compose.material3.Text(stringResource(R.string.backup_review_counts, preview.transactions, preview.accounts, preview.categories))
                     androidx.compose.material3.Text(stringResource(R.string.backup_review_planning,
@@ -177,7 +191,7 @@ private fun BoxWithConstraintsScope.UI(
                 result = importResult!!,
                 launchedFromOnboarding = screen.launchedFromOnboarding,
                 isWalletBackup = isWalletBackup,
-                onTryAgain = onChooseBackupFile.takeIf { isWalletBackup && importResult.errorMessage != null },
+                onTryAgain = onChooseBackupFile.takeIf { screen.driveReviewId == null && isWalletBackup && importResult.errorMessage != null },
             ) {
                 onFinish()
             }

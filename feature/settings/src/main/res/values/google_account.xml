@@ -1,8 +1,8 @@
 <resources>
     <string name="google_account_title">Google account</string>
     <string name="google_account_sign_in">Sign in with Google</string>
-    <string name="google_account_disconnect">Disconnect Google</string>
-    <string name="google_account_help">Optional. This remembers your Google account on this device. Drive backups use the account you choose in the file picker.</string>
+    <string name="google_account_disconnect">Forget Google account on this device</string>
+    <string name="google_account_help">Optional. Sign in to choose a Google Drive destination for backups. Your wallet works offline.</string>
     <string name="google_account_unavailable">No Google account was available. Check that the device has a Google account and up-to-date Google Play services.</string>
     <string name="google_account_failed">Couldn’t connect to Google. Check your connection and try again.</string>
 </resources>

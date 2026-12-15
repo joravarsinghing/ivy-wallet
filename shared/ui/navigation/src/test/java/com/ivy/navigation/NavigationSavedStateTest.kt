@@ -71,12 +71,30 @@ class NavigationSavedStateTest {
         listOf(MainScreen, OnboardingScreen, BalanceScreen, PlannedPaymentsScreen, CategoriesScreen, SettingsScreen,
             ReportScreen, BudgetScreen, GoalsScreen, SecurityScreen, NetWorthScreen, LoansScreen, SearchScreen,
             ExchangeRatesScreen, FeaturesScreen, ReleasesScreen,
-            DisclaimerScreen, PollScreen, CSVScreen(true), CSVScreen(false), ImportScreen(true), ImportScreen(false),
+            DisclaimerScreen, PollScreen, CSVScreen(true), CSVScreen(false), ImportScreen(true), ImportScreen(false), ImportScreen(false, driveReviewId = UUID.randomUUID()),
+            WalletDataScreen(), WalletDataScreen(restoreOnly = true),
+            WalletDataScreen(restoreOnly = true, launchedFromOnboarding = true),
             LoanDetailsScreen(UUID.randomUUID()), SettlementsScreen(),
             SettlementsScreen(workspace = SettlementWorkspace.SPLITS),
             SettlementsScreen(workspace = SettlementWorkspace.REIMBURSEMENTS),
             SettlementsScreen(purchaseId = account, tagId = category, recordId = UUID.randomUUID())).forEach { assertEquals(it, roundTrip(it)) }
     }
+    @Test fun `onboarding Drive restores can return to the original setup step`() {
+        val nav = Navigation().apply { navigateTo(OnboardingScreen) }
+        val onboarding = nav.currentEntryId
+        nav.navigateTo(ImportScreen(launchedFromOnboarding = true))
+        val drive = WalletDataScreen(restoreOnly = true, launchedFromOnboarding = true)
+        nav.navigateTo(drive)
+        nav.navigateTo(ImportScreen(launchedFromOnboarding = true, driveReviewId = UUID.randomUUID()))
+        assertTrue(drive.canResumeBeforeSetup())
+        assertFalse(WalletDataScreen().canResumeBeforeSetup())
+        assertTrue(nav.back())
+        assertEquals(drive, nav.currentScreen)
+        assertTrue(nav.backTo(OnboardingScreen))
+        assertEquals(onboarding, nav.currentEntryId)
+        assertTrue(nav.backStackEmpty())
+    }
+
     @Test fun `transaction and planned editor route fields preserve nulls and free text`() {
         listOf(EditTransactionScreen(null, TransactionType.EXPENSE, account, category),
             EditTransactionScreen(UUID.randomUUID(), TransactionType.TRANSFER),

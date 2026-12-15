@@ -61,7 +61,8 @@ internal object NavigationSavedState {
         ReleasesScreen -> listOf("releases"); DisclaimerScreen -> listOf("disclaimer"); PollScreen -> listOf("retired-poll")
         is SettlementsScreen -> listOf("settlements", screen.purchaseId?.toString(), screen.tagId?.toString(), screen.recordId?.toString(), screen.workspace?.name)
         is CSVScreen -> listOf("csv", screen.launchedFromOnboarding.toString())
-        is ImportScreen -> listOf("import", screen.launchedFromOnboarding.toString())
+        is WalletDataScreen -> listOf("wallet-data", screen.restoreOnly.toString(), screen.launchedFromOnboarding.toString())
+        is ImportScreen -> listOf("import", screen.launchedFromOnboarding.toString(), screen.driveReviewId?.toString())
         is LoanDetailsScreen -> listOf("loan", screen.loanId.toString())
         is EditTransactionScreen -> listOf("transaction", screen.initialTransactionId?.toString(), screen.type.name,
             screen.accountId?.toString(), screen.categoryId?.toString())
@@ -86,13 +87,14 @@ internal object NavigationSavedState {
         fun type(index: Int) = TransactionType.valueOf(required(index))
         val route = required(0)
         val count = when (route) {
-            "settlements" -> 4; "csv", "import", "loan" -> 2; "transaction" -> 5; "planned-editor", "history" -> 8; "pie" -> 6
+            "settlements" -> 4; "wallet-data" -> 3; "csv", "import", "loan" -> 2; "transaction" -> 5; "planned-editor", "history" -> 8; "pie" -> 6
             else -> 1
         }
         require(fields.size == count || route == "pie" && fields.size in 8..9 || route == "history" && fields.size == 11 ||
-            route == "settlements" && fields.size == 5)
+            route == "settlements" && fields.size == 5 || route == "import" && fields.size == 3)
         return when (route) {
             "main" -> MainScreen; "onboarding" -> OnboardingScreen; "balance" -> BalanceScreen
+            "wallet-data" -> WalletDataScreen(bool(1), bool(2))
             "planned" -> PlannedPaymentsScreen; "categories" -> CategoriesScreen; "settings" -> SettingsScreen
             "reports" -> ReportScreen; "budgets" -> BudgetScreen; "goals" -> GoalsScreen; "security" -> SecurityScreen
             "wealth" -> NetWorthScreen; "loans" -> LoansScreen; "search" -> SearchScreen; "rates" -> ExchangeRatesScreen
@@ -100,7 +102,7 @@ internal object NavigationSavedState {
             "releases" -> ReleasesScreen; "disclaimer" -> DisclaimerScreen; "retired-poll" -> PollScreen
             "settlements" -> SettlementsScreen(id(1), id(2), id(3),
                 fields.getOrNull(4)?.let(SettlementWorkspace::valueOf))
-            "csv" -> CSVScreen(bool(1)); "import" -> ImportScreen(bool(1)); "loan" -> LoanDetailsScreen(requireNotNull(id(1)))
+            "csv" -> CSVScreen(bool(1)); "import" -> ImportScreen(bool(1), fields.getOrNull(2)?.let(::uuid)); "loan" -> LoanDetailsScreen(requireNotNull(id(1)))
             "transaction" -> EditTransactionScreen(id(1), type(2), id(3), id(4))
             "planned-editor" -> EditPlannedScreen(id(1), type(2), field(3)?.toDouble()?.also { require(it.isFinite()) }, id(4), id(5), field(6), field(7))
             "history" -> TransactionsScreen(id(1), id(2), field(3)?.toBooleanStrict(), bool(4), field(5)?.let(TransactionType::valueOf),

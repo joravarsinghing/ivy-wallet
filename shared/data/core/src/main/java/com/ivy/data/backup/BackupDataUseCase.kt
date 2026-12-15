@@ -40,7 +40,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
-import java.util.UUID
 import javax.inject.Inject
 
 // TODO: Legacy code, needs improvements
@@ -280,24 +279,13 @@ class BackupDataUseCase @Inject constructor(
         // Validate original snapshot checksums before adapting source IDs to existing accounts.
         val originalData = json.decodeFromString<IvyWalletCompleteData>(jsonString)
         originalData.wealth?.let(wealthRepository::validate)
-        val modifiedJsonString = accommodateExistingAccountsAndCategories(jsonString)
-        val decodedData = modifiedJsonString?.let {
-            json.decodeFromString<IvyWalletCompleteData>(it)
-        } ?: error("Failed to parse backup JSON.")
-        val ivyWalletCompleteData = decodedData.copy(wealth = decodedData.wealth?.let { wealth ->
-            wealth.copy(snapshots = wealth.snapshots.map { snapshot ->
-                val hash = java.security.MessageDigest.getInstance("SHA-256").digest(snapshot.inputs.toByteArray()).joinToString("") { byte -> "%02x".format(byte) }
-                snapshot.copy(inputFingerprint = hash)
-            })
-        })
-
-        require(ivyWalletCompleteData.hasImportableData()) {
+        require(originalData.hasImportableData()) {
             "The backup contains no accounts, transactions, or settings to import."
         }
-        ivyWalletCompleteData.wealth?.let(wealthRepository::validate)
-
         onProgress(0.4)
-        backupTransactionRunner.run {
+        val ivyWalletCompleteData = backupTransactionRunner.run {
+            val ivyWalletCompleteData = accommodateExistingAccountsAndCategories(originalData)
+            ivyWalletCompleteData.wealth?.let(wealthRepository::validate)
             validatePlanningData(ivyWalletCompleteData)
             if (aiProfile) rejectAiConflicts(ivyWalletCompleteData)
             // Check before inserting rows or deleting old settings. Failure rolls back
@@ -315,6 +303,7 @@ class BackupDataUseCase @Inject constructor(
             })
             insertDataToDb(completeData = ivyWalletCompleteData, onProgress = onProgress)
             ivyWalletCompleteData.wealth?.let { wealthRepository.merge(it) }
+            ivyWalletCompleteData
         }
         if (!aiProfile) {
             applySharedPrefs(ivyWalletCompleteData.sharedPrefs)
@@ -405,22 +394,12 @@ class BackupDataUseCase @Inject constructor(
         }) { "A backup reservation has an invalid amount." }
     }
 
-    private suspend fun accommodateExistingAccountsAndCategories(jsonString: String?): String? {
-        if (jsonString == null) return null
-
-        val decoded = json.decodeFromString<IvyWalletCompleteData>(jsonString)
-        val incomingBase = decoded.settings.firstOrNull()?.currency ?: settingsDao.findFirstOrNull()?.currency
-        val ivyWalletCompleteData = decoded.copy(accounts = decoded.accounts.map { account ->
+    private suspend fun accommodateExistingAccountsAndCategories(data: IvyWalletCompleteData): IvyWalletCompleteData {
+        val incomingBase = data.settings.firstOrNull()?.currency ?: settingsDao.findFirstOrNull()?.currency
+        val normalized = data.copy(accounts = data.accounts.map { account ->
             account.copy(currency = restoreCurrency(account.currency, incomingBase))
         })
-        val replacementPairs = getReplacementPairs(ivyWalletCompleteData)
-
-        var modifiedString = json.encodeToString(ivyWalletCompleteData)
-        replacementPairs.forEach {
-            modifiedString = modifiedString.replace(it.first.toString(), it.second.toString())
-        }
-
-        return modifiedString
+        return normalized.remapReferences(getReplacementIds(normalized), json)
     }
 
     private suspend fun insertDataToDb(
@@ -553,38 +532,22 @@ class BackupDataUseCase @Inject constructor(
             }
             ?: emptyList()
 
-    /** This is used to replace account & category Ids in backup data with existing Ids
-     *  This removes the problem of duplicate Accounts & Categories
-     *
-     *  returns a Pair<A,B> of IDs where A is the UUID that needs to be replaced with B
-     */
-    private suspend fun getReplacementPairs(
-        completeData: IvyWalletCompleteData
-    ): List<Pair<UUID, UUID>> {
-        return withContext(dispatchersProvider.io) {
-            val existingAccountsList = accountDao.findAll()
-            val existingCategoryList = categoryDao.findAll()
-
-            val backupAccountsList = completeData.accounts
-            val backupCategoryList = completeData.categories
-
-            if (existingAccountsList.isEmpty() && existingCategoryList.isEmpty()) {
-                return@withContext emptyList()
-            }
-
-            val accountsReplace = accountRestoreReplacements(existingAccountsList, backupAccountsList,
-                settingsDao.findFirstOrNull()?.currency, completeData.settings.firstOrNull()?.currency)
-            val existingCategories = existingCategoryList.groupBy { it.name }
-            val incomingCategories = backupCategoryList.groupBy { it.name }
-            val existingIds = existingCategoryList.map { it.id }.toSet()
-            val incomingIds = backupCategoryList.map { it.id }.toSet()
-            val categoriesReplace = backupCategoryList.filter { it.id !in existingIds }.mapNotNull { category ->
-                existingCategories[category.name]?.singleOrNull()?.takeIf {
-                    it.id !in incomingIds && incomingCategories[category.name]?.size == 1
-                }?.let { category.id to it.id }
-            }
-            accountsReplace + categoriesReplace
+    private suspend fun getReplacementIds(completeData: IvyWalletCompleteData): BackupReferenceMap {
+        val existingAccounts = accountDao.findAll()
+        val existingCategories = categoryDao.findAll()
+        val incomingCategories = completeData.categories
+        val accountsReplace = accountRestoreReplacements(existingAccounts, completeData.accounts,
+            settingsDao.findFirstOrNull()?.currency, completeData.settings.firstOrNull()?.currency)
+        val existingByName = existingCategories.groupBy { it.name }
+        val incomingByName = incomingCategories.groupBy { it.name }
+        val existingIds = existingCategories.map { it.id }.toSet()
+        val incomingIds = incomingCategories.map { it.id }.toSet()
+        val categoriesReplace = incomingCategories.filter { it.id !in existingIds }.mapNotNull { category ->
+            existingByName[category.name]?.singleOrNull()?.takeIf {
+                it.id !in incomingIds && incomingByName[category.name]?.size == 1
+            }?.let { category.id to it.id }
         }
+        return BackupReferenceMap(accountsReplace.toMap(), categoriesReplace.toMap())
     }
 
     private fun hasJsonExtension(file: File): Boolean {

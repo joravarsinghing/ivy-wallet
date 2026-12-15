@@ -4,6 +4,7 @@ package com.ivy.navigation
 fun Screen.canResumeBeforeSetup(): Boolean = when (this) {
     OnboardingScreen, DisclaimerScreen -> true
     is CSVScreen -> launchedFromOnboarding
+    is WalletDataScreen -> launchedFromOnboarding
     is ImportScreen -> launchedFromOnboarding
     else -> false
 }

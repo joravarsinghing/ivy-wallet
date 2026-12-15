@@ -53,7 +53,7 @@ import com.ivy.legacy.rootScreen
 import com.ivy.legacy.utils.drawColoredShadow
 import com.ivy.navigation.ExchangeRatesScreen
 import com.ivy.navigation.FeaturesScreen
-import com.ivy.navigation.ImportScreen
+import com.ivy.navigation.WalletDataScreen
 import com.ivy.navigation.Navigation
 import com.ivy.navigation.ReleasesScreen
 import com.ivy.navigation.navigation
@@ -61,7 +61,6 @@ import com.ivy.navigation.screenScopedViewModel
 import com.ivy.ui.R
 import com.ivy.wallet.domain.data.IvyCurrency
 import com.ivy.wallet.ui.theme.Gradient
-import com.ivy.wallet.ui.theme.GradientGreen
 import com.ivy.wallet.ui.theme.Gray
 import com.ivy.wallet.ui.theme.Red
 import com.ivy.wallet.ui.theme.White
@@ -80,7 +79,6 @@ fun BoxWithConstraintsScope.SettingsScreen() {
     val viewModel: SettingsViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
     val rootScreen = rootScreen()
-
     uiState.currencyError?.let { message ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { viewModel.onEvent(SettingsEvent.DismissCurrencyError) },
@@ -105,9 +103,6 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         progressState = uiState.progressState,
         treatTransfersAsIncomeExpense = uiState.treatTransfersAsIncomeExpense,
         nameLocalAccount = uiState.name,
-        googleAccountSection = {
-            GoogleAccountSection(viewModel.googleAccountEmail, viewModel::setGoogleAccountEmail)
-        },
         startDateOfMonth = uiState.startDateOfMonth.toInt(),
         languageOptionVisible = uiState.languageOptionVisible,
         onSetCurrency = {
@@ -115,15 +110,6 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         },
         onSetName = {
             viewModel.onEvent(SettingsEvent.SetName(it))
-        },
-        lastWalletBackup = viewModel.lastWalletBackup,
-        connectedToGoogle = viewModel.googleAccountEmail != null,
-        backupFailed = viewModel.backupFailed,
-        onBackupData = {
-            viewModel.onEvent(SettingsEvent.BackupData)
-        },
-        onExportToCSV = {
-            viewModel.onEvent(SettingsEvent.ExportToCsv)
         },
         onSetLockApp = {
             viewModel.onEvent(SettingsEvent.SetLockApp(it))
@@ -173,11 +159,6 @@ private fun BoxWithConstraintsScope.UI(
     progressState: Boolean = false,
     treatTransfersAsIncomeExpense: Boolean = false,
     onSetName: (String) -> Unit = {},
-    lastWalletBackup: SavedWalletBackup? = null,
-    connectedToGoogle: Boolean = false,
-    backupFailed: Boolean = false,
-    onBackupData: () -> Unit = {},
-    onExportToCSV: () -> Unit = {},
     onSetLockApp: (Boolean) -> Unit = {},
     onSetShowNotifications: (Boolean) -> Unit = {},
     onSetTreatTransfersAsIncExp: (Boolean) -> Unit = {},
@@ -188,7 +169,6 @@ private fun BoxWithConstraintsScope.UI(
     onDeleteCloudUserData: () -> Unit = {},
     onSwitchLanguage: () -> Unit = {},
     onSetAccent: (String?) -> Unit = {},
-    googleAccountSection: @Composable () -> Unit = {},
 ) {
     var currencyModalVisible by remember { mutableStateOf(false) }
     var nameModalVisible by remember { mutableStateOf(false) }
@@ -240,48 +220,15 @@ private fun BoxWithConstraintsScope.UI(
             ) {
                 nameModalVisible = true
             }
-            googleAccountSection()
         }
 
         item {
-            Row(
-                Modifier.fillMaxWidth().padding(start = JvySpacing.PageGutter, end = JvySpacing.Group, top = JvySpacing.Section),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.import_export), Modifier.weight(1f),
-                    style = UI.typo.b2.style(color = UI.colors.gray, fontWeight = FontWeight.Bold))
-                com.ivy.design.system.JvySectionHelp(
-                    HelpStrings.string.help_backup_title,
-                    HelpStrings.string.help_backup_body,
-                    null,
-                    HelpStrings.string.help_backup_why,
-                )
-            }
-
-            Spacer(Modifier.height(JvySpacing.Group))
-
-            val nav = navigation()
-            ExportCSV {
-                onExportToCSV()
-            }
-
-            Spacer(Modifier.height(JvySpacing.Related))
-
-            BackupStatus(lastWalletBackup, connectedToGoogle, progressState, backupFailed, onBackupData)
-
-            Spacer(Modifier.height(JvySpacing.Related))
-
-            SettingsPrimaryButton(
-                icon = R.drawable.ic_export_csv,
-                text = stringResource(R.string.import_data),
-                backgroundGradient = GradientGreen
-            ) {
-                nav.navigateTo(
-                    ImportScreen(
-                        launchedFromOnboarding = false
-                    )
-                )
-            }
+            Spacer(Modifier.height(JvySpacing.Section))
+            SettingsDefaultButton(
+                icon = R.drawable.ic_jvy_export,
+                text = stringResource(com.ivy.settings.R.string.wallet_data_title),
+                description = stringResource(com.ivy.settings.R.string.wallet_data_summary),
+            ) { nav.navigateTo(WalletDataScreen()) }
         }
 
         item {
@@ -853,20 +800,6 @@ private fun AccountCardLocalAccount(
         )
 
         Spacer(Modifier.width(12.dp))
-    }
-}
-
-@Composable
-private fun ExportCSV(
-    onExportToCSV: () -> Unit
-) {
-    SettingsDefaultButton(
-        icon = R.drawable.ic_jvy_export,
-        text = stringResource(R.string.export_to_csv),
-        iconPadding = 6.dp,
-        description = stringResource(R.string.do_not_use_for_backup_purposes)
-    ) {
-        onExportToCSV()
     }
 }
 

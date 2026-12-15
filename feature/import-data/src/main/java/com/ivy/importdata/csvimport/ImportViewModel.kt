@@ -9,10 +9,13 @@ import com.ivy.frp.test.TestIdlingResource
 import com.ivy.legacy.domain.deprecated.logic.csv.CSVImporter
 import com.ivy.legacy.domain.deprecated.logic.csv.model.ImportType
 import com.ivy.data.backup.BackupDataUseCase
+import com.ivy.data.backup.DriveWalletBackupReview
+import java.util.UUID
 import com.ivy.legacy.utils.asLiveData
 import com.ivy.base.legacy.getFileName
 import com.ivy.navigation.ImportScreen
 import com.ivy.navigation.Navigation
+import com.ivy.navigation.OnboardingScreen
 import com.ivy.onboarding.viewmodel.OnboardingViewModel
 import com.ivy.wallet.domain.deprecated.logic.csv.CSVMapper
 import com.ivy.wallet.domain.deprecated.logic.csv.CSVNormalizer
@@ -38,7 +41,8 @@ class ImportViewModel @Inject constructor(
     private val csvNormalizer: CSVNormalizer,
     private val csvMapper: CSVMapper,
     private val csvImporter: CSVImporter,
-    private val backupDataUseCase: BackupDataUseCase
+    private val backupDataUseCase: BackupDataUseCase,
+    private val driveWalletBackupReview: DriveWalletBackupReview,
 ) : ViewModel() {
     private val _importStep = MutableLiveData<ImportStep>()
     val importStep = _importStep.asLiveData()
@@ -63,6 +67,26 @@ class ImportViewModel @Inject constructor(
     private val _backupPreview = MutableLiveData<com.ivy.data.backup.WalletBackupPreview?>(null)
     val backupPreview = _backupPreview.asLiveData()
     private var restoredCurrency: String? = null
+    private var currentDriveReviewId: UUID? = null
+    private val _driveBackupName = MutableLiveData<String?>(null)
+    val driveBackupName = _driveBackupName.asLiveData()
+
+    fun openDriveReview(id: UUID, unavailableMessage: String) {
+        if (currentDriveReviewId == id) return
+        resetState()
+        currentDriveReviewId = id
+        _isWalletBackup.value = true
+        _importProgressPercent.value = 0
+        val entry = driveWalletBackupReview.take(id)
+        if (entry == null) {
+            _importResult.value = failureResult(IllegalStateException(unavailableMessage))
+            _importStep.value = ImportStep.RESULT
+        } else {
+            _driveBackupName.value = entry.name
+            _backupPreview.value = entry.preview
+            _importStep.value = ImportStep.BACKUP_REVIEW
+        }
+    }
 
     fun registerBackHandler(screen: ImportScreen, onboardingViewModel: OnboardingViewModel): () -> Unit =
         nav.registerScreenBackHandler(screen) {
@@ -97,7 +121,7 @@ class ImportViewModel @Inject constructor(
                 }
 
                 ImportStep.RESULT -> {
-                    if (screen.launchedFromOnboarding && restoredCurrency != null) {
+                    if (currentDriveReviewId != null || screen.launchedFromOnboarding && restoredCurrency != null) {
                         finish(screen, onboardingViewModel)
                     } else {
                         _importStep.value = ImportStep.IMPORT_FROM
@@ -212,9 +236,8 @@ class ImportViewModel @Inject constructor(
     }
 
     fun cancelBackupPreview() {
-        _backupPreview.value = null
-        _isWalletBackup.value = false
-        _importStep.value = ImportStep.IMPORT_FROM
+        if (currentDriveReviewId != null) nav.back()
+        resetState()
     }
 
     fun confirmBackupRestore() {
@@ -357,6 +380,10 @@ class ImportViewModel @Inject constructor(
                 return
             }
             onboardingViewModel.importFinished(success = importSuccess)
+            if (importSuccess && screen.driveReviewId != null && nav.backTo(OnboardingScreen)) {
+                resetState()
+                return
+            }
         }
 
         nav.back()
@@ -364,6 +391,8 @@ class ImportViewModel @Inject constructor(
     }
 
     private fun resetState() {
+        currentDriveReviewId = null
+        _driveBackupName.value = null
         _backupPreview.value = null
         restoredCurrency = null
         _isWalletBackup.value = false

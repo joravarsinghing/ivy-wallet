@@ -1,9 +1,17 @@
 <resources>
     <string name="wallet_backups_title">Wallet backups</string>
-    <string name="wallet_backups_manual">Save a manual copy to your device or Drive. Check Drive for upload progress.</string>
-    <string name="wallet_backups_google">Google account connected. Choose a Drive account in the file picker.</string>
+    <string name="wallet_backups_manual">Save a ZIP through Android’s file picker.</string>
+    <string name="wallet_backups_save_file">Save backup file</string>
     <string name="wallet_backups_none">No backup save recorded on this device.</string>
     <string name="wallet_backups_last_saved">Last saved · %1$s</string>
     <string name="wallet_backups_failed">Couldn’t save this backup. Choose a destination and try again.</string>
     <string name="wallet_backups_saving">Saving…</string>
+    <string name="wallet_data_title">Import &amp; backup</string>
+    <string name="wallet_data_summary">Google Drive, wallet files, and transaction CSV</string>
+    <string name="wallet_data_zip">Wallet backup file</string>
+    <string name="wallet_data_import_help">Restore a wallet backup or import transactions from a file.</string>
+    <string name="wallet_data_csv_help">Export transactions for a spreadsheet. Use a wallet ZIP to restore your wallet.</string>
+    <string name="wallet_data_drive_restore">Restore from Google Drive</string>
+    <string name="wallet_data_drive_unavailable">Drive sign-in is unavailable in this build. Go back to choose a wallet backup file.</string>
+    <string name="wallet_data_csv_saving">Exporting transactions…</string>
 </resources>

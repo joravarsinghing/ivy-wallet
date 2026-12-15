@@ -2,6 +2,7 @@ package com.ivy.domain.usecase.csv
 
 import android.net.Uri
 import arrow.core.Either
+import com.ivy.base.file.spreadsheetSafeText
 import com.ivy.base.model.TransactionType
 import com.ivy.base.threading.DispatchersProvider
 import com.ivy.base.time.TimeConverter
@@ -77,11 +78,11 @@ class ExportCsvUseCase @Inject constructor(
         // Date
         csvAppend(date?.csvFormat(timeConverter))
         // Title
-        csvAppend(title?.value)
+        csvAppend(title?.value, userText = true)
         // Category
-        csvAppend(categoriesMap[category]?.name?.value)
+        csvAppend(categoriesMap[category]?.name?.value, userText = true)
         // Account
-        csvAppend(accountsMap[account]?.name?.value)
+        csvAppend(accountsMap[account]?.name?.value, userText = true)
         // Amount
         csvAppend(amount.value.csvFormat())
         // Currency
@@ -93,13 +94,13 @@ class ExportCsvUseCase @Inject constructor(
         // Transfer Currency
         csvAppend(transferCurrency?.code)
         // To Account
-        csvAppend(accountsMap[toAccountId]?.name?.value)
+        csvAppend(accountsMap[toAccountId]?.name?.value, userText = true)
         // Receive Amount
         csvAppend(receiveAmount?.value?.csvFormat())
         // Receive Currency
         csvAppend(receiveCurrency?.code)
         // Description
-        csvAppend(description?.value)
+        csvAppend(description?.value, userText = true)
         // Due Date
         csvAppend(dueData?.csvFormat(timeConverter))
         // ID
@@ -110,21 +111,15 @@ class ExportCsvUseCase @Inject constructor(
     private fun csvRow(@BuilderInference build: CsvRowScope.() -> Unit): String {
         val columns = mutableListOf<String>()
         val rowScope = object : CsvRowScope {
-            override fun csvAppend(value: String?) {
-                columns.add(value?.escapeCsvString() ?: "")
+            override fun csvAppend(value: String?, userText: Boolean) {
+                val text = value?.replace("\\", "").orEmpty()
+                val safe = if (userText) spreadsheetSafeText(text) else text
+                columns.add(StringEscapeUtils.escapeCsv(safe))
             }
         }
         rowScope.build()
         return columns.joinToString(separator = CSV_SEPARATOR)
     }
-
-    private fun String.escapeCsvString(): String = try {
-        StringEscapeUtils.escapeCsv(this).escapeSpecialChars()
-    } catch (e: Exception) {
-        escapeSpecialChars()
-    }
-
-    private fun String.escapeSpecialChars(): String = replace("\\", "")
 
     private fun Transaction.toIvyCsvRow(): IvyCsvRow = when (this) {
         is Expense -> expenseCsvRow()
@@ -199,7 +194,7 @@ class ExportCsvUseCase @Inject constructor(
     }.format(this)
 
     interface CsvRowScope {
-        fun csvAppend(value: String?)
+        fun csvAppend(value: String?, userText: Boolean = false)
     }
 
     companion object {

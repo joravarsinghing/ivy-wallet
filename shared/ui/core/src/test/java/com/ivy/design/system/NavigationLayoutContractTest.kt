@@ -21,6 +21,7 @@ class NavigationLayoutContractTest {
         "PlannedPaymentsScreen" to "feature/planned-payments/src/main/java/com/ivy/planned/list/PlannedPaymentsScreen.kt",
         "CategoriesScreen" to "feature/categories/src/main/java/com/ivy/categories/CategoriesScreen.kt",
         "SettingsScreen" to "feature/settings/src/main/java/com/ivy/settings/SettingsScreen.kt",
+        "WalletDataScreen" to "feature/settings/src/main/java/com/ivy/settings/DriveBackupScreen.kt",
         "ImportScreen" to "feature/import-data/src/main/java/com/ivy/importdata/csvimport/ImportScreen.kt",
         "ReportScreen" to "feature/reports/src/main/java/com/ivy/reports/ReportScreen.kt",
         "BudgetScreen" to "feature/budgets/src/main/java/com/ivy/budgets/BudgetScreen.kt",

@@ -114,6 +114,16 @@ class Navigation @Inject constructor() {
     return false
   }
 
+  /** Return to an existing destination, preserving its entry identity. */
+  fun backTo(screen: Screen): Boolean {
+    val index = backStack.indexOfLast { it.screen == screen }
+    if (index < 0) return false
+    val entry = backStack[index]
+    while (backStack.size > index) backStack.pop()
+    switchScreen(entry.screen, entry.id)
+    return true
+  }
+
   private fun switchScreen(screen: Screen, entryId: UUID) {
     this.currentScreen = screen
     currentEntryId = entryId

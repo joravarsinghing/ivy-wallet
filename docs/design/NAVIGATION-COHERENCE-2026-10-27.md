@@ -23,6 +23,7 @@ All 27 destinations declared in `Screens.kt` are covered by the source contract 
 | PlannedPaymentsScreen | Shared subsection shell, planning empty state and in-flow populated Add footer. |
 | CategoriesScreen | Shared subsection shell; sort/reorder retained as header actions and Add retained in footer. |
 | SettingsScreen | Shared title/Back header; existing settings Back handler and version shortcut retained. |
+| WalletDataScreen | Shared Back header. Settings opens wallet import and export actions. The import source chooser opens the same Drive restore controls with the setup context preserved. |
 | ImportScreen | Shared chooser/instruction/AI/result headers; Back disabled while processing, existing step history retained. |
 | ReportScreen | Shared header; filter remains direct, Save/Export remain in an accessible action menu. Filter overlay has modal Close, not page Back. |
 | BudgetScreen | Existing shared header and in-flow action pattern retained. |

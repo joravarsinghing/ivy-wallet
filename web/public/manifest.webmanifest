@@ -1,0 +1,10 @@
+{
+  "name": "Jvy Wallet",
+  "short_name": "Jvy Wallet",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f6f8",
+  "theme_color": "#f7f6f8",
+  "icons": [{ "src": "./jvy.png", "sizes": "432x432", "type": "image/png", "purpose": "any" }]
+}

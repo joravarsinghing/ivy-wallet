@@ -3,6 +3,7 @@ package com.ivy.wallet
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -348,8 +349,9 @@ class RootActivity : AppCompatActivity(), RootScreen {
         ) { resultCode, intent ->
             val callback = onFileCreated
             onFileCreated = null
-            if (resultCode == android.app.Activity.RESULT_OK) intent?.data?.also {
-                if (callback != null) callback(it) else fileRequestExpired()
+            if (resultCode == android.app.Activity.RESULT_OK) {
+                val uri = intent?.data?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT }
+                if (callback != null && uri != null) callback(uri) else fileRequestExpired()
             }
         }
 
@@ -369,15 +371,17 @@ class RootActivity : AppCompatActivity(), RootScreen {
         ) { resultCode, intent ->
             val callback = onFileOpened
             onFileOpened = null
-            if (resultCode == android.app.Activity.RESULT_OK) intent?.data?.also {
-                if (callback != null) callback(it) else fileRequestExpired()
+            if (resultCode == android.app.Activity.RESULT_OK) {
+                val uri = intent?.data?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT }
+                if (callback != null && uri != null) callback(uri) else fileRequestExpired()
             }
         }
 
         ivyContext.openFile = { onFileOpenedCallback ->
-            onFileOpened = onFileOpenedCallback
-
-            openFileLauncher.launch(Unit)
+            if (onFileOpened == null) {
+                onFileOpened = onFileOpenedCallback
+                openFileLauncher.launch(Unit)
+            }
         }
     }
 

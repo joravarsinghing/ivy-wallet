@@ -72,10 +72,21 @@ fun BoxWithConstraintsScope.IvyNavGraph(screen: Screen?) {
         is PieChartStatisticScreen -> PieChartStatisticScreen(screen = screen)
         is CategoriesScreen -> CategoriesScreen(screen = screen)
         is SettingsScreen -> SettingsScreen()
+        is com.ivy.navigation.WalletDataScreen -> com.ivy.settings.WalletDataScreen(screen)
         is PlannedPaymentsScreen -> PlannedPaymentsScreen(screen = screen)
         is EditPlannedScreen -> EditPlannedScreen(screen = screen)
         is BalanceScreen -> BalanceScreen(screen = screen)
-        is ImportScreen -> ImportCSVScreen(screen = screen)
+        is ImportScreen -> {
+            val nav = com.ivy.navigation.navigation()
+            ImportCSVScreen(
+                screen = screen,
+                onGoogleDrive = if (com.ivy.settings.googleDriveConfigured()) {
+                    { nav.navigateTo(com.ivy.navigation.WalletDataScreen(
+                        restoreOnly = true, launchedFromOnboarding = screen.launchedFromOnboarding,
+                    )) }
+                } else null,
+            )
+        }
         is ReportScreen -> ReportScreen(screen = screen)
         is BudgetScreen -> BudgetScreen(screen = screen)
         is com.ivy.navigation.SettlementsScreen -> com.ivy.main.settlements.SettlementsScreen(screen)

@@ -108,8 +108,17 @@ data object SettingsScreen : Screen {
         get() = true
 }
 
+data class WalletDataScreen(
+    val restoreOnly: Boolean = false,
+    val launchedFromOnboarding: Boolean = false,
+) : Screen {
+    init { require(!launchedFromOnboarding || restoreOnly) }
+    override val isLegacy: Boolean get() = true
+}
+
 data class ImportScreen(
-    val launchedFromOnboarding: Boolean
+    val launchedFromOnboarding: Boolean,
+    val driveReviewId: UUID? = null,
 ) : Screen {
     override val isLegacy: Boolean
         get() = true

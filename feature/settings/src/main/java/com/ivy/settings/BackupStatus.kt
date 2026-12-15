@@ -2,19 +2,14 @@ package com.ivy.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -44,22 +39,15 @@ internal data class SavedWalletBackup(val savedAt: Instant, val name: String?) {
 @Composable
 internal fun BackupStatus(
     lastBackup: SavedWalletBackup?,
-    connectedToGoogle: Boolean,
     saving: Boolean,
     failed: Boolean,
+    enabled: Boolean,
     onBackup: () -> Unit,
 ) {
-    OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group), shape = JvyShapes.Card) {
+    OutlinedCard(Modifier.fillMaxWidth(), shape = JvyShapes.Card) {
         Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-            Text(stringResource(R.string.wallet_backups_title), style = JvyTypography.SectionTitle)
+            Text(stringResource(R.string.wallet_data_zip), style = JvyTypography.SectionTitle)
             Text(stringResource(R.string.wallet_backups_manual), style = JvyTypography.Supporting)
-            if (connectedToGoogle) {
-                Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_google_sign_in), contentDescription = null, tint = Color.Unspecified)
-                    Text(stringResource(R.string.wallet_backups_google), style = JvyTypography.Supporting)
-                }
-            }
             Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 if (lastBackup == null) {
                     Text(stringResource(R.string.wallet_backups_none), style = JvyTypography.Supporting)
@@ -73,8 +61,8 @@ internal fun BackupStatus(
                 if (failed) Text(stringResource(R.string.wallet_backups_failed), style = JvyTypography.Supporting,
                     color = MaterialTheme.colorScheme.error)
             }
-            JvyOutlinedButton(onBackup, enabled = !saving) {
-                JvyExportLabel(stringResource(if (saving) R.string.wallet_backups_saving else com.ivy.ui.R.string.backup_data))
+            JvyOutlinedButton(onBackup, enabled = enabled) {
+                JvyExportLabel(stringResource(if (saving) R.string.wallet_backups_saving else R.string.wallet_backups_save_file))
             }
         }
     }

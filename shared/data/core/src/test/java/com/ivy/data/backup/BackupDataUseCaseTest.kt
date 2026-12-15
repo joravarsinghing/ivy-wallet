@@ -44,6 +44,35 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class BackupDataUseCaseTest {
+    @Test fun `restore remaps references without replacing UUIDs in user text or transaction IDs`() {
+        val json = KotlinxSerializationModule.provideJson()
+        val backup = json.decodeFromString<IvyWalletCompleteData>(
+            testResource("backups/jvy-marketing-2026-10.json").readText())
+        val row = backup.transactions.first { it.categoryId != null }
+        val sourceAccount = row.accountId
+        val sourceCategory = requireNotNull(row.categoryId)
+        val targetAccount = java.util.UUID.randomUUID()
+        val targetCategory = java.util.UUID.randomUUID()
+        val sourceNote = "Reference $sourceAccount and $sourceCategory"
+        val definition = """{"filter":{"accountIds":["$sourceAccount"],"categoryIds":["$sourceCategory"],"includeKeywords":["$sourceAccount"]}}"""
+        val saved = com.ivy.data.db.entity.SavedAnalyticsEntity(
+            name = sourceAccount.toString(), kind = "FILTER", definition = definition)
+        val remapped = backup.copy(
+            transactions = listOf(row.copy(id = sourceAccount, description = sourceNote)),
+            savedAnalytics = listOf(saved),
+        ).remapReferences(BackupReferenceMap(mapOf(sourceAccount to targetAccount), mapOf(sourceCategory to targetCategory)), json)
+
+        val remappedRow = remapped.transactions.single()
+        remappedRow.id shouldBe sourceAccount
+        remappedRow.description shouldBe sourceNote
+        remappedRow.accountId shouldBe targetAccount
+        remappedRow.categoryId shouldBe targetCategory
+        remapped.savedAnalytics.single().name shouldBe saved.name
+        val expected = """{"filter":{"accountIds":["$targetAccount"],"categoryIds":["$targetCategory"],"includeKeywords":["$sourceAccount"]}}"""
+        json.parseToJsonElement(remapped.savedAnalytics.single().definition) shouldBe json.parseToJsonElement(expected)
+        remapped.wealth?.snapshots shouldBe backup.wealth?.snapshots
+    }
+
     @Test fun `foreign wallet currency is refused before any merge writes`() = runTest {
         val settings = FakeSettingsDao(implicitCurrencyData = true)
         settings.saveInitialCurrency(com.ivy.data.db.entity.SettingsEntity(com.ivy.base.legacy.Theme.LIGHT, "AED", 0.0, "Owner"))

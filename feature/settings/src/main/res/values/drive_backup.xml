@@ -1,0 +1,26 @@
+<resources>
+    <string name="drive_backup_title">Google Drive backup</string>
+    <string name="drive_backup_manual">Save a dated ZIP to My Drive whenever you back up.</string>
+    <string name="drive_backup_upload">Back up to Drive</string>
+    <string name="drive_backup_none">No verified Drive backup on this device.</string>
+    <string name="drive_backup_checking">Checking Drive access…</string>
+    <string name="drive_backup_preparing">Preparing your backup…</string>
+    <string name="drive_backup_uploading">Uploading and verifying your backup…</string>
+    <string name="drive_backup_last_verified">Last verified upload · %1$s</string>
+    <string name="drive_backup_connect_failed">Couldn’t confirm access to this Drive account. Check your account and connection, then try again.</string>
+    <string name="drive_backup_permission_failed">Drive access was refused. Check your Google account and Drive permissions, then try again.</string>
+    <string name="drive_backup_prepare_failed">Couldn’t prepare the backup ZIP. Check available storage and try again.</string>
+    <string name="drive_backup_upload_failed">Couldn’t verify this upload. Check My Drive before trying again. Earlier verified backups are still available.</string>
+    <string name="drive_backup_privacy">Upload an unencrypted ZIP of your wallet to %1$s. Reimbursement images and PDFs use the separate reimbursement export.</string>
+    <string name="drive_backup_restore">Restore a backup</string>
+    <string name="drive_backup_restore_help">Jvy finds and checks your latest wallet backup in the connected Drive. Review what it contains before importing.</string>
+    <string name="drive_restore_latest">Restore latest from Drive</string>
+    <string name="drive_restore_choose_file">Choose a backup file</string>
+    <string name="drive_restore_finding">Looking for your latest backup…</string>
+    <string name="drive_restore_downloading">Downloading and verifying your backup…</string>
+    <string name="drive_restore_reading">Reading your wallet backup…</string>
+    <string name="drive_restore_empty">No Jvy Wallet backup was found in this Drive. If you saved a ZIP manually, choose the backup file below.</string>
+    <string name="drive_restore_size">This backup is empty or exceeds the 64 MB Drive restore limit. Choose another backup file.</string>
+    <string name="drive_restore_invalid">This file couldn’t be read as a Jvy Wallet backup. Choose an earlier backup file.</string>
+    <string name="drive_restore_failed">Couldn’t download or verify the backup. Check your connection and try again.</string>
+</resources>

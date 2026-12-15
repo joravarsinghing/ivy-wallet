@@ -43,7 +43,11 @@ import com.ivy.design.system.JvyTypography
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun GoogleAccountSection(email: String?, onAccountChanged: (String?) -> Unit) {
+internal fun GoogleAccountSection(
+    email: String?,
+    onAccountChanged: (String?) -> Unit,
+    enabled: Boolean,
+) {
     val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
     if (clientId.isBlank() && email == null) return
 
@@ -54,7 +58,7 @@ internal fun GoogleAccountSection(email: String?, onAccountChanged: (String?) ->
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     OutlinedCard(
-        Modifier.fillMaxWidth().padding(start = JvySpacing.Group, end = JvySpacing.Group, top = JvySpacing.Related),
+        Modifier.fillMaxWidth(),
         shape = JvyShapes.Card,
     ) {
         Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
@@ -63,7 +67,7 @@ internal fun GoogleAccountSection(email: String?, onAccountChanged: (String?) ->
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (email == null) {
                 JvyOutlinedButton(onClick = {
-                    if (activity != null && !busy) {
+                    if (enabled && activity != null && !busy) {
                         error = null
                         busy = true
                         scope.launch {
@@ -90,7 +94,7 @@ internal fun GoogleAccountSection(email: String?, onAccountChanged: (String?) ->
                             }
                         }
                     }
-                }, enabled = !busy && activity != null) {
+                }, enabled = enabled && !busy && activity != null) {
                     Icon(painterResource(R.drawable.ic_google_sign_in), contentDescription = null, tint = Color.Unspecified)
                     Spacer(Modifier.width(JvySpacing.Related))
                     Text(stringResource(R.string.google_account_sign_in))
@@ -98,7 +102,7 @@ internal fun GoogleAccountSection(email: String?, onAccountChanged: (String?) ->
             } else {
                 Text(email, style = JvyTypography.Body)
                 JvyTextButton({
-                    if (!busy) {
+                    if (enabled && !busy) {
                         error = null
                         busy = true
                         onAccountChanged(null)
@@ -112,14 +116,14 @@ internal fun GoogleAccountSection(email: String?, onAccountChanged: (String?) ->
                             }
                         }
                     }
-                }, enabled = !busy) { Text(stringResource(R.string.google_account_disconnect)) }
+                }, enabled = enabled && !busy) { Text(stringResource(R.string.google_account_disconnect)) }
             }
             error?.let { Text(stringResource(it), style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.error) }
         }
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

@@ -1,0 +1,19 @@
+{
+  "name": "jvy-wallet-web",
+  "version": "0.3.1",
+  "description": "",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "dev": "vite",
+    "build": "vite build --base=./ && node build-offline.mjs"
+  },
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "dependencies": {
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "vite": "^7.3.8"
+  },
+  "private": true
+}

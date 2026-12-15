@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f6f8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="icon" href="./jvy.png">
+  <link rel="apple-touch-icon" href="./jvy.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <title>Jvy Wallet</title>
+</head>
+<body>
+  <a href="#content" id="skip" class="skip-link">Skip to content</a>
+  <nav class="navigation" aria-label="Wallet"></nav>
+  <main id="content" tabindex="-1" aria-busy="true">
+    <p>Opening your wallet…</p>
+  </main>
+  <p class="status" id="status" role="status"></p>
+  <input id="backup-file" type="file" accept=".zip,.json,application/zip,application/json" hidden>
+  <dialog id="editor" aria-labelledby="editor-title"></dialog>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

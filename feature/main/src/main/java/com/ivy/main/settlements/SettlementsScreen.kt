@@ -1,6 +1,8 @@
 package com.ivy.main.settlements
 
 import com.ivy.ui.R as HelpStrings
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -23,6 +25,11 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -46,7 +53,9 @@ import com.ivy.ui.money.formatDecimalMoney
 import com.ivy.ui.time.JvyDateField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import com.ivy.wallet.ui.theme.modal.edit.CalculatorModal
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -300,6 +309,9 @@ internal fun SettlementList(
 
                 }
             }
+            if (!claim && !fromPurchase && workspaceRecords.isNotEmpty()) {
+                item { SplitSummaryCard(workspaceRecords, context.hideAmounts) }
+            }
             if (workspaceRecords.isNotEmpty() || query.isNotBlank() || filtersActive) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
@@ -430,7 +442,7 @@ private fun SettlementHistoryCard(record: Settlement, context: SettlementContext
     val incoming = personalBalances.filter { it.to == null }.sumOf { it.outstanding }
     val category = record.categoryId?.let(context.categories::get)
     val subtitle = if (claim) listOfNotNull(record.reimbursementPayer, category).joinToString(" · ")
-    else "Paid by ${record.payer ?: record.selfName ?: "you"} · ${record.historyDate()}"
+    else "${record.splitPayerLabel()} · ${record.historyDate()}"
     OutlinedCard(onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = JvyShapes.Card) {
         Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
@@ -502,6 +514,15 @@ internal fun SettlementForm(
     var shares by rememberSaveable { mutableStateOf(ArrayList(
         existingShares?.map { decimal(it.amount, currency) } ?: listOf("", "")
     )) }
+    var multiPaid by rememberSaveable { mutableStateOf(editing?.splitContributions?.isNotEmpty() == true) }
+    var paidAmounts by rememberSaveable { mutableStateOf(ArrayList(
+        existingShares?.map { share ->
+            editing?.splitContributions?.firstOrNull { it.person == share.person }?.amount
+                ?.takeIf { it > 0L }?.let { decimal(it, currency) }.orEmpty()
+        } ?: listOf("", "")
+    )) }
+    var calculator by rememberSaveable { mutableStateOf<String?>(null) }
+    val showContributions = !claim && linkedId == null && multiPaid
     var company by rememberSaveable { mutableStateOf(if (claim) editing?.balances?.firstOrNull()?.from.orEmpty() else "") }
     var direct by rememberSaveable { mutableStateOf(claim && editing?.payer != null && editing.balances.size == 1) }
     var notes by rememberSaveable { mutableStateOf(editing?.notes.orEmpty()) }
@@ -513,178 +534,240 @@ internal fun SettlementForm(
     val duplicateNames = participants.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
         .groupingBy { it }.eachCount().filterValues { it > 1 }.keys
     val exactAmounts = shares.map { minor(it, currency) }
-    val totalMinor = minor(amount, currency)
+    val totalMinor = if (showContributions) splitPaidAmounts(paidAmounts, currency)?.let(::sumSplitPaid)
+        else minor(amount, currency)
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun openCalculator(target: String) {
+        focus.clearFocus()
+        keyboard?.hide()
+        calculator = target
+    }
     val wrongShares = exact && totalMinor != null && exactAmounts.all { it != null } &&
         exactAmounts.filterNotNull().fold(BigDecimal.ZERO) { sum, value -> sum + BigDecimal.valueOf(value) } !=
         BigDecimal.valueOf(totalMinor)
 
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(JvySpacing.PageGutter),
-            verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
-            SettlementSectionTitle(if (claim) "Expense details" else "Bill details")
-            if (linkedId == null && editing == null) {
-                JvyOutlinedButton({ pick = true }) { Text("Link existing expense") }
-            }
-            Field(if (claim) "What’s the claim for?" else "Bill name", title, { title = it })
-            if (claim || linkedAmount == null) {
-                JvyDecimalField(if (claim) "Claim amount · $currency" else "Bill total · $currency",
-                    amount, { amount = it }, precision = precision ?: 2)
-            } else Text("Bill total: ${money(checkNotNull(linkedAmount), currency, context.hideAmounts)}",
-                style = JvyTypography.Amount)
-            if (linkedId != null) JvyTextButton({ linkedId = null; linkedAmount = null }) { Text("Unlink expense") }
-            if (linkedId == null) Field("Currency code", currency, { currency = it.uppercase().take(3) })
-            if (claim) {
-                Field("Merchant (optional)", merchant, { merchant = it })
-                ClaimCategoryPicker(context.categories, categoryId) { categoryId = it }
-                ClaimDate(expenseDate) { expenseDate = it }
-                SettlementSectionTitle("Who pays and who gets paid back")
-                PersonField("Company or person reimbursing this", company, savedPayers) { company = it }
-                if (savedPayers.isNotEmpty()) ClaimFilterMenu("Choose a saved payer", "Enter a new payer",
-                    savedPayers.map { it to it }) { company = it.orEmpty() }
-                if (linkedId == null) {
-                    ChoiceRow("I paid for the expense", paidByMe) { paidByMe = it }
-                    if (!paidByMe) PersonField("Who paid for the expense?", payer, people) { payer = it }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(JvySpacing.PageGutter),
+                verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
+                SettlementSectionTitle(if (claim) "Expense details" else "Bill details")
+                if (linkedId == null && editing == null && !showContributions) {
+                    JvyOutlinedButton({ pick = true }) { Text("Link existing expense") }
                 }
-                if (!paidByMe && payer.isNotBlank() && linkedId == null) {
-                    ChoiceRow("The company or person will pay ${payer.trim()} directly", direct) { direct = it }
+                Field(if (claim) "What’s the claim for?" else "Bill name", title, { title = it })
+                when {
+                    claim -> JvyDecimalField("Claim amount · $currency", amount, { amount = it }, precision = precision ?: 2)
+                    showContributions -> Text(
+                        totalMinor?.takeIf { it > 0L }?.let { "Bill total · ${money(it, currency, context.hideAmounts)}" }
+                            ?: "The amounts paid make up the bill total.",
+                        style = JvyTypography.Supporting,
+                    )
+                    linkedAmount != null -> Text("Bill total · ${money(checkNotNull(linkedAmount), currency, context.hideAmounts)}",
+                        style = JvyTypography.Amount)
+                    else -> SplitAmountField("Bill total · $currency", amount, precision ?: 2,
+                        { amount = it }, { openCalculator("total") })
                 }
-                if (company.isNotBlank()) {
-                    val recipient = if (!paidByMe && direct && linkedId == null && payer.isNotBlank()) payer.trim() else "you"
-                    Text("${company.trim()} will pay $recipient.", style = JvyTypography.Supporting)
-                    if (recipient == "you" && !paidByMe && payer.isNotBlank() && linkedId == null) {
-                        Text("You’ll pay ${payer.trim()} back for the expense.", style = JvyTypography.Supporting)
+                if (linkedId != null) JvyTextButton({ linkedId = null; linkedAmount = null }) { Text("Unlink expense") }
+                if (linkedId == null) Field("Currency code", currency, { currency = it.uppercase().take(3) })
+                if (claim) {
+                    Field("Merchant (optional)", merchant, { merchant = it })
+                    ClaimCategoryPicker(context.categories, categoryId) { categoryId = it }
+                    ClaimDate(expenseDate) { expenseDate = it }
+                    SettlementSectionTitle("Who pays and who gets paid back")
+                    PersonField("Company or person reimbursing this", company, savedPayers) { company = it }
+                    if (savedPayers.isNotEmpty()) ClaimFilterMenu("Choose a saved payer", "Enter a new payer",
+                        savedPayers.map { it to it }) { company = it.orEmpty() }
+                    if (linkedId == null) {
+                        ChoiceRow("I paid for the expense", paidByMe) { paidByMe = it }
+                        if (!paidByMe) PersonField("Who paid for the expense?", payer, people) { payer = it }
                     }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("People in this split", Modifier.weight(1f).semantics { heading() },
-                        style = MaterialTheme.typography.titleMedium)
-                    IconButton(enabled = participants.size < 21, onClick = {
-                        participants = ArrayList(participants).apply { add("") }
-                        shares = ArrayList(shares).apply { add("") }
-                    }) { Icon(Icons.Outlined.Add, "Add person", tint = JvyFinanceColors.asset()) }
-                }
-                Text("Mark yourself as Me. Your name is optional.", style = JvyTypography.Supporting)
-                participants.forEachIndexed { index, name ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) {
-                                PersonField(if (index == me) "Your name" else "Person’s name", name, people,
-                                    error = "Use a different name for each person.".takeIf { name.trim().lowercase() in duplicateNames }) {
-                                    participants = ArrayList(participants).apply { set(index, it) }
+                    if (!paidByMe && payer.isNotBlank() && linkedId == null) {
+                        ChoiceRow("The company or person will pay ${payer.trim()} directly", direct) { direct = it }
+                    }
+                    if (company.isNotBlank()) {
+                        val recipient = if (!paidByMe && direct && linkedId == null && payer.isNotBlank()) payer.trim() else "you"
+                        Text("${company.trim()} will pay $recipient.", style = JvyTypography.Supporting)
+                        if (recipient == "you" && !paidByMe && payer.isNotBlank() && linkedId == null) {
+                            Text("You’ll pay ${payer.trim()} back for the expense.", style = JvyTypography.Supporting)
+                        }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("People in this split", Modifier.weight(1f).semantics { heading() },
+                            style = MaterialTheme.typography.titleMedium)
+                        IconButton(enabled = participants.size < 21, onClick = {
+                            participants = ArrayList(participants).apply { add("") }
+                            shares = ArrayList(shares).apply { add("") }
+                            paidAmounts = ArrayList(paidAmounts).apply { add("") }
+                        }) { Icon(Icons.Outlined.Add, "Add person", tint = JvyFinanceColors.asset()) }
+                    }
+                    Text("Mark yourself as Me. Your name is optional.", style = JvyTypography.Supporting)
+                    if (linkedId == null) ChoiceRow("Enter paid amounts per person", multiPaid) { enabled ->
+                        if (enabled && paidAmounts.all(String::isBlank) && payerIndex in participants.indices) {
+                            paidAmounts = ArrayList(paidAmounts).apply { set(payerIndex, amount) }
+                        }
+                        if (!enabled && totalMinor != null && totalMinor > 0) {
+                            amount = decimal(totalMinor, currency)
+                            payerIndex = paidAmounts.indices.maxByOrNull { minor(paidAmounts[it], currency) ?: 0L } ?: me
+                        }
+                        multiPaid = enabled
+                    }
+                    ChoiceRow("Enter exact shares", exact) { exact = it }
+                    participants.forEachIndexed { index, name ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.Top) {
+                                Box(Modifier.weight(1f)) {
+                                    val otherNames = participants.filterIndexed { other, _ -> other != index }
+                                    val suggestions = people.filter { candidate ->
+                                        otherNames.none { it.trim().equals(candidate, ignoreCase = true) }
+                                    }
+                                    PersonField(if (index == me) "Your name" else "Person’s name", name, suggestions,
+                                        error = "Use a different name for each person.".takeIf { name.trim().lowercase() in duplicateNames }) {
+                                        participants = ArrayList(participants).apply { set(index, it) }
+                                    }
+                                }
+                                FilterChip(index == me, { me = index }, { Text("Me") },
+                                    Modifier.padding(start = JvySpacing.Tight).heightIn(min = JvySpacing.TouchTarget)
+                                        .semantics { contentDescription = "Mark ${name.ifBlank { "person ${index + 1}" }} as me" })
+                                IconButton(
+                                    enabled = index != me && participants.size > 2,
+                                    onClick = {
+                                        participants = ArrayList(participants).apply { removeAt(index) }
+                                        shares = ArrayList(shares).apply { removeAt(index) }
+                                        paidAmounts = ArrayList(paidAmounts).apply { removeAt(index) }
+                                        if (index < me) me--
+                                        payerIndex = when {
+                                            payerIndex == index -> -1
+                                            index < payerIndex -> payerIndex - 1
+                                            else -> payerIndex
+                                        }
+                                    },
+                                ) {
+                                    Icon(Icons.Outlined.Remove, "Remove ${name.ifBlank { "person ${index + 1}" }}",
+                                        tint = if (index != me && participants.size > 2) MaterialTheme.colorScheme.error
+                                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f))
                                 }
                             }
-                            FilterChip(index == me, { me = index }, { Text("Me") },
-                                Modifier.padding(start = JvySpacing.Tight).heightIn(min = JvySpacing.TouchTarget)
-                                    .semantics { contentDescription = "Mark ${name.ifBlank { "person ${index + 1}" }} as me" })
-                            IconButton(
-                                enabled = index != me && participants.size > 2,
-                                onClick = {
-                                    participants = ArrayList(participants).apply { removeAt(index) }
-                                    shares = ArrayList(shares).apply { removeAt(index) }
-                                    if (index < me) me--
-                                    payerIndex = when {
-                                        payerIndex == index -> -1
-                                        index < payerIndex -> payerIndex - 1
-                                        else -> payerIndex
-                                    }
-                                },
-                            ) {
-                                Icon(Icons.Outlined.Remove, "Remove ${name.ifBlank { "person ${index + 1}" }}",
-                                    tint = if (index != me && participants.size > 2) MaterialTheme.colorScheme.error
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f))
+                            if (showContributions) SplitAmountField("Paid · $currency", paidAmounts[index], precision ?: 2,
+                                { value -> paidAmounts = ArrayList(paidAmounts).apply { set(index, value) } },
+                                { openCalculator("paid:$index") })
+                            if (exact) SplitAmountField("Share owed · $currency", shares[index], precision ?: 2,
+                                { value -> shares = ArrayList(shares).apply { set(index, value) } },
+                                { openCalculator("share:$index") })
+                        }
+                    }
+                    if (linkedId == null && !showContributions) {
+                        Text("Who paid?", style = MaterialTheme.typography.titleSmall)
+                        fun payerLabel(index: Int): String = participants[index].trim().let { name ->
+                            when {
+                                index == me && name.isBlank() -> "Me"
+                                index == me -> "$name (me)"
+                                else -> name.ifBlank { "Person ${index + 1}" }
                             }
                         }
-                        if (exact) JvyDecimalField("Share · $currency", shares[index], { value ->
-                            shares = ArrayList(shares).apply { set(index, value) }
-                        }, precision = precision ?: 2)
-                    }
-                }
-                if (linkedId == null) {
-                    Text("Who paid?", style = MaterialTheme.typography.titleSmall)
-                    fun payerLabel(index: Int): String = participants[index].trim().let { name ->
-                        when {
-                            index == me && name.isBlank() -> "Me"
-                            index == me -> "$name (me)"
-                            else -> name.ifBlank { "Person ${index + 1}" }
-                        }
-                    }
-                    Box {
-                        JvyOutlinedButton({ choosingPayer = true }, Modifier.fillMaxWidth()) {
+                        JvyOutlinedButton({ focus.clearFocus(); choosingPayer = true }, Modifier.fillMaxWidth()) {
                             Text(if (payerIndex in participants.indices) payerLabel(payerIndex) else "Choose who paid")
                         }
-                        DropdownMenu(choosingPayer, { choosingPayer = false }) {
-                            participants.indices.forEach { index ->
-                                DropdownMenuItem({ Text(payerLabel(index)) }, {
-                                    payerIndex = index
-                                    choosingPayer = false
-                                })
+                        if (choosingPayer) Dialog({ choosingPayer = false }, DialogProperties(usePlatformDefaultWidth = false)) {
+                            JvyFormDialogFrame("Who paid?", { choosingPayer = false }) {
+                                participants.indices.forEach { index ->
+                                    WorkspaceChip(payerIndex == index, payerLabel(index), onClick = {
+                                        payerIndex = index
+                                        choosingPayer = false
+                                    }, modifier = Modifier.fillMaxWidth())
+                                }
                             }
                         }
                     }
+                    if (wrongShares) Text("The shares must add up to the bill total.", color = MaterialTheme.colorScheme.error)
+                    val total = totalMinor
+                    if (!exact && total != null && total >= participants.size &&
+                        participants.indices.all { it == me || participants[it].isNotBlank() }) {
+                        val share = splitEvenly(total, participants.size).first()
+                        Text("Your share · ${money(share, currency, context.hideAmounts)}", style = JvyTypography.AmountSmall)
+                    }
                 }
-                SettlementSectionTitle("Review shares")
-                ChoiceRow("Enter exact shares", exact) { exact = it }
-                if (wrongShares) Text("The shares must add up to the bill total.", color = MaterialTheme.colorScheme.error)
-                val total = totalMinor
-                if (!exact && total != null && total >= participants.size &&
-                    participants.indices.all { it == me || participants[it].isNotBlank() }) {
-                    val share = splitEvenly(total, participants.size).first()
-                    Text("Your share · ${money(share, currency, context.hideAmounts)}", style = JvyTypography.AmountSmall)
-                }
-            }
-            if (context.tags.isNotEmpty() || showMore) {
-                if (context.tags.isNotEmpty()) {
-                    Text("Tags", style = MaterialTheme.typography.titleMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                        context.tags.forEach { item ->
-                            val id = item.id.toString()
-                            FilterChip(id in tags, {
-                                tags = ArrayList(tags).apply { if (!remove(id)) add(id) }
-                            }, { Text(item.name) }, Modifier.heightIn(min = JvySpacing.TouchTarget))
+                if (context.tags.isNotEmpty() || showMore) {
+                    if (context.tags.isNotEmpty()) {
+                        Text("Tags", style = MaterialTheme.typography.titleMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                            context.tags.forEach { item ->
+                                val id = item.id.toString()
+                                FilterChip(id in tags, {
+                                    tags = ArrayList(tags).apply { if (!remove(id)) add(id) }
+                                }, { Text(item.name) }, Modifier.heightIn(min = JvySpacing.TouchTarget))
+                            }
                         }
                     }
+                    if (showMore) Field("Notes", notes, { notes = it }, singleLine = false)
                 }
-                if (showMore) Field("Notes", notes, { notes = it }, singleLine = false)
+                if (!showMore) JvyTextButton({ showMore = true }) { Text("Add notes") }
+                AccountImpactNotice(linkedId != null)
             }
-            if (!showMore) JvyTextButton({ showMore = true }) { Text("Add notes") }
-            AccountImpactNotice(linkedId != null)
-        }
-        (validation ?: error)?.let {
-            Text(it, Modifier.padding(horizontal = JvySpacing.PageGutter),
-                style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.error)
-        }
-        JvyPrimaryAction(when {
-            busy -> "Saving…"
-            editing != null -> "Save changes"
-            claim -> "Save claim"
-            else -> "Save split"
-        }, onClick = {
-            validation = null
-            val result = runCatching {
-                linkedAmount?.let { maximum ->
-                    require((minor(amount, currency) ?: 0L) <= maximum) { "The claim can’t exceed the linked expense." }
+            (validation ?: error)?.let {
+                Text(it, Modifier.padding(horizontal = JvySpacing.PageGutter),
+                    style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.error)
+            }
+            JvyPrimaryAction(when {
+                busy -> "Saving…"
+                editing != null -> "Save changes"
+                claim -> "Save claim"
+                else -> "Save split"
+            }, onClick = {
+                validation = null
+                val result = runCatching {
+                    linkedAmount?.let { maximum ->
+                        require((minor(amount, currency) ?: 0L) <= maximum) { "The claim can’t exceed the linked expense." }
+                    }
+                    val paidBy = if (claim) {
+                        if (linkedId != null || paidByMe) null
+                        else payer.trim().also { require(it.isNotEmpty()) { "Enter who paid." } }
+                    } else if (showContributions) null else {
+                        val index = if (linkedId != null) me else payerIndex
+                        require(index in participants.indices) { "Choose who paid the bill." }
+                        if (index == me) null else participants[index].trim().also {
+                            require(it.isNotEmpty()) { "Enter the payer’s name." }
+                        }
+                    }
+                    val otherPeople = participants.indices.filter { it != me }
+                    createSettlement(kind, title, currency, amount, paidBy, otherPeople.map(participants::get),
+                        if (!claim && exact) listOf(shares[me]) + otherPeople.map(shares::get) else null,
+                        company, direct && !paidByMe, notes, tags.toSet(), linkedId,
+                        selfName = participants[me].takeUnless { claim },
+                        paidAmounts = if (showContributions) listOf(paidAmounts[me]) + otherPeople.map(paidAmounts::get)
+                            else null).let {
+                            if (claim) ClaimDetails(title, notes, categoryId, merchant, expenseDate).applyTo(it) else it
+                        }
                 }
-                val paidBy = if (claim) {
-                    if (linkedId != null || paidByMe) null
-                    else payer.trim().also { require(it.isNotEmpty()) { "Enter who paid." } }
+                result.fold(onSave) { validation = it.message ?: "Check the amounts and try again." }
+            }, enabled = !busy)
+        }
+        calculator?.let { target ->
+            val row = target.substringAfter(':', "").toIntOrNull()
+            val input = when {
+                row == null -> amount
+                target.startsWith("paid:") -> paidAmounts.getOrNull(row).orEmpty()
+                else -> shares.getOrNull(row).orEmpty()
+            }
+            val calculatorId = rememberSaveable(target) { UUID.randomUUID() }
+            CalculatorModal(input.toDoubleOrNull(), visible = true, currency = currency,
+                dismiss = { calculator = null }, id = calculatorId, decimalPrecision = precision ?: 2) { result ->
+                val value = result.takeIf(Double::isFinite)?.let {
+                    BigDecimal.valueOf(it).setScale(precision ?: 2, RoundingMode.HALF_UP).toPlainString()
+                }
+                if (value == null || minor(value, currency)?.let { it >= 0L } != true) {
+                    validation = "Enter a valid nonnegative amount."
                 } else {
-                    val index = if (linkedId != null) me else payerIndex
-                    require(index in participants.indices) { "Choose who paid the bill." }
-                    if (index == me) null else participants[index].trim().also {
-                        require(it.isNotEmpty()) { "Enter the payer’s name." }
+                    validation = null
+                    when {
+                        row == null -> amount = value
+                        target.startsWith("paid:") -> paidAmounts = ArrayList(paidAmounts).apply { set(row, value) }
+                        else -> shares = ArrayList(shares).apply { set(row, value) }
                     }
                 }
-                val otherPeople = participants.indices.filter { it != me }
-                createSettlement(kind, title, currency, amount, paidBy, otherPeople.map(participants::get),
-                    if (!claim && exact) listOf(shares[me]) + otherPeople.map(shares::get) else null,
-                    company, direct && !paidByMe, notes, tags.toSet(), linkedId,
-                    selfName = participants[me].takeUnless { claim }).let {
-                        if (claim) ClaimDetails(title, notes, categoryId, merchant, expenseDate).applyTo(it) else it
-                    }
             }
-            result.fold(onSave) { validation = it.message ?: "Check the amounts and try again." }
-        }, enabled = !busy)
+        }
     }
     if (pick) LedgerPicker(TransactionType.EXPENSE, context.hideAmounts, { pick = false }, search) { choice ->
         linkedId = choice.id
@@ -725,6 +808,28 @@ internal fun SettlementDetails(
     var editDetails by rememberSaveable { mutableStateOf(false) }
     var manage by remember { mutableStateOf(false) }
     var showShares by rememberSaveable { mutableStateOf(false) }
+    var confirmShare by rememberSaveable { mutableStateOf(false) }
+    var shareError by remember { mutableStateOf(false) }
+    val androidContext = LocalContext.current
+    val shareSplit: () -> Unit = {
+        shareError = try {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, record.asSplitShareText())
+            }
+            androidContext.startActivity(Intent.createChooser(intent, "Share bill split"))
+            false
+        } catch (_: ActivityNotFoundException) {
+            true
+        }
+    }
+    if (confirmShare) Dialog({ confirmShare = false }, DialogProperties(usePlatformDefaultWidth = false)) {
+        JvyFormDialogFrame("Share bill amounts?", { confirmShare = false }, footer = {
+            JvyButton({ confirmShare = false; shareSplit() }, Modifier.fillMaxWidth()) { Text("Share as text") }
+        }) {
+            Text("The shared text will include the amounts paid and owed.", style = JvyTypography.Supporting)
+        }
+    }
     var removeBalance by rememberSaveable { mutableIntStateOf(-1) }
     var removePayment by rememberSaveable { mutableIntStateOf(-1) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(JvySpacing.PageGutter),
@@ -733,6 +838,13 @@ internal fun SettlementDetails(
             Column(Modifier.fillMaxWidth().padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(record.status(), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    if (record.kind == SettlementKind.SHARED_BILL) {
+                        IconButton({
+                            if (context.hideAmounts) confirmShare = true else shareSplit()
+                        }, enabled = !busy, modifier = Modifier.semantics { contentDescription = "Share split as text" }) {
+                            JvyExportIcon()
+                        }
+                    }
                     Box {
                         IconButton({ manage = true }, enabled = !busy) {
                             Icon(Icons.Outlined.MoreVert, "Manage record")
@@ -742,7 +854,7 @@ internal fun SettlementDetails(
                                 manage = false; clearError(); editDetails = true
                             })
                             if (onEditStructure != null && record.canEditStructure()) DropdownMenuItem(
-                                { Text(if (record.kind == SettlementKind.SHARED_BILL) "Edit people and shares" else "Edit claim") },
+                                { Text(if (record.kind == SettlementKind.SHARED_BILL) "Edit split" else "Edit claim") },
                                 { manage = false; onEditStructure() },
                             )
                             DropdownMenuItem({ Text("Delete record", color = MaterialTheme.colorScheme.error) }, {
@@ -754,8 +866,8 @@ internal fun SettlementDetails(
                 Text(if (record.kind == SettlementKind.REIMBURSEMENT) "Claim total" else "Bill total",
                     style = JvyTypography.Supporting)
                 Text(money(record.total, record.currency, context.hideAmounts), style = JvyTypography.Amount)
-                Text("Paid by ${record.payer ?: record.selfName?.let { "$it (me)" } ?: "you"}")
                 if (record.kind == SettlementKind.REIMBURSEMENT) {
+                    Text("Paid by ${record.payer ?: record.selfName?.let { "$it (me)" } ?: "you"}")
                     record.reimbursementPayer?.let {
                         val recipient = record.balances.first().to ?: "you"
                         Text("Reimbursement from $it to $recipient", style = JvyTypography.Supporting)
@@ -764,14 +876,22 @@ internal fun SettlementDetails(
                     if (metadata.isNotEmpty()) Text(metadata.joinToString(" · "), style = JvyTypography.Supporting)
                 }
                 if (record.kind == SettlementKind.SHARED_BILL) {
+                    val payers = record.effectiveSplitContributions().filter { it.amount > 0L }
+                    if (payers.size == 1) Text(record.splitPayerLabel())
+                    else Text("Paid toward the bill", style = JvyTypography.Label)
+                    if (payers.size > 1) payers.forEach {
+                        Text("${record.splitPersonLabel(it.person)} · ${money(it.amount, record.currency, context.hideAmounts)}",
+                            style = JvyTypography.Supporting)
+                    }
                     val yourShare = record.editableSplitShares().first { it.person == null }.amount
-                    val owner = record.selfName?.let { "$it (me)" } ?: "Your share"
-                    Text("$owner · ${money(yourShare, record.currency, context.hideAmounts)}",
+                    Text("Your share · ${money(yourShare, record.currency, context.hideAmounts)}",
                         style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         if (record.kind == SettlementKind.SHARED_BILL) {
+            if (shareError) Text("No app is available to share this split.", style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.error)
             JvyTextButton({ showShares = !showShares }) { Text(if (showShares) "Hide shares" else "See everyone’s share") }
             if (showShares) {
                 Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
@@ -788,9 +908,12 @@ internal fun SettlementDetails(
         if (record.kind == SettlementKind.REIMBURSEMENT && !record.submitted && !record.settled) {
             JvyButton({ onSubmit(record) }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Mark claim submitted") }
         }
-        val nextPayment = record.balances.indexOfFirst { it.outstanding > 0L }
+        val displayBalances = record.balances.withIndex().sortedBy { it.value.from != null && it.value.to != null }
+        val nextPayment = if (record.kind == SettlementKind.SHARED_BILL)
+            displayBalances.firstOrNull { it.value.outstanding > 0L }?.index ?: -1
+        else record.balances.indexOfFirst { it.outstanding > 0L }
         var previousPaymentHeading: String? = null
-        record.balances.withIndex().sortedBy { it.value.from != null && it.value.to != null }.forEach { (i, balance) ->
+        displayBalances.forEach { (i, balance) ->
             val personal = balance.from == null || balance.to == null
             val paymentHeading = when {
                 record.kind == SettlementKind.REIMBURSEMENT && balance.from == null -> "Pay someone back"
@@ -1090,17 +1213,34 @@ private fun Settlement.editableSearchNames(): List<String> =
 
 @Composable
 private fun PersonField(label: String, value: String, people: List<String>, error: String? = null, change: (String) -> Unit) {
-    Field(label, value, change)
-    error?.let { Text(it, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.error) }
-    val matches = if (value.isBlank()) emptyList() else people.filter {
+    var focused by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val matches = if (!focused || value.isBlank()) emptyList() else people.filter {
         it.startsWith(value.trim(), ignoreCase = true) && !it.equals(value.trim(), ignoreCase = true)
     }.take(3)
-    matches.forEach { name -> JvyOutlinedButton({ change(name) }) { Text(name) } }
+    Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
+        Field(label, value, change, modifier = Modifier.onFocusChanged { focused = it.hasFocus })
+        error?.let { Text(it, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.error) }
+        matches.forEach { name ->
+            JvyOutlinedButton({ change(name); focus.clearFocus() }, Modifier.fillMaxWidth()) { Text(name) }
+        }
+    }
 }
 
 @Composable
-private fun Field(label: String, value: String, change: (String) -> Unit, singleLine: Boolean = true) {
-    OutlinedTextField(value, change, Modifier.fillMaxWidth(), label = { Text(label) },
+private fun SplitAmountField(label: String, value: String, precision: Int, change: (String) -> Unit, calculator: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related), verticalAlignment = Alignment.CenterVertically) {
+        JvyDecimalField(label, value, change, modifier = Modifier.weight(1f), precision = precision)
+        IconButton(calculator) {
+            Icon(painterResource(HelpStrings.drawable.ic_custom_calculator_m), "Calculator for $label",
+                tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun Field(label: String, value: String, change: (String) -> Unit, singleLine: Boolean = true, modifier: Modifier = Modifier) {
+    OutlinedTextField(value, change, modifier.fillMaxWidth(), label = { Text(label) },
         singleLine = singleLine, shape = JvyShapes.Control,
         keyboardOptions = KeyboardOptions(imeAction = if (singleLine) ImeAction.Next else ImeAction.Default))
 }

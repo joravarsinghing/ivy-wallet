@@ -33,9 +33,27 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
     private val bill = createSettlement(SettlementKind.SHARED_BILL, "Dinner", "AED", "250", "Jalaj",
         listOf("Jyoti", "Jalaj"), null, "", false, "", emptySet(), null, selfName = "Joravar")
 
+    private val multiPaidBill = createSettlement(SettlementKind.SHARED_BILL, "Hatta outing", "AED", "", null,
+        listOf("Jyoti", "Jalaj"), listOf("85", "85", "77"), "", false, "", emptySet(), null,
+        selfName = "JV", paidAmounts = listOf("67", "", "180"))
+
+    @Test fun multiPayerDetails() = render {
+        JvySubsectionScaffold(multiPaidBill.title, {}, subtitle = "Shared bill") {
+            SettlementDetails(multiPaidBill, context, false, null, {}, {}, { _, _ -> emptyList() },
+                onPay = { _, _, _, _ -> }, onSchedule = { _, _ -> }, onDelete = {}, onOpenTransaction = {})
+        }
+    }
+
+    @Test fun editMultiPayerSplit() = render {
+        JvySubsectionScaffold("Edit split", {}) {
+            SettlementForm(SettlementKind.SHARED_BILL, context, listOf("Jyoti", "Jalaj"), false,
+                null, { _, _ -> emptyList() }, editing = multiPaidBill) {}
+        }
+    }
+
     @Test fun openSplits() = render {
         JvySubsectionScaffold("Bill splits", {}) {
-            SettlementList(listOf(claim, bill), context, false, {}, null, {}, false, {}, {},
+            SettlementList(listOf(claim, bill, multiPaidBill), context, false, {}, null, {}, false, {}, {},
                 workspace = SettlementWorkspace.SPLITS)
         }
     }

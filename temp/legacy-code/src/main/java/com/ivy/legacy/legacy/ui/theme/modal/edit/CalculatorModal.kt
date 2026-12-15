@@ -10,7 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -33,6 +33,8 @@ import com.ivy.wallet.ui.theme.Red
 import com.ivy.wallet.ui.theme.modal.IvyModal
 import com.ivy.wallet.ui.theme.modal.ModalSet
 import com.notkamui.keval.Keval
+import java.math.RoundingMode
+import java.text.NumberFormat
 import java.util.UUID
 
 @SuppressLint("ComposeModifierMissing")
@@ -44,10 +46,16 @@ fun BoxWithConstraintsScope.CalculatorModal(
       currency: String,
       dismiss: () -> Unit,
       id: UUID = UUID.randomUUID(),
+      decimalPrecision: Int? = null,
       onCalculation: (Double) -> Unit
 ) {
-    var expression by remember(id, initialAmount) {
-        mutableStateOf(initialAmount?.format(currency) ?: "")
+    fun formatAmount(amount: Double): String = if (decimalPrecision == null) amount.format(currency)
+        else NumberFormat.getNumberInstance().apply {
+            maximumFractionDigits = decimalPrecision
+            roundingMode = RoundingMode.HALF_UP
+        }.format(amount.toBigDecimal())
+    var expression by rememberSaveable(id, initialAmount) {
+        mutableStateOf(initialAmount?.let(::formatAmount).orEmpty())
     }
 
     IvyModal(
@@ -145,22 +153,18 @@ fun BoxWithConstraintsScope.CalculatorModal(
                 ) {
                     val result = calculate(expression)
                     if (result != null) {
-                        expression = result.format(currency)
+                        expression = formatAmount(result)
                     }
                 }
             },
 
             onNumberPressed = {
-                expression = formatExpression(
-                    expression = expression + it,
-                    currency = currency
-                )
+                expression = if (decimalPrecision == null) formatExpression(expression + it, currency)
+                    else expression + it
             },
             onDecimalPoint = {
-                expression = formatExpression(
-                    expression = expression + localDecimalSeparator(),
-                    currency = currency
-                )
+                val next = expression + localDecimalSeparator()
+                expression = if (decimalPrecision == null) formatExpression(next, currency) else next
             },
             onBackspace = {
                 if (expression.isNotEmpty()) {
@@ -227,7 +231,7 @@ private fun calculate(expression: String): Double? {
             }
         }
         val modifiedExpression = if (expression.startsWith("-")) "0$expression" else expression
-        Keval.eval(modifiedExpression.normalizeExpression())
+        Keval.eval(modifiedExpression.normalizeExpression()).takeIf(Double::isFinite)
     } catch (e: Exception) {
         null
     }

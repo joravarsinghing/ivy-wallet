@@ -1,6 +1,12 @@
 package com.ivy.main.settlements
 
+import com.ivy.data.settlements.Settlement
+import com.ivy.data.settlements.SettlementBalance
 import com.ivy.data.settlements.SettlementKind
+import com.ivy.data.settlements.SettlementPayment
+import com.ivy.data.settlements.SplitTransfer
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -39,6 +45,65 @@ class CreateSettlementTest {
                 listOf("Joravar", "Jyoti"), null, "", false, "", emptySet(), null, selfName = "joravar")
         }
     }
+
+    @Test fun twoPayersCanCombineCoffeeAndWaterBikeIntoOneSplit() {
+        val bill = split("Outing", "", null, listOf("85", "85", "77"), listOf("67", "", "180"))
+        assertEquals(24_700L, bill.total)
+        assertEquals(listOf(6_700L, 0L, 18_000L), bill.splitContributions.map { it.amount })
+        assertEquals(setOf(SettlementBalance(null, "Jalaj", 1800), SettlementBalance("Jyoti", "Jalaj", 8500)),
+            bill.balances.toSet())
+        assertEquals(bill, Json.decodeFromString<Settlement>(Json.encodeToString(Settlement.serializer(), bill)))
+        assertThrows(IllegalArgumentException::class.java) {
+            bill.copy(balances = bill.balances.drop(1)).validate()
+        }
+    }
+
+    @Test fun summaryNetsExistingSplitsAfterRecordedPaymentsAndKeepsCurrenciesSeparate() {
+        val coffee = split("Coffee", "67", null, listOf("25", "25", "17"))
+        val water = split("Water bike", "180", "jalaj", listOf("60", "60", "60"),
+            people = listOf("jyoti", "jalaj"))
+        val recorded = coffee.copy(balances = coffee.balances.map {
+            if (it.from == "Jyoti") it.copy(payments = listOf(SettlementPayment(500))) else it
+        })
+        val other = split("Lunch", "30", null, listOf("10", "10", "10"), currency = "USD")
+        val summary = summarizeSplits(listOf(recorded, water, other))
+        val aed = summary.getValue("AED")
+        assertEquals(setOf(SplitTransfer(null, "Jalaj", 2300.toBigInteger()),
+            SplitTransfer("Jyoti", "Jalaj", 8000.toBigInteger())), aed.pending.toSet())
+        assertEquals(listOf(SplitTransfer("Jyoti", null, 500.toBigInteger())), aed.recorded)
+        assertEquals(2, summary.getValue("USD").pending.size)
+    }
+
+    @Test fun paidUpfrontAndOwedCanMatchAndAZeroBalanceBillRoundTrips() {
+        val bill = split("Coffee", "", null, listOf("1", "2", "3"), listOf("1", "2", "3"))
+        assertTrue(bill.settled)
+        assertTrue(bill.balances.isEmpty())
+        assertTrue(bill.asSplitShareText().contains("Nothing left to pay."))
+        assertTrue(bill.asSplitShareText().contains("Shares owed"))
+        val legacy = split("Coffee", "6", null, listOf("1", "2", "3"))
+        assertEquals(legacy, Json.decodeFromString<Settlement>(Json.encodeToString(Settlement.serializer(), legacy)))
+        assertTrue(legacy.asSplitShareText().contains("Paid toward the bill"))
+    }
+
+    @Test fun contributionsRejectNegativePrecisionAndOverflow() {
+        listOf(listOf("-1", "2", "0"), listOf("1.001", "2", "0"),
+            listOf("92233720368547758.07", "0.01", "0")).forEach { paid ->
+            assertThrows(IllegalStateException::class.java) {
+                split("Dinner", "", null, null, paid)
+            }
+        }
+    }
+
+    private fun split(
+        title: String,
+        amount: String,
+        payer: String?,
+        shares: List<String>?,
+        paid: List<String>? = null,
+        people: List<String> = listOf("Jyoti", "Jalaj"),
+        currency: String = "AED",
+    ) = createSettlement(SettlementKind.SHARED_BILL, title, currency, amount, payer, people, shares,
+        "", false, "Private note", emptySet(), null, selfName = "JV", paidAmounts = paid)
 
     @Test fun companyCanRepayDadDirectlyOrSendMoneyThroughYou() {
         fun claim(direct: Boolean) = createSettlement(SettlementKind.REIMBURSEMENT, "Supplies", "AED",

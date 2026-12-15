@@ -45,6 +45,7 @@ data class Settlement(
     val categoryId: String? = null,
     val merchant: String? = null,
     val expenseDate: String? = null,
+    val splitContributions: List<SettlementShare> = emptyList(),
 ) {
     val settled: Boolean get() = balances.all { it.outstanding == 0L }
 
@@ -54,14 +55,15 @@ data class Settlement(
 
     fun validate() {
         require(UUID.fromString(id).toString() == id)
-        require(title.isNotBlank() && total > 0 && balances.isNotEmpty())
+        require(title.isNotBlank() && total > 0)
+        if (splitContributions.isEmpty()) require(balances.isNotEmpty())
         settlementCurrencyScale(currency)
         expenseDate?.let(java.time.LocalDate::parse)
         categoryId?.let { require(UUID.fromString(it).toString() == it) }
         require(payer == null || payer.isNotBlank())
         require(balances.all { it.from?.isNotBlank() != false && it.to?.isNotBlank() != false })
         when (kind) {
-            SettlementKind.SHARED_BILL -> {
+            SettlementKind.SHARED_BILL -> if (splitContributions.isEmpty()) {
                 require(balances.all { it.to == payer })
                 require(balances.map { it.from?.lowercase() }.distinct().size == balances.size)
                 balances.fold(total) { left, balance ->
@@ -105,8 +107,21 @@ data class Settlement(
                 require(share.amount in 0..left)
                 left - share.amount
             } == 0L)
-            require(splitShares.filter { it.person != payer && it.amount > 0 }
-                .map { it.person to it.amount }.toMap() == balances.associate { it.from to it.amount })
+            if (splitContributions.isEmpty()) {
+                require(splitShares.filter { it.person != payer && it.amount > 0 }
+                    .map { it.person to it.amount }.toMap() == balances.associate { it.from to it.amount })
+            }
+        }
+        if (splitContributions.isNotEmpty()) {
+            require(kind == SettlementKind.SHARED_BILL && transactionId == null && payer == null)
+            require(splitShares.size >= 2 && splitContributions.size == splitShares.size)
+            require(splitContributions.map { it.person }.toSet() == splitShares.map { it.person }.toSet())
+            require(splitContributions.fold(total) { left, contribution ->
+                require(contribution.amount in 0..left)
+                left - contribution.amount
+            } == 0L)
+            require(balances.map { it.copy(payments = emptyList(), dueOn = null) } ==
+                splitContributionBalances(splitShares, splitContributions))
         }
         val links = transactionLinks
         require(links.size == links.toSet().size)

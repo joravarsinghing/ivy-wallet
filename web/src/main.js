@@ -313,11 +313,15 @@ function claimCards(key) {
   const split = key === 'splits';
   const title = destinations[key][0];
   const source = sourceRows('settlements').filter(row => row.kind === (split ? 'SHARED_BILL' : 'REIMBURSEMENT'));
-  const recorded = row => Array.isArray(row.balances) && row.balances.length > 0 && row.balances.every(balance => outstanding(balance) === 0);
   const records = source.map(row => {
     const balances = Array.isArray(row.balances) ? row.balances : [];
-    const party = split ? row.payer : balances[0]?.from;
-    const completed = recorded(row);
+    const contributors = split && Array.isArray(row.splitContributions)
+      ? row.splitContributions.filter(person => person?.amount > 0)
+      : [];
+    const party = contributors.length > 1 ? `${contributors.length} people paid`
+      : split ? contributors[0]?.person ?? row.payer ?? row.selfName ?? 'You' : balances[0]?.from;
+    const completed = (balances.length > 0 || contributors.length > 0) &&
+      balances.every(balance => outstanding(balance) === 0);
     return { ...row, balances, title: row.title || title, amount: settlementMinor(row.total, row.currency),
       party: typeof party === 'string' ? party : '', completed,
       date: row.expenseDate ?? row.createdAt, status: completed ? 'Completed' : split ? 'Open' : row.submitted ? 'Submitted' : 'To submit' };

@@ -1,6 +1,6 @@
 {
   "name": "jvy-wallet-web",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "",
   "scripts": {
     "test": "node --test tests/*.test.mjs",

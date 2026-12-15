@@ -17,10 +17,17 @@ internal fun createSettlement(
     tags: Set<String>,
     transactionId: String?,
     selfName: String? = null,
+    paidAmounts: List<String>? = null,
 ): Settlement {
     require(title.isNotBlank()) { "Enter a name for this record." }
     require(runCatching { settlementCurrencyScale(currency) }.isSuccess) { "Enter a valid currency code, such as AED." }
-    val total = minor(amount, currency)?.takeIf { it > 0 } ?: error("Enter an amount greater than zero.")
+    val paid = paidAmounts?.let {
+        require(kind == SettlementKind.SHARED_BILL && transactionId == null && paidBy == null)
+        require(it.size == participants.size + 1)
+        splitPaidAmounts(it, currency) ?: error("Check the amounts paid and try again.")
+    }
+    val total = (if (paid == null) minor(amount, currency) else sumSplitPaid(paid))
+        ?.takeIf { it > 0 } ?: error("Enter a total greater than zero.")
     val me = selfName?.trim()?.takeIf(String::isNotEmpty)
     var payer = paidBy?.trim()?.takeIf { it.isNotEmpty() }
     val shares = if (kind == SettlementKind.SHARED_BILL) {
@@ -34,10 +41,15 @@ internal fun createSettlement(
         }
         splitShares(total, names, exact, currency)
     } else emptyList()
+    val contributions = paid?.let { shares.map { share -> share.person }.zip(it, ::SettlementShare) }.orEmpty()
     val balances = when (kind) {
-        SettlementKind.SHARED_BILL -> shares.filter { it.person != payer && it.amount > 0 }
-            .map { SettlementBalance(it.person, payer, it.amount) }
-            .also { require(it.isNotEmpty()) { "Give at least one other person a share to track." } }
+        SettlementKind.SHARED_BILL -> if (paid != null) {
+            splitContributionBalances(shares, contributions)
+        } else {
+            shares.filter { it.person != payer && it.amount > 0 }
+                .map { SettlementBalance(it.person, payer, it.amount) }
+                .also { require(it.isNotEmpty()) { "Give at least one other person a share to track." } }
+        }
         SettlementKind.REIMBURSEMENT -> {
             val company = reimburser.trim()
             require(company.isNotEmpty()) { "Enter who will reimburse you." }
@@ -47,7 +59,7 @@ internal fun createSettlement(
         }
     }
     return Settlement(UUID.randomUUID().toString(), kind, title.trim(), currency, total, payer, balances,
-        System.currentTimeMillis(), notes.trim(), tags, transactionId, selfName = me, splitShares = shares).also(Settlement::validate)
+        System.currentTimeMillis(), notes.trim(), tags, transactionId, selfName = me, splitShares = shares, splitContributions = contributions).also(Settlement::validate)
 }
 
 private fun splitShares(
@@ -87,3 +99,13 @@ internal fun Settlement.editableSplitShares(): List<SettlementShare> {
 
 internal fun Settlement.canEditStructure(): Boolean =
     transactionId == null && balances.all { it.payments.isEmpty() && it.dueOn == null }
+
+internal fun splitPaidAmounts(values: List<String>, currency: String): List<Long>? = values.map { value ->
+    if (value.isBlank()) 0L else minor(value, currency)?.takeIf { it >= 0L } ?: return null
+}
+
+internal fun sumSplitPaid(values: List<Long>): Long? =
+    runCatching { values.fold(0L, Math::addExact) }.getOrNull()
+
+internal fun Settlement.effectiveSplitContributions(): List<SettlementShare> =
+    splitContributions.ifEmpty { listOf(SettlementShare(payer, total)) }

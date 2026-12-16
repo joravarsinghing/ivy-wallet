@@ -1,8 +1,10 @@
+import { autoBackupDue, backupDay, backupDue, hasWalletData } from './backup-reminder.js';
 import './style.css';
 import googleMark from './google-mark.svg?raw';
 import { closeDriveSession, connectDrive, downloadDriveBackup, driveAccount, driveAvailable, listDriveBackups, prepareDrive, uploadWebBackup } from './drive.js';
 import { balances, blankWallet, isPosted, limit, minor, money, normalizeWallet, readWalletFile } from './wallet.js';
-import { loadWallet, saveWallet, WalletChangedError } from './storage.js';
+import { loadWallet, saveWallet as storeWallet, WalletChangedError } from './storage.js';
+import { browserInvite, equalLedger, linkedDevices, linkBrowser, mergeLedger, pullLedger, pushLedger, registerBrowser, revokeBrowser, syncAvailable, walletWithLedger, webLedger } from './sync.js';
 import { icon } from './icons.js';
 import { defaultPins, destinations, pinnable, planning, shortLabels, validPins } from './destinations.js';
 import { cashFlow, colorOf, dateInput, periodDates, periods, spending, trend, walletTotals, widgets } from './dashboard.js';
@@ -20,10 +22,21 @@ const date = value => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }
 const button = (action, label, glyph = '', style = 'secondary') =>
   `<button type="button" class="${style}" data-action="${action}">${glyph ? icon(glyph) : ''}${label}</button>`;
 
+let syncState;
+let syncRunning = false;
+let syncMessage = '';
+let syncConflict;
+let syncStopped = false;
+
 let driveWorking = '';
 let driveError = '';
 let driveReady = false;
 let driveFiles = null;
+let autoBackupFailed = false;
+let pendingBackupStamp;
+let storageStatus = '';
+let walletStamp;
+let exitGuardActive = false;
 let wallet = blankWallet();
 let walletRevision = 0;
 let accountsById = new Map();
@@ -32,6 +45,26 @@ let recentFirst = [];
 let activityFirst = [];
 let searchEntries;
 
+async function saveWallet(value, revision, sync) {
+  const result = await storeWallet(value, revision, sync, value !== wallet && !equalLedger(value, wallet));
+  walletStamp = result.stamp;
+  refreshExitGuard();
+  return result.revision;
+}
+
+function closeReminder(event) {
+  event.preventDefault();
+  event.returnValue = '';
+}
+
+function refreshExitGuard() {
+  const needed = preferences.backupExitPrompt !== false && backupDue(wallet, walletStamp, preferences);
+  if (needed === exitGuardActive) return;
+  exitGuardActive = needed;
+  if (needed) window.addEventListener('beforeunload', closeReminder);
+  else window.removeEventListener('beforeunload', closeReminder);
+}
+
 function setWallet(value) {
   wallet = value;
   accountsById = new Map(value.accounts.map(item => [item.id, item]));
@@ -39,6 +72,7 @@ function setWallet(value) {
   activityFirst = [...value.transactions].sort((a, b) => (b.dateTime ?? b.dueDate ?? 0) - (a.dateTime ?? a.dueDate ?? 0));
   recentFirst = value.transactions.filter(row => row.dateTime !== null).sort((a, b) => b.dateTime - a.dateTime);
   searchEntries = null;
+  refreshExitGuard();
 }
 let available = true;
 let busy = false;
@@ -75,9 +109,14 @@ try {
 let pins = validPins(preferences.pins);
 
 function updatePreferences(changes) {
+  try {
+    const latest = JSON.parse(localStorage.getItem(preferenceKey));
+    if (latest && typeof latest === 'object' && !Array.isArray(latest)) preferences = { ...preferences, ...latest };
+  } catch { /* browser storage can be disabled */ }
   preferences = { ...preferences, ...changes };
   document.documentElement.dataset.theme = ['light', 'dark', 'amoled'].includes(preferences.theme) ? preferences.theme : 'system';
   try { localStorage.setItem(preferenceKey, JSON.stringify(preferences)); } catch { /* current session */ }
+  refreshExitGuard();
 }
 updatePreferences({});
 
@@ -150,8 +189,8 @@ function flowSummary(totals) {
 function overview() {
   if (!wallet.accounts.length) return `${heading(wallet.name ? 'Hi ' + wallet.name : 'Home', iconButton('activity', 'Search transactions', 'search'))}
     <section class="welcome"><h2>Open your wallet</h2>
-      <p>Import a Jvy Wallet backup or create your first account.</p>
-      <div class="actions">${button('import', 'Import data', 'import', 'primary')}${button('account', 'New account', 'plus')}</div>
+      <p>Create your first account or open a saved wallet.</p>
+      <div class="actions">${button('account', 'New account', 'plus', 'primary')}${syncState ? '' : button('import', 'Import data', 'import')}</div>
     </section>`;
   const byAccount = balances(wallet);
   const totals = walletTotals(wallet, byAccount);
@@ -428,7 +467,7 @@ function claimExport() {
 }
 
 function settings() {
-  return `${heading('Settings')}<div class="settings-stack">${backups()}
+  return `${heading('Settings')}<div class="settings-stack">${syncCard()}${backups()}
     <section class="panel inset dashboard-card"><h2>Appearance</h2>
       <label>Theme <select id="theme">${['system', 'light', 'dark', 'amoled'].map(theme => `<option value="${theme}"${preferences.theme === theme ? ' selected' : ''}>${theme === 'amoled' ? 'AMOLED' : theme[0].toUpperCase() + theme.slice(1)}</option>`).join('')}</select></label>
       <label class="check"><input id="hide-balances" type="checkbox"${preferences.hideAmounts ? ' checked' : ''}> Hide amounts</label>
@@ -437,12 +476,217 @@ function settings() {
     </div>`;
 }
 
+function syncCard() {
+  if (!syncAvailable) return '';
+  return `<section class="panel inset dashboard-card"><h2>Linked devices</h2>
+    <p class="quiet" role="status">${safe(syncMessage || (syncState ? 'This browser is linked.' : 'Use this wallet on its own or sync it with another device.'))}</p>
+    <div class="actions">${syncState ?
+      (syncStopped ? button('sync-unlink', 'Clear browser link') : button('sync-now', 'Sync now')) +
+        (syncConflict ? button('sync-resolve', 'Review conflicts', '', 'primary') : '') +
+        (syncState.owner && !syncStopped ? button('sync-manage', 'Manage devices') : '') :
+      button('sync-setup', 'Set up sync') + button('sync-link', 'Link to a wallet')}</div></section>`;
+}
+
+async function manageBrowserLinks(action, id) {
+  busy = true;
+  try {
+    if (action === 'sync-invite') {
+      if (!syncState.revision) throw new Error('Wait for the first wallet sync before linking a device.');
+      const code = await browserInvite(syncState);
+      dialog('Link another device', `<div class="record-body">
+        <p>Paste this code under Linked devices on the other browser. It expires in five minutes and can be used once.</p>
+        <label>Link code <textarea readonly rows="3">${safe(code)}</textarea></label>
+      </div>`);
+      return;
+    }
+    if (action === 'sync-revoke') await revokeBrowser(syncState, id);
+    const devices = await linkedDevices(syncState);
+    dialog('Manage devices', `<div class="record-body">
+      <dl>${devices.map(device => `<dt>${safe(device.name)}</dt><dd>${device.owner ? 'Owner' :
+        `<button type="button" class="secondary" data-action="sync-revoke" data-id="${safe(device.id)}">Revoke access</button>`}</dd>`).join('')}</dl>
+      ${button('sync-invite', 'Create link code', '', 'primary')}
+    </div>`);
+  } catch (error) {
+    const warning = document.createElement('p');
+    warning.setAttribute('role', 'alert');
+    warning.className = 'dialog-error';
+    warning.textContent = error.message || 'Couldn’t manage linked devices.';
+    if (editor.open) editor.append(warning);
+    else report(warning.textContent, true);
+  } finally { busy = false; }
+}
+
+function conflictValue(row) {
+  if (!row) return 'Deleted';
+  const label = row.title ?? row.name ?? row.id;
+  const details = [preferences.hideAmounts ? null : row.amount, row.currency, row.dateTime == null ? null : date(row.dateTime)].filter(value => value != null);
+  return safe([label, ...details].join(' · '));
+}
+
+function openSyncConflicts() {
+  if (!syncConflict) return;
+  dialog('Review sync conflicts', `<form data-form="sync-resolve">
+    <p>Choose which version to keep for each record.</p>
+    ${syncConflict.conflicts.map(item => `<label>${safe(item.field)}
+      <select name="${safe(item.field + '/' + item.id)}" required>
+        <option value="">Choose a version</option>
+        <option value="local"${item.remote || syncState?.webOwned ? '' : ' disabled'}>This browser · ${conflictValue(item.local)}</option>
+        <option value="remote">Other device · ${conflictValue(item.remote)}</option>
+      </select>
+    </label>`).join('')}
+    <button class="primary" type="submit">Apply choices</button></form>`);
+}
+
+async function syncBrowser(choices = {}) {
+  if (!syncState || syncRunning || syncStopped || busy || document.hidden) return;
+  if (editor.open && !Object.keys(choices).length) return;
+  syncRunning = true;
+  const started = walletRevision;
+  const current = syncState;
+  const reviewed = syncConflict;
+  const priorMessage = syncMessage;
+  let viewChanged = false;
+  try {
+    const remote = await pullLedger(current);
+    if (busy || walletRevision !== started || syncState !== current) return;
+    if (!remote.ledger) {
+      const ledger = webLedger(wallet, current.base, current.webOwned);
+      const revision = await pushLedger(current, remote.revision, ledger);
+      if (busy || syncState !== current) return;
+      const next = { ...current, base: ledger, revision };
+      walletRevision = await saveWallet(wallet, walletRevision, next);
+      syncState = next;
+      syncMessage = 'Wallet is up to date.';
+      return;
+    }
+    if (!current.base) {
+      const updated = walletWithLedger(wallet, remote.ledger, current.webOwned);
+      const next = { ...current, base: remote.ledger, revision: remote.revision };
+      walletRevision = await saveWallet(updated, started, next);
+      setWallet(updated);
+      syncState = next;
+      syncMessage = 'Wallet is up to date.';
+      viewChanged = true;
+      return;
+    }
+    const local = webLedger(wallet, current.base, current.webOwned);
+    const applicable = reviewed?.revision === remote.revision && equalLedger(reviewed.local, local) ?
+      Object.fromEntries(reviewed.conflicts.flatMap(item => {
+        const id = item.field + '/' + item.id;
+        const choice = choices[id];
+        return choice === 'remote' || choice === 'local' && (item.remote || current.webOwned) ? [[id, choice]] : [];
+      })) : {};
+    const merge = mergeLedger(current.base, local, remote.ledger, applicable);
+    if (merge.conflicts.length) {
+      syncConflict = { conflicts: merge.conflicts, revision: remote.revision, local };
+      syncMessage = 'Some records changed on both devices. Review them to resume sync.';
+      return;
+    }
+    syncConflict = undefined;
+    if (remote.revision !== current.revision) {
+      const updated = walletWithLedger(wallet, merge.ledger, current.webOwned);
+      const next = { ...current, base: remote.ledger, revision: remote.revision };
+      walletRevision = await saveWallet(updated, started, next);
+      viewChanged = !equalLedger(wallet, updated);
+      setWallet(updated);
+      syncState = next;
+    }
+    if (!equalLedger(merge.ledger, remote.ledger)) {
+      const revision = await pushLedger(current, remote.revision, merge.ledger);
+      if (busy || syncState?.id !== current.id) return;
+      const next = { ...current, base: merge.ledger, revision };
+      walletRevision = await saveWallet(wallet, walletRevision, next);
+      syncState = next;
+    }
+    syncMessage = 'Wallet is up to date.';
+    if (Object.keys(choices).length) editor.close();
+  } catch (error) {
+    syncStopped = error.status === 401;
+    syncMessage = error instanceof WalletChangedError ? 'Reload this tab to see changes saved in another tab.' :
+      error.status ? error.message : 'Sync is unavailable. Your local wallet is still available.';
+  } finally {
+    syncRunning = false;
+    if (!editor.open && !busy && (viewChanged || route === 'settings' && priorMessage !== syncMessage)) render();
+  }
+}
+
+function backupReminder() {
+  if (!backupDue(wallet, walletStamp, preferences)) return '';
+  return `<section class="panel inset dashboard-card backup-reminder" aria-label="Backup reminder">
+    <h2>Back up your wallet</h2>
+    <p class="quiet">Your wallet has changes newer than its last backup. Clearing Jvy’s site data can erase this browser’s copy.</p>
+    <div class="actions">${button('export', 'Download backup', 'export', 'primary')}
+      ${driveAvailable ? '<a class="secondary button-link" href="#drive">Google Drive backup</a>' : ''}
+      ${button('backup-snooze', 'Remind me tomorrow', '', 'text')}</div>
+  </section>`;
+}
+
+function downloadWalletFile() {
+  const payload = new Blob([JSON.stringify(wallet)], { type: 'application/json' });
+  if (payload.size > limit) {
+    report('This wallet exceeds the 64 MB restore limit.', true);
+    return false;
+  }
+  download(payload, `JvyWebBackup_${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  return true;
+}
+
+function startWalletDownload() {
+  const stamp = walletStamp;
+  if (!downloadWalletFile() || !stamp || !hasWalletData(wallet)) return;
+  dialog('Save your backup', `<div class="record-body">
+    <p>Check that the JSON file finished downloading. On iPhone, find it in Files or save it using the share menu.</p>
+    ${button('backup-download-confirm', 'I saved the file', '', 'primary')}
+  </div>`);
+  pendingBackupStamp = stamp;
+}
+
+async function uploadCurrentBackup() {
+  const email = driveAccount();
+  const stamp = walletStamp;
+  const payload = JSON.stringify(wallet);
+  const filename = `Jvy_Web_Backup_${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+  const saved = await uploadWebBackup(payload, filename, limit);
+  updatePreferences({ driveBackup: { id: saved.id, at: Date.now(), email, stamp } });
+  driveFiles = null;
+}
+
+async function maybeAutoBackup() {
+  if (document.hidden || !navigator.onLine || busy || editor.open || driveWorking || autoBackupFailed ||
+      !autoBackupDue(wallet, walletStamp, preferences, driveAccount())) return;
+  const upload = async () => {
+    // A different tab may have saved a newer wallet or completed the upload.
+    const saved = await loadWallet();
+    const latest = JSON.parse(localStorage.getItem(preferenceKey));
+    if (latest) preferences = { ...preferences, driveBackup: latest.driveBackup, autoDriveEmail: latest.autoDriveEmail };
+    if (saved.stamp !== walletStamp || document.hidden || busy || editor.open || driveWorking || autoBackupFailed ||
+        !autoBackupDue(wallet, walletStamp, preferences, driveAccount())) return;
+    await runDrive('Backing up to Drive…', async () => {
+      try { await uploadCurrentBackup(); }
+      catch (error) { autoBackupFailed = true; throw error; }
+    }, 'export');
+    if (autoBackupFailed && route !== 'drive') report('Drive backup paused. Download a backup or check Drive in Settings.', true);
+  };
+  try {
+    if (navigator.locks) await navigator.locks.request('jvy-drive-auto-backup', { ifAvailable: true }, lock => lock && upload());
+    else await upload();
+  } catch {
+    autoBackupFailed = true;
+    report('Automatic backup paused. You can still download a backup.', true);
+  }
+}
+
 function backups() {
   return `<section class="panel inset dashboard-card">
       <h2>Wallet backups</h2>
       <div class="actions"><a class="secondary button-link" href="#drive">${googleMark} Google Drive backup</a></div>
-      <p class="quiet">Open an Android or web backup. Wallet data and edits are stored in this browser.</p>
-      <div class="actions">${button('import', 'Import data', 'import', 'primary')}${button('export', 'Backup data', 'export')}</div>
+      <p class="quiet">Backups keep a copy outside this browser. Clearing Jvy’s site data can erase your local wallet.</p>
+      <label class="check"><input id="backup-exit-prompt" type="checkbox"${preferences.backupExitPrompt !== false ? ' checked' : ''}>
+        Warn before closing with a newer wallet</label>
+      ${navigator.storage?.persist ? button('backup-protect', 'Protect local storage', '', 'text') : ''}
+      ${storageStatus ? `<p role="status" class="quiet">${safe(storageStatus)}</p>` : ''}
+      ${backupDue(wallet, walletStamp, preferences) ? '<p class="quiet">Your wallet has changes newer than its last backup.</p>' : ''}
+      <div class="actions">${syncState ? '' : button('import', 'Import data', 'import', 'primary')}${button('export', 'Backup data', 'export')}</div>
       ${wallet.androidSource ? button('original', 'Download original Android JSON', 'export', 'text') : ''}
     </section>`;
 }
@@ -466,12 +710,15 @@ function driveSettings() {
     </section>
     <section class="panel inset dashboard-card">
       <h2>Back up your wallet</h2>
-      <p class="quiet">Save a dated copy of the wallet in this browser.</p>
+      <p class="quiet">Save a dated copy of this browser’s wallet.</p>
+      ${email ? `<label class="check"><input id="drive-auto-backup" type="checkbox"${preferences.autoDriveEmail === email ? ' checked' : ''}${disabled}> Back up changed wallet data automatically</label>
+      <p class="quiet">Uploads an unencrypted copy to this Drive account at most once a day while Jvy is open and Drive is connected.</p>` : ''}
       <div role="status" class="drive-status">${driveWorking ? `<progress aria-label="${safe(driveWorking)}"></progress><span>${safe(driveWorking)}</span>` :
-        saved ? 'Last verified upload · ' + safe(date(saved.at)) : 'No verified Drive backup in this session.'}</div>
-      ${driveError ? `<p role="alert" class="error">${safe(driveError)}</p>` : ''}
+        saved ? 'Last verified upload · ' + safe(date(saved.at)) : 'No verified Drive backup for this connection.'}</div>
+      ${driveError ? `<p role="alert" class="error">${safe(driveError)} You can still download a backup file below.</p>` : ''}
+      ${!email && preferences.autoDriveEmail ? '<p class="quiet">Reconnect the same Drive account to resume automatic backup.</p>' : ''}
       <div class="actions">${email ? driveButton('drive-upload-confirm', 'Back up to Drive', 'primary') : ''}
-        ${driveButton('export', 'Save backup file')}${saved ? `<a class="text button-link" href="https://drive.google.com/open?id=${encodeURIComponent(saved.id)}" target="_blank" rel="noopener noreferrer">Open last backup in Drive</a>` : ''}</div>
+        ${button('export', 'Download backup', 'export')}${saved ? `<a class="text button-link" href="https://drive.google.com/open?id=${encodeURIComponent(saved.id)}" target="_blank" rel="noopener noreferrer">Open last backup in Drive</a>` : ''}</div>
     </section>
     <section class="panel inset dashboard-card">
       <h2>Restore a backup</h2><p class="quiet">Review a backup before replacing this browser’s wallet.</p>
@@ -500,12 +747,14 @@ async function runDrive(message, operation, focusAction) {
 }
 
 function reviewImport(preview, filename) {
+  if (syncState) throw new Error('Open backups in a separate browser profile while this wallet is linked.');
   dialog('Review backup', `<div class="record-body"><p>${safe(filename)}</p><dl>
     <dt>Accounts</dt><dd>${preview.accounts.length}</dd>
     <dt>Transactions</dt><dd>${preview.transactions.length}</dd>
     <dt>Need review</dt><dd>${preview.transactions.filter(row => row.needsReview).length}</dd>
-    </dl>${wallet.accounts.length || wallet.claims.length ? '<p>This replaces this browser’s wallet. Save a backup first if you want to keep it.</p>' : ''}
-    <button type="button" class="primary" data-action="confirm-import">Open backup</button></div>`);
+    </dl>${hasWalletData(wallet) ? '<p>This replaces this browser’s wallet.</p>' : ''}
+    <div class="actions"><button type="button" class="primary" data-action="confirm-import">Open backup</button>
+    ${hasWalletData(wallet) ? button('backup-before-restore', 'Download current wallet', 'export') : ''}</div></div>`);
   pendingImport = preview;
 }
 
@@ -538,6 +787,7 @@ function render() {
     categories: () => `${heading('Categories')}<div class="snapshot-list">${wallet.categories.map(item => snapshotCard(item.name, '')).join('') || '<p class="quiet">No categories yet.</p>'}</div>`,
   };
   screen.innerHTML = pages[route] ? pages[route]() : snapshots(route);
+  if (route === 'overview') screen.querySelector('header')?.insertAdjacentHTML('afterend', backupReminder());
   screen.setAttribute('aria-busy', 'false');
   status.classList.toggle('above-fab', Boolean(screen.querySelector('.fab')));
   if (route === 'overview') {
@@ -671,7 +921,7 @@ function openRecord(id) {
     </dl>${row.description ? `<p class="record-note">${safe(row.description)}</p>` : ''}
     ${row.local ? `<div class="actions">
        <button type="button" class="secondary" data-action="edit" data-id="${safe(id)}">Edit</button>
-       <button type="button" class="text danger" data-action="delete-review" data-id="${safe(id)}">Delete</button>
+       ${syncState && !syncState.webOwned ? '' : `<button type="button" class="text danger" data-action="delete-review" data-id="${safe(id)}">Delete</button>`}
     </div>` : '<p class="quiet">Imported record</p>'}
   </div>`);
 }
@@ -684,6 +934,7 @@ async function persist(candidate, message) {
     walletRevision = await saveWallet(candidate, walletRevision);
     setWallet(candidate);
     if (pendingImport) {
+      updatePreferences({ fileBackup: { stamp: walletStamp, at: Date.now() }, backupSnoozeUntil: 0 });
       search = '';
       filter = 'all';
       activityAccount = activityStart = activityEnd = activityCategory = '';
@@ -723,12 +974,50 @@ document.addEventListener('click', event => {
   if (event.target.closest('#skip')) { event.preventDefault(); screen.focus(); return; }
   if (!target || busy || !available || (driveWorking && target.dataset.action?.startsWith('drive-'))) return;
   const { action, id } = target.dataset;
+  if (action === 'sync-setup' && !syncState) {
+    if (!wallet.currency || !wallet.accounts.length) {
+      report('Add your first account before enabling sync.', true);
+      return;
+    }
+    dialog('Set up sync', `<form data-form="sync-setup">
+      <p>This browser will manage your linked devices. You can keep using the wallet offline.</p>
+      <label>Device name <input name="name" required maxlength="80" value="My web wallet"></label>
+      <label>Wallet setup code <input name="code" type="password" required maxlength="43" autocomplete="off"></label>
+      <button class="primary" type="submit">Enable sync</button></form>`);
+  }
+  if (syncState?.owner && !syncStopped && ['sync-manage', 'sync-revoke', 'sync-invite'].includes(action)) {
+    void manageBrowserLinks(action, id);
+  }
+  if (action === 'sync-link') {
+    if (wallet.accounts.length || wallet.transactions.length || wallet.categories.length) {
+      report('Link from an empty browser profile to keep this wallet intact.', true);
+      return;
+    }
+    dialog('Link browser', `<form data-form="sync-link">
+      <label>Device name <input name="name" required maxlength="80" value="Web browser"></label>
+      <label>Link code <input name="code" type="password" required maxlength="2048" autocomplete="off"></label>
+      <button class="primary" type="submit">Link to wallet</button></form>`);
+  }
+  if (action === 'sync-now') void syncBrowser();
+  if (action === 'sync-resolve') openSyncConflicts();
+  if (action === 'sync-unlink' && syncStopped) {
+    busy = true;
+    void saveWallet(wallet, walletRevision, null).then(revision => {
+      walletRevision = revision;
+      syncState = undefined;
+      syncStopped = false;
+      syncMessage = '';
+    }).catch(() => report('Reload this tab before clearing the link.', true)).finally(() => { busy = false; render(); });
+  }
   if (action === 'drive-connect') {
     if (!driveReady) void runDrive('Loading Google sign-in…', async () => {
       await prepareDrive();
       driveReady = true;
     }, 'drive-connect');
-    else void runDrive('Connecting to Google Drive…', connectDrive, 'drive-upload-confirm');
+    else void runDrive('Connecting to Google Drive…', async () => {
+      await connectDrive();
+      autoBackupFailed = false;
+    }, 'drive-upload-confirm').then(maybeAutoBackup);
   }
   if (action === 'drive-disconnect' && !driveWorking) {
     closeDriveSession();
@@ -746,11 +1035,8 @@ document.addEventListener('click', event => {
   if (action === 'drive-upload') {
     editor.close();
     void runDrive('Uploading and verifying your backup…', async () => {
-      const email = driveAccount();
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const saved = await uploadWebBackup(JSON.stringify(wallet), `Jvy_Web_Backup_${stamp}.json`, limit);
-      updatePreferences({ driveBackup: { id: saved.id, at: Date.now(), email } });
-      driveFiles = null;
+      await uploadCurrentBackup();
+      autoBackupFailed = false;
     }, 'drive-upload-confirm');
   }
   if (action === 'drive-list') void runDrive('Finding backups…', async () => { driveFiles = await listDriveBackups(); }, 'drive-list');
@@ -761,7 +1047,7 @@ document.addEventListener('click', event => {
       if (route === 'drive' && !editor.open) reviewImport(readWalletFile(bytes), file.name);
     }, 'drive-list');
   }
-  if (action === 'account') openAccount();
+  if (action === 'account' && (!syncState || syncState.base)) openAccount();
   if (action === 'edit-account') openAccount(account(detail));
   if (action === 'activity' || action === 'settings') navigate(action);
   if (action === 'account-history') {
@@ -847,22 +1133,49 @@ document.addEventListener('click', event => {
     event.preventDefault();
     history.back();
   }
-  if (action === 'add') openTransaction();
+  if (action === 'add' && (!syncState || syncState.base)) openTransaction();
   if (action === 'record') openRecord(id);
   if (action === 'edit') openTransaction(wallet.transactions.find(row => row.id === id && row.local));
-  if (action === 'delete-review') dialog('Delete transaction?', `<div class="record-body"><p>This removes the transaction from this browser.</p>
+  if (action === 'delete-review' && (!syncState || syncState.webOwned)) dialog('Delete transaction?', `<div class="record-body"><p>This removes the transaction from this browser.</p>
     <button type="button" class="primary" data-action="delete" data-id="${safe(id)}">Delete transaction</button></div>`);
-  if (action === 'delete') void persist({ ...wallet, transactions: wallet.transactions.filter(row => row.id !== id || !row.local) }, 'Transaction deleted.');
+  if (action === 'delete' && (!syncState || syncState.webOwned)) void persist({ ...wallet, transactions: wallet.transactions.filter(row => row.id !== id || !row.local) }, 'Transaction deleted.');
   if (action === 'close') editor.close();
   if (action === 'more') { shown += 60; listActivity(); }
-  if (action === 'import') input.click();
+  if (action === 'import' && !syncState) input.click();
   if (action === 'confirm-import' && pendingImport) void persist(pendingImport, 'Backup opened.');
-  if (action === 'export') download(JSON.stringify(wallet), `JvyWebBackup_${new Date().toISOString().slice(0, 10)}.json`);
+  if (action === 'export') startWalletDownload();
+  if (action === 'backup-before-restore' && pendingImport && downloadWalletFile()) {
+    const hint = document.createElement('p');
+    hint.className = 'quiet';
+    hint.setAttribute('role', 'status');
+    hint.textContent = 'Check that the current wallet finished downloading before you open the backup.';
+    if (!target.parentElement.nextElementSibling) target.parentElement.after(hint);
+  }
+  if (action === 'backup-download-confirm' && pendingBackupStamp) {
+    updatePreferences({ fileBackup: { stamp: pendingBackupStamp, at: Date.now() } });
+    editor.close();
+    render();
+    report('Backup marked as saved.');
+  }
+  if (action === 'backup-snooze') {
+    updatePreferences({ backupSnoozeUntil: Date.now() + backupDay });
+    render();
+  }
+  if (action === 'backup-protect') void navigator.storage.persist().then(granted => {
+    storageStatus = granted ? 'Browser protection is enabled. Clearing site data can still erase the wallet.' :
+      'This browser didn’t grant extra storage protection. Keep a backup file outside the browser.';
+    if (route === 'settings') render();
+  }).catch(() => { report('Storage protection is unavailable. You can still download a backup.', true); });
   if (action === 'original' && wallet.androidSource) download(wallet.androidSource, 'JvyWallet_Backup.json');
 });
 
 editor.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-editor.addEventListener('close', () => { if (!editor.open) pendingImport = null; });
+editor.addEventListener('close', () => {
+  if (!editor.open) {
+    pendingImport = null;
+    pendingBackupStamp = undefined;
+  }
+});
 
 input.addEventListener('change', async () => {
   const file = input.files[0];
@@ -884,6 +1197,12 @@ document.addEventListener('input', event => {
 document.addEventListener('change', event => {
   const field = event.target;
   if (field.id === 'chart-currency') { chartCurrency = field.value; render(); screen.querySelector('#chart-currency')?.focus(); }
+  if (field.id === 'backup-exit-prompt') updatePreferences({ backupExitPrompt: field.checked });
+  if (field.id === 'drive-auto-backup' && driveAccount()) {
+    updatePreferences({ autoDriveEmail: field.checked ? driveAccount() : null });
+    autoBackupFailed = false;
+    if (field.checked) void maybeAutoBackup();
+  }
   if (field.id === 'theme') updatePreferences({ theme: field.value });
   if (field.id === 'hide-balances') updatePreferences({ hideAmounts: field.checked });
   if (field.name === 'kind' && field.form?.dataset.form === 'transaction') syncTransferFields(field.form);
@@ -935,6 +1254,41 @@ document.addEventListener('submit', async event => {
   const data = new FormData(form);
   try {
     const kind = form.dataset.form;
+    if (kind === 'sync-setup') {
+      if (syncState || !wallet.currency || !wallet.accounts.length) throw new Error('Add your first account before enabling sync.');
+      const base = webLedger(wallet, { currency: wallet.currency, accounts: [], categories: [], transactions: [] }, true);
+      // Validate the initial projection before consuming the setup code.
+      const updated = walletWithLedger(wallet, base, true);
+      busy = true;
+      try {
+        const credentials = { ...await registerBrowser(data.get('code'), data.get('name')), base };
+        walletRevision = await saveWallet(updated, walletRevision, credentials);
+        setWallet(updated);
+        syncState = credentials;
+        syncMessage = 'Sync enabled. Preparing the first upload.';
+        editor.close();
+        render();
+      } finally { busy = false; }
+      void syncBrowser();
+      return;
+    }
+    if (kind === 'sync-link') {
+      if (syncState || wallet.accounts.length || wallet.transactions.length || wallet.categories.length) {
+        throw new Error('Link from an empty browser profile.');
+      }
+      busy = true;
+      try {
+        const credentials = await linkBrowser(data.get('code'), data.get('name'));
+        walletRevision = await saveWallet(wallet, walletRevision, credentials);
+        syncState = credentials;
+        syncMessage = 'Linked. Waiting for the initial wallet.';
+        editor.close();
+        render();
+      } finally { busy = false; }
+      void syncBrowser();
+      return;
+    }
+    if (kind === 'sync-resolve') { await syncBrowser(Object.fromEntries(data)); return; }
     if (kind === 'claim-filters') {
       claimPayer = data.get('payer');
       claimCategory = data.get('category');
@@ -1017,8 +1371,14 @@ document.addEventListener('submit', async event => {
       const to = type === 'TRANSFER' ? account(data.get('destination')) : null;
       const amount = positiveAmount(data.get('amount'));
       if (!from || (type === 'TRANSFER' && (!to || to.id === from.id))) throw new Error('Choose two different accounts for a transfer.');
+      if (syncState && !syncState.webOwned && old && (old.type !== type || old.accountId !== from.id || old.toAccountId !== (to?.id ?? null))) {
+        throw new Error('Change the accounts or transaction type on Android.');
+      }
       const received = data.get('received')?.trim();
       const toAmount = to ? !received && from.currency === to.currency ? amount : positiveAmount(received) : null;
+      if (syncState && !syncState.webOwned && [amount, toAmount].some(value => value != null && minor(value) !== minor(Number(value)))) {
+        throw new Error('Use an amount Android can store without losing precision.');
+      }
       const dateTime = Date.parse(data.get('date'));
       if (!Number.isFinite(dateTime)) throw new Error('Enter a valid date and time.');
       if (!data.get('title').trim()) throw new Error('Enter a title.');
@@ -1063,6 +1423,8 @@ window.addEventListener('hashchange', () => {
 try {
   const saved = await loadWallet();
   walletRevision = saved.revision;
+  walletStamp = saved.stamp;
+  syncState = saved.sync;
   setWallet(saved.wallet ? normalizeWallet(saved.wallet) : blankWallet());
   render();
   if (import.meta.env.PROD && location.protocol !== 'file:' && 'serviceWorker' in navigator) {
@@ -1071,5 +1433,35 @@ try {
 } catch {
   available = false;
   screen.setAttribute('aria-busy', 'false');
-  screen.innerHTML = '<h1>Storage unavailable</h1><p>Try opening Jvy in a regular Safari tab with browser storage enabled.</p>';
+  screen.innerHTML = '<h1>Storage unavailable</h1><p>Allow site storage for Jvy and reopen it in a regular browser tab. Your backup file can be opened once storage is available.</p>';
 }
+
+if (syncAvailable) {
+  setInterval(() => void syncBrowser(), 12000);
+  window.addEventListener('online', () => void syncBrowser());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void syncBrowser(); });
+  void syncBrowser();
+}
+
+window.addEventListener('storage', event => {
+  if (event.key !== preferenceKey || !event.newValue) return;
+  try {
+    const next = JSON.parse(event.newValue);
+    preferences = { ...preferences, driveBackup: next.driveBackup, fileBackup: next.fileBackup,
+      backupSnoozeUntil: next.backupSnoozeUntil, backupExitPrompt: next.backupExitPrompt, autoDriveEmail: next.autoDriveEmail };
+    refreshExitGuard();
+    if (!editor.open && !busy && ['overview', 'settings', 'drive'].includes(route)) render();
+  } catch { /* browser preferences may have been cleared */ }
+});
+window.addEventListener('online', () => void maybeAutoBackup());
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    refreshExitGuard();
+    if (route === 'overview' && !editor.open && !busy) render();
+    void maybeAutoBackup();
+  }
+});
+setInterval(() => {
+  refreshExitGuard();
+  void maybeAutoBackup();
+}, 60_000);

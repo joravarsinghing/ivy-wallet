@@ -1,0 +1,54 @@
+import { once } from 'node:events';
+import { randomBytes } from 'node:crypto';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRelay } from './server.mjs';
+
+test('pairs once, isolates wallets, enforces revisions and revocation', async () => {
+  const registrationKey = randomBytes(32).toString('base64url');
+  let now = 100;
+  const relay = createRelay(':memory:', { registrationKey, origin: 'https://wallet.example', now: () => now });
+  relay.listen(0, '127.0.0.1');
+  await once(relay, 'listening');
+  const base = `http://127.0.0.1:${relay.address().port}/v1/`;
+  async function call(path, { body, method = body ? 'POST' : 'GET', secret, origin } = {}) {
+    const response = await fetch(base + path, { method, body: body && JSON.stringify(body),
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(secret ? { Authorization: 'Bearer ' + secret } : {}), ...(origin ? { Origin: origin } : {}) } });
+    return { status: response.status, data: await response.json() };
+  }
+  try {
+    assert.equal((await call('wallet', { body: { name: 'Phone' } })).status, 403);
+    const owner = (await call('wallet', { body: { name: 'Phone' }, secret: registrationKey })).data;
+    assert.equal((await call('enrollment', { method: 'POST', secret: owner.secret })).status, 403);
+    const enrollment = (await call('enrollment', { method: 'POST', secret: registrationKey })).data;
+    const registerBrowser = () => call('wallet', { body: { name: 'Other browser' }, secret: enrollment.code });
+    const registrations = await Promise.all([registerBrowser(), registerBrowser()]);
+    assert.deepEqual(registrations.map(item => item.status).sort(), [200, 403]);
+    const other = registrations.find(item => item.status === 200).data;
+    const expiredEnrollment = (await call('enrollment', { method: 'POST', secret: registrationKey })).data;
+    now += 86_400_000;
+    assert.equal((await call('wallet', { body: { name: 'Late browser' }, secret: expiredEnrollment.code })).status, 403);
+    const invitation = () => call('invite', { method: 'POST', secret: owner.secret });
+    const expired = (await invitation()).data;
+    now += 301_000;
+    assert.equal((await call('link', { body: { code: expired.code, name: 'Browser' } })).status, 404);
+    const code = (await invitation()).data.code;
+    const body = { code, name: 'Browser' };
+    const attempts = await Promise.all([call('link', { body }), call('link', { body })]);
+    assert.deepEqual(attempts.map(item => item.status).sort(), [200, 404]);
+    const linked = attempts.find(item => item.status === 200).data;
+    assert.equal(linked.wallet, owner.wallet);
+    assert.equal((await call('devices', { secret: linked.secret })).status, 403);
+    const write = secret => call('snapshot', { secret, method: 'PUT', body: { revision: 0, ciphertext: 'a'.repeat(50) } });
+    assert.deepEqual((await Promise.all([write(owner.secret), write(linked.secret)])).map(item => item.status).sort(),
+      [200, 409]);
+    assert.equal((await call('snapshot', { secret: linked.secret })).data.revision, 1);
+    assert.equal((await call('snapshot', { secret: other.secret })).data.revision, 0);
+    assert.equal((await call('snapshot', { secret: linked.secret, origin: 'https://different.example' })).status, 403);
+    assert.equal((await call('devices/' + linked.id, { method: 'DELETE', secret: owner.secret })).status, 200);
+    assert.equal((await call('snapshot', { secret: linked.secret })).status, 401);
+  } finally {
+    await new Promise(resolve => relay.close(resolve));
+  }
+});

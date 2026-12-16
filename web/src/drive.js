@@ -19,7 +19,7 @@ function loadGoogle() {
     function fail() {
       clearTimeout(timeout);
       script.remove();
-      reject(new Error('Couldn’t load Google sign-in. Check your connection and try again.'));
+      reject(new Error('Couldn’t load Google sign-in. Your connection or privacy settings may be blocking it.'));
     }
     script.onload = () => {
       clearTimeout(timeout);
@@ -65,13 +65,27 @@ export function prepareDrive() {
 export async function connectDrive() {
   if (!driveAvailable || !window.google?.accounts?.oauth2) throw new Error('Google sign-in is still loading. Try again.');
   const result = await new Promise((resolve, reject) => {
-    const fail = () => reject(new Error('Google sign-in did not finish. If it was blocked, allow pop-ups and try again.'));
-    const client = window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId, scope: driveScope,
-      callback: response => response.error ? fail() : resolve(response),
-      error_callback: fail,
-    });
-    client.requestAccessToken({ prompt: 'select_account' });
+    const timeout = setTimeout(() => fail(), 60_000);
+    function fail(message = 'Google sign-in did not finish. Try connecting again.') {
+      clearTimeout(timeout);
+      reject(new Error(message));
+    }
+    try {
+      const client = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId, scope: driveScope,
+        callback: response => {
+          clearTimeout(timeout);
+          if (response.error) fail('Google Drive access was cancelled or declined.');
+          else resolve(response);
+        },
+        error_callback: error => fail(error?.type === 'popup_failed_to_open' ?
+          'The browser blocked the Google sign-in window. Allow pop-ups for Jvy to connect.' :
+          'Google sign-in did not finish. Try connecting again.'),
+      });
+      client.requestAccessToken({ prompt: 'select_account' });
+    } catch {
+      fail();
+    }
   });
   if (!result.access_token || !result.scope?.split(' ').includes(driveScope)) {
     throw new Error('Drive access was not granted. Connect again to allow backups.');

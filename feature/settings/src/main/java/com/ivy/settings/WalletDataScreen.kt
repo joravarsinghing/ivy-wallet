@@ -43,6 +43,7 @@ fun WalletDataScreen(screen: WalletDataScreen) {
         showDrive = showDrive,
         importOptions = { busy ->
             if (!screen.restoreOnly) {
+                WalletSyncCard(vm.walletSync)
                 WalletDataCard(
                     title = stringResource(com.ivy.ui.R.string.import_data),
                     description = stringResource(R.string.wallet_data_import_help),

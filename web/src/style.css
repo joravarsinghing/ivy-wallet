@@ -213,3 +213,5 @@ button,a,input,select,textarea{touch-action:manipulation}
 .drive-status{font-size:.875rem;color:var(--muted)}
 .drive-status progress{width:100%;accent-color:var(--accent)}
 .drive-files button{text-align:start;overflow-wrap:anywhere;justify-content:flex-start}
+
+.backup-reminder{margin-block-end:var(--gap)}

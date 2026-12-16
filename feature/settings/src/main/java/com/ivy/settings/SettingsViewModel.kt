@@ -64,6 +64,7 @@ class SettingsViewModel @Inject constructor(
     private val sharedPrefs: SharedPrefs,
     private val backupDataUseCase: BackupDataUseCase,
     private val driveWalletBackupReview: DriveWalletBackupReview,
+    internal val walletSync: com.ivy.data.sync.WalletSync,
     private val startDayOfMonthAct: StartDayOfMonthAct,
     private val updateStartDayOfMonthAct: UpdateStartDayOfMonthAct,
     private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,

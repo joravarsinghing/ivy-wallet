@@ -32,7 +32,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import com.google.android.play.core.review.ReviewManagerFactory
 import com.ivy.IvyNavGraph
 import com.ivy.base.legacy.Theme
@@ -86,6 +90,9 @@ class RootActivity : AppCompatActivity(), RootScreen {
 
     @Inject
     lateinit var sharedPrefs: com.ivy.base.legacy.SharedPrefs
+
+    @Inject
+    lateinit var walletSync: com.ivy.data.sync.WalletSync
 
     private lateinit var createFileLauncher: ActivityResultLauncher<String>
     private var onFileCreated: ((fileUri: Uri) -> Unit)? = null
@@ -148,6 +155,14 @@ class RootActivity : AppCompatActivity(), RootScreen {
             }
 
             val appLocked by viewModel.appLocked.collectAsState()
+            LaunchedEffect(appLocked) {
+                if (appLocked == false) this@RootActivity.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    while (isActive) {
+                        walletSync.sync()
+                        delay(12_000)
+                    }
+                }
+            }
             val lockSettings by viewModel.securitySettings.collectAsState()
             LaunchedEffect(lockSettings.enabled) {
                 // Security settings bypass the legacy Settings toggle. Redact an already

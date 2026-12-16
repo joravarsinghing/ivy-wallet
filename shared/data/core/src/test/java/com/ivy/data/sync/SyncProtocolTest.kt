@@ -1,0 +1,48 @@
+package com.ivy.data.sync
+
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import javax.crypto.AEADBadTagException
+
+class SyncProtocolTest {
+    private fun transaction(id: String, amount: Int) = buildJsonObject {
+        put("id", id)
+        put("amount", amount)
+    }
+
+    @Test
+    fun independentEditsAndTombstonesMerge() {
+        val original = transaction("old", 2)
+        val here = transaction("phone", 5)
+        val there = transaction("web", 7)
+        val base = SyncLedger("AED", transactions = listOf(original))
+        val merged = mergeLedger(base, base.copy(transactions = listOf(original, here)),
+            base.copy(transactions = listOf(there)), emptyMap())
+        assertTrue(merged.conflicts.isEmpty())
+        assertEquals(listOf(here, there), merged.ledger.transactions)
+    }
+
+    @Test
+    fun conflictingAmountsRequireSelection() {
+        val base = SyncLedger("AED", transactions = listOf(transaction("entry", 10)))
+        val here = base.copy(transactions = listOf(transaction("entry", 12)))
+        val there = base.copy(transactions = listOf(transaction("entry", 15)))
+        assertEquals(1, mergeLedger(base, here, there, emptyMap()).conflicts.size)
+        assertEquals(there, mergeLedger(base, here, there, mapOf("transactions/entry" to false)).ledger)
+        assertEquals(here, mergeLedger(base, here, there, mapOf("transactions/entry" to true)).ledger)
+    }
+
+    @Test
+    fun authenticatedEncryptionBindsTheWalletAndRevision() {
+        val ledger = SyncLedger("AED", transactions = listOf(transaction("entry", 12)))
+        val key = syncEncode(syncRandom())
+        val encrypted = encryptLedger(ledger, key, "wallet", 5)
+        assertEquals(ledger, decryptLedger(SyncSnapshot(5, encrypted), key, "wallet"))
+        assertThrows(AEADBadTagException::class.java) { decryptLedger(SyncSnapshot(4, encrypted), key, "wallet") }
+        assertThrows(AEADBadTagException::class.java) { decryptLedger(SyncSnapshot(5, encrypted), key, "different") }
+    }
+}

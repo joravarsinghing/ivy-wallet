@@ -5,6 +5,10 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import com.ivy.design.system.JvySpacing
 import androidx.core.app.ActivityOptionsCompat
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
@@ -25,7 +29,7 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
         SettlementKind.REIMBURSEMENT, "Work supplies", "AED", "600", "Dad", emptyList(),
         null, "Company", false, "For the team workshop.", emptySet(), null,
     ).let { record ->
-        record.copy(submitted = true, balances = record.balances.mapIndexed { i, balance ->
+        record.copy(submitted = true, expenseDate = "2026-12-14", balances = record.balances.mapIndexed { i, balance ->
             if (i == 0) balance.copy(payments = listOf(SettlementPayment(60_000))) else balance
         })
     }
@@ -71,6 +75,12 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
                 SettlementList(listOf(claim, bill), context, false, {}, null, {}, false, {}, {},
                     onExport = { _, _, _ -> }, workspace = SettlementWorkspace.REIMBURSEMENTS)
             }
+        }
+    }
+
+    @Test fun claimCardWithAttachments() = render {
+        Box(Modifier.padding(JvySpacing.PageGutter)) {
+            SettlementHistoryCard(claim, context, ClaimCardInfo(null, 2)) {}
         }
     }
 

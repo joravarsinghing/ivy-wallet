@@ -78,6 +78,10 @@ class ReceiptStore @Inject constructor(@ApplicationContext context: Context) {
         lock.withLock { files(claimId).map { ClaimReceipt(it.name.substringBefore("--"), it.name.substringAfter("--")) } }
     }
 
+    suspend fun count(claimId: String): Int = withContext(Dispatchers.IO) {
+        lock.withLock { files(claimId).size }
+    }
+
     suspend fun copy(claimId: String, receipt: ClaimReceipt, output: OutputStream): Unit = withContext(Dispatchers.IO) {
         lock.withLock { file(claimId, receipt).inputStream().use { it.copyTo(output) } }
     }

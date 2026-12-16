@@ -144,6 +144,16 @@ internal class SettlementsViewModel @Inject constructor(
 
     suspend fun listReceipts(id: String) = receipts.list(id)
 
+    suspend fun claimCardInfo(record: Settlement): ClaimCardInfo =
+        ClaimCardInfo(linkedClaimExpenseDate(record), receipts.count(record.id))
+
+    suspend fun linkedClaimExpenseDate(record: Settlement): java.time.LocalDate? {
+        if (record.kind != SettlementKind.REIMBURSEMENT || record.expenseDate != null) return null
+        val id = record.transactionId?.let(UUID::fromString) ?: return null
+        return transactions.findById(id)?.takeIf { !it.isDeleted && it.type == TransactionType.EXPENSE }
+            ?.dateTime?.atZone(java.time.ZoneId.systemDefault())?.toLocalDate()
+    }
+
     fun addReceipts(record: Settlement, uris: List<Uri>) = run("Couldn’t attach these files. Choose PDFs or supported images up to 15 MB each, with up to 20 files per claim.") {
         check(record.kind == SettlementKind.REIMBURSEMENT && repository.read().any { it.id == record.id })
         receipts.add(record.id, uris)

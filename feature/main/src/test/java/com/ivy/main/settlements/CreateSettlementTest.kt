@@ -13,6 +13,19 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class CreateSettlementTest {
+    @Test
+    fun claimUsesItsExpenseDateAndFallsBackToTheLinkedExpenseForOlderRecords() {
+        val claim = createSettlement(SettlementKind.REIMBURSEMENT, "Lunch", "AED", "25.80", null,
+            emptyList(), null, "Company", false, "", emptySet(), null)
+        val expenseDate = java.time.LocalDate.of(2026, 12, 14)
+        val otherDate = expenseDate.plusDays(1)
+        val recorded = claim.copy(createdAt = java.time.Instant.parse("2026-12-15T12:00:00Z").toEpochMilli(),
+            expenseDate = expenseDate.toString())
+        assertEquals(expenseDate, recorded.reimbursementExpenseDate(otherDate))
+        assertEquals(expenseDate, recorded.copy(expenseDate = null).reimbursementExpenseDate(expenseDate))
+        assertNull(recorded.copy(expenseDate = null).reimbursementExpenseDate(null))
+    }
+
     @Test fun equalSplitConservesEveryFil() {
         val bill = createSettlement(SettlementKind.SHARED_BILL, "Dinner", "AED", "100.00", null,
             listOf("Maya", "Omar"), null, "", false, "", emptySet(), null)

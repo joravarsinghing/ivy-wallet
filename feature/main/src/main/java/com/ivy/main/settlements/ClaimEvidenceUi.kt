@@ -70,9 +70,10 @@ internal fun ClaimEvidence(
     record: Settlement,
     vm: SettlementsViewModel,
 ) {
-    val receipts by produceState(emptyList<ClaimReceipt>(), record.id, vm.receiptRevision) {
+    val loadedReceipts by produceState<List<ClaimReceipt>?>(null, record.id, vm.receiptRevision) {
         value = vm.listReceipts(record.id)
     }
+    val receipts = loadedReceipts.orEmpty()
     var downloadId by rememberSaveable(record.id) { mutableStateOf<String?>(null) }
     var removingId by rememberSaveable(record.id) { mutableStateOf<String?>(null) }
     var renamingId by rememberSaveable(record.id) { mutableStateOf<String?>(null) }
@@ -93,6 +94,7 @@ internal fun ClaimEvidence(
                 Icon(Icons.Outlined.AttachFile, null, tint = MaterialTheme.colorScheme.primary)
                 Text("Receipt attachments", style = MaterialTheme.typography.titleMedium)
             }
+            loadedReceipts?.let { ClaimAttachmentCount(it.size) }
             Text("Attach PDFs or images. Export a ZIP to keep copies for another phone.",
                 style = JvyTypography.Supporting)
             JvyOutlinedButton({ pick.launch(arrayOf("application/pdf", "image/*")) }, enabled = !vm.busy) { Text("Attach files") }

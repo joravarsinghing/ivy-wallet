@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.ReceiptLong
@@ -30,6 +31,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.ivy.main.R
+import java.time.LocalDate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -200,22 +205,28 @@ fun SettlementsScreen(route: SettlementsScreen) {
                     }
                 },
             )
-            selected != null -> SettlementDetails(
-                selected, context, vm.busy, vm.error, vm::clearError, vm::submit, vm::search,
-                onPay = { index, payment, account, done -> vm.pay(selected, index, payment, account, done) },
-                onSchedule = { index, date -> vm.schedule(selected, index, date) },
-                onDelete = { vm.delete(selected) { selectedId = null } },
-                onEditDetails = { details, done -> vm.editDetails(selected, details, done) },
-                evidence = if (selected.kind == SettlementKind.REIMBURSEMENT) {
-                    { ClaimEvidence(selected, vm) }
-                } else null,
-                onEditStructure = { vm.clearError(); editingStructure = true },
-                onRemovePayment = { balance, payment, done -> vm.removePayment(selected, balance, payment, done) },
-                onOpenTransaction = { id ->
-                    val type = if (id == selected.transactionId) TransactionType.EXPENSE else TransactionType.INCOME
-                    nav.navigateTo(EditTransactionScreen(UUID.fromString(id), type))
-                },
-            )
+            selected != null -> {
+                val linkedExpenseDate by produceState<LocalDate?>(null, selected) {
+                    value = vm.linkedClaimExpenseDate(selected)
+                }
+                SettlementDetails(
+                    selected, context, vm.busy, vm.error, vm::clearError, vm::submit, vm::search,
+                    onPay = { index, payment, account, done -> vm.pay(selected, index, payment, account, done) },
+                    onSchedule = { index, date -> vm.schedule(selected, index, date) },
+                    onDelete = { vm.delete(selected) { selectedId = null } },
+                    onEditDetails = { details, done -> vm.editDetails(selected, details, done) },
+                    evidence = if (selected.kind == SettlementKind.REIMBURSEMENT) {
+                        { ClaimEvidence(selected, vm) }
+                    } else null,
+                    onEditStructure = { vm.clearError(); editingStructure = true },
+                    onRemovePayment = { balance, payment, done -> vm.removePayment(selected, balance, payment, done) },
+                    onOpenTransaction = { id ->
+                        val type = if (id == selected.transactionId) TransactionType.EXPENSE else TransactionType.INCOME
+                        nav.navigateTo(EditTransactionScreen(UUID.fromString(id), type))
+                    },
+                    linkedExpenseDate = linkedExpenseDate,
+                )
+            }
             else -> {
                 val all = records.orEmpty()
                 listState.SaveableStateProvider("settlement-list") {
@@ -232,6 +243,8 @@ fun SettlementsScreen(route: SettlementsScreen) {
                         onExport = vm::exportClaims,
                         exportError = vm.error,
                         workspace = workspace,
+                        claimInfoRevision = vm.receiptRevision,
+                        loadClaimInfo = vm::claimCardInfo,
                     )
                 }
             }
@@ -256,6 +269,8 @@ internal fun SettlementList(
     onExport: ((List<String>, ClaimExportFormat, android.net.Uri) -> Unit)? = null,
     exportError: String? = null,
     workspace: SettlementWorkspace? = null,
+    claimInfoRevision: Int = 0,
+    loadClaimInfo: (suspend (Settlement) -> ClaimCardInfo)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedWorkspace by rememberSaveable {
@@ -404,7 +419,10 @@ internal fun SettlementList(
                     Text(payer, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 }
                 items(entries, key = { it.id }) { record ->
-                    SettlementHistoryCard(record, context) { onSelect(record.id) }
+                    val info by produceState<ClaimCardInfo?>(null, record, claimInfoRevision) {
+                        if (claim) value = loadClaimInfo?.invoke(record)
+                    }
+                    SettlementHistoryCard(record, context, info) { onSelect(record.id) }
                 }
             }
         }
@@ -434,8 +452,14 @@ private fun WorkspaceChip(selected: Boolean, label: String, onClick: () -> Unit,
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SettlementHistoryCard(record: Settlement, context: SettlementContext, onOpen: () -> Unit) {
+internal fun SettlementHistoryCard(
+    record: Settlement,
+    context: SettlementContext,
+    claimInfo: ClaimCardInfo?,
+    onOpen: () -> Unit,
+) {
     val claim = record.kind == SettlementKind.REIMBURSEMENT
     val personalBalances = record.balances.filter { it.from == null || it.to == null }
     val outgoing = personalBalances.filter { it.from == null }.sumOf { it.outstanding }
@@ -454,8 +478,21 @@ private fun SettlementHistoryCard(record: Settlement, context: SettlementContext
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text(if (claim) "${record.status()} · ${record.historyDate()}"
-                else record.status(), style = JvyTypography.Label, color = MaterialTheme.colorScheme.primary)
+            if (claim) {
+                val expenseDate = record.reimbursementExpenseDate(claimInfo?.linkedExpenseDate)
+                val date = expenseDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                    ?: if (record.transactionId == null || claimInfo != null) {
+                        stringResource(R.string.claim_created_date, record.historyDate())
+                    } else null
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group),
+                    verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
+                    Text(listOfNotNull(record.status(), date).joinToString(" · "),
+                        style = JvyTypography.Label, color = MaterialTheme.colorScheme.primary)
+                    claimInfo?.attachmentCount?.let { ClaimAttachmentCount(it) }
+                }
+            } else {
+                Text(record.status(), style = JvyTypography.Label, color = MaterialTheme.colorScheme.primary)
+            }
             if (incoming > 0) SettlementAmount(if (claim) "Expected back" else "You’re owed", incoming, record, context)
             if (claim && incoming == 0L && record.balances.any { it.from != null && it.to != null && it.outstanding > 0L }) {
                 Text("Reimbursement goes to the person who paid", style = JvyTypography.Supporting)
@@ -801,6 +838,7 @@ internal fun SettlementDetails(
     evidence: (@Composable () -> Unit)? = null,
     onEditStructure: (() -> Unit)? = null,
     onRemovePayment: ((Int, Int, () -> Unit) -> Unit)? = null,
+    linkedExpenseDate: LocalDate? = null,
 ) {
     var index by rememberSaveable { mutableStateOf<Int?>(null) }
     var delete by rememberSaveable { mutableStateOf(false) }
@@ -872,7 +910,9 @@ internal fun SettlementDetails(
                         val recipient = record.balances.first().to ?: "you"
                         Text("Reimbursement from $it to $recipient", style = JvyTypography.Supporting)
                     }
-                    val metadata = listOfNotNull(record.merchant, record.categoryId?.let(context.categories::get), record.expenseDate)
+                    val date = record.reimbursementExpenseDate(linkedExpenseDate)
+                        ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                    val metadata = listOfNotNull(record.merchant, record.categoryId?.let(context.categories::get), date)
                     if (metadata.isNotEmpty()) Text(metadata.joinToString(" · "), style = JvyTypography.Supporting)
                 }
                 if (record.kind == SettlementKind.SHARED_BILL) {
@@ -1204,6 +1244,22 @@ private fun AccountImpactNotice(linked: Boolean) {
 
 private val Settlement.reimbursementPayer: String?
     get() = balances.firstOrNull()?.from.takeIf { kind == SettlementKind.REIMBURSEMENT }
+
+internal data class ClaimCardInfo(val linkedExpenseDate: LocalDate?, val attachmentCount: Int)
+
+internal fun Settlement.reimbursementExpenseDate(linkedExpenseDate: LocalDate?): LocalDate? =
+    expenseDate?.let(LocalDate::parse) ?: linkedExpenseDate
+
+@Composable
+internal fun ClaimAttachmentCount(count: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Tight),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(pluralStringResource(R.plurals.claim_attachment_count, count, count), style = JvyTypography.Label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 
 private fun Settlement.historyDate(): String = java.time.Instant.ofEpochMilli(createdAt)
     .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))

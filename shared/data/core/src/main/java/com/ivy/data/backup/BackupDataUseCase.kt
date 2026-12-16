@@ -283,7 +283,7 @@ class BackupDataUseCase @Inject constructor(
             "The backup contains no accounts, transactions, or settings to import."
         }
         onProgress(0.4)
-        val ivyWalletCompleteData = backupTransactionRunner.run {
+        val ivyWalletCompleteData = backupTransactionRunner.restore {
             val ivyWalletCompleteData = accommodateExistingAccountsAndCategories(originalData)
             ivyWalletCompleteData.wealth?.let(wealthRepository::validate)
             validatePlanningData(ivyWalletCompleteData)

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -20,6 +21,7 @@ import com.ivy.data.settlements.SettlementBalance
 import com.ivy.data.settlements.SettlementKind
 import com.ivy.data.settlements.SettlementPayment
 import com.ivy.data.settlements.SettlementRepository
+import com.ivy.data.sync.SyncCheckpointChunk
 import com.ivy.data.file.FileSystem
 import com.ivy.data.repository.AccountRepository
 import com.ivy.data.repository.CurrencyRepository
@@ -110,6 +112,41 @@ class BackupDataUseCaseAndroidTest {
     }
 
     @Test
+    fun cancellationRollsBackThePulledExpenseAndCheckpointTogether() = runBlocking {
+        val walletAccount = AccountEntity(name = "Test account", currency = "AED", color = 0)
+        db.writeAccountDao.save(walletAccount)
+        db.syncCheckpointDao.insert(listOf(SyncCheckpointChunk(0, byteArrayOf(1))))
+        val expense = TransactionEntity(accountId = walletAccount.id, type = TransactionType.EXPENSE,
+            amount = 12.0, dateTime = Instant.EPOCH)
+        val failure = runCatching {
+            db.withTransaction {
+                db.writeTransactionDao.save(expense)
+                db.syncCheckpointDao.clear()
+                db.syncCheckpointDao.insert(listOf(SyncCheckpointChunk(0, byteArrayOf(2))))
+                throw kotlinx.coroutines.CancellationException("Simulate an interrupted sync transaction")
+            }
+        }.exceptionOrNull()
+        check(failure is kotlinx.coroutines.CancellationException)
+        check(db.transactionDao.findById(expense.id) == null)
+        check(db.syncCheckpointDao.read().single().contentEquals(byteArrayOf(1)))
+    }
+
+    @Test
+    fun backupWithNoSettingsCannotWriteIntoALinkedWallet() = runBlocking {
+        val account = AccountEntity(name = "Import only", currency = "AED", color = 0)
+        val json = KotlinxSerializationModule.provideJson()
+        val backup = json.encodeToString(IvyWalletCompleteData.serializer(), IvyWalletCompleteData(accounts = listOf(account)))
+        db.syncCheckpointDao.insert(listOf(SyncCheckpointChunk(0, byteArrayOf(1))))
+        val failure = runCatching { useCase.importJson(backup) }.exceptionOrNull()
+        check(failure is IllegalStateException && failure.message.orEmpty().contains("linked"))
+        check(db.accountDao.findById(account.id) == null)
+        check(db.syncCheckpointDao.exists())
+        db.syncCheckpointDao.clear()
+        useCase.importJson(backup)
+        check(db.accountDao.findById(account.id) != null)
+    }
+
+    @Test
     fun backup450_150() = runBlocking {
         backupTestCase("450-150")
     }
@@ -117,7 +154,7 @@ class BackupDataUseCaseAndroidTest {
     @Test
     fun planningMetadataSurvivesFreshDatabaseRestore() = runBlocking {
         val fixtureTime = java.time.Instant.ofEpochMilli(1700000000123)
-        val account = com.ivy.data.db.entity.AccountEntity("Savings", "USD", 0)
+        val account = AccountEntity("Savings", "USD", 0)
         val category = com.ivy.data.db.entity.CategoryEntity("Groceries", 0)
         val goal = com.ivy.data.db.entity.GoalEntity("Emergency", com.ivy.data.db.entity.GoalKind.EMERGENCY_FUND, 25000.25, isActive = false, createdAt = fixtureTime)
         val allocation = com.ivy.data.db.entity.GoalAllocationEntity(goal.id, account.id, 1000.75, createdAt = fixtureTime)
@@ -138,7 +175,7 @@ class BackupDataUseCaseAndroidTest {
 
     @Test
     fun previewReadsWithoutWritingAndRestoresTheReviewedPayload() = runBlocking {
-        val account = com.ivy.data.db.entity.AccountEntity("Savings", "USD", 0)
+        val account = AccountEntity("Savings", "USD", 0)
         db.writeAccountDao.save(account)
         val payment = com.ivy.data.db.entity.PlannedPaymentRuleEntity(
             startDate = Instant.parse("2026-11-30T00:00:00Z"), intervalN = null, intervalType = null, oneTime = true,
@@ -266,7 +303,7 @@ class BackupDataUseCaseAndroidTest {
 
     @Test
     fun unsafeArchiveDoesNotTouchLedgerOrSiblingFiles() = runBlocking {
-        val account = com.ivy.data.db.entity.AccountEntity("Savings", "USD", 0)
+        val account = AccountEntity("Savings", "USD", 0)
         db.writeAccountDao.save(account)
         val archive = tempAndroidFile("unsafe-backup", ".zip")
         val sentinel = File.createTempFile("sentinel", ".txt",

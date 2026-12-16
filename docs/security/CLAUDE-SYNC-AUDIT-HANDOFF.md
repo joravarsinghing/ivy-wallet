@@ -48,3 +48,14 @@ node --test sync/server.test.mjs
 ```
 
 Use a temporary relay database, synthetic wallet backups, and test credentials. Follow [APK signing and versioning](../standards/APK-GENERATION.md) for a later signed candidate.
+
+## Follow-up after Claude's audit
+
+Claude's review identified two more release concerns. A restore into a linked Android wallet could join the outgoing sync stream, and a lost upload response could leave either device with an obsolete merge base. The follow-up changes add:
+
+- A Room 135 → 136 migration for an encrypted sync checkpoint. Incoming ledger changes, acknowledgements and queued uploads share a Room transaction. Restores into an actively linked Android wallet are blocked inside the import transaction, even when the backup contains no settings.
+- Browser review for pending records whose references disappeared. A changed expense can be moved to an active account in the same currency. Transfer source and destination can be reviewed separately. A removed category can be cleared. An unchanged legacy transaction already present in the remote snapshot does not block another edit.
+- Durable pending uploads and relay receipts. Retrying a committed upload returns its original revision, even after a different device has advanced the wallet. The clients use that revision and snapshot as their common base.
+- Pilot recovery limits in the deployment guide. Loss of the owner profile still requires a backup and fresh enrollment. Management of surviving credentials on the old wallet remains an operator responsibility.
+
+The follow-up passed Android debug compilation, Android instrumentation test compilation, the focused JVM tests, and the web and relay suites. Browser integration checks held an orphaned expense until reassignment and preserved a newer edit after a lost response and concurrent peer advance. The native migration, rollback and linked-restore instrumentation tests still need execution on Android. A physical in-place upgrade and owner recovery rehearsal remain release checks.

@@ -40,23 +40,27 @@ class WalletSync @Inject internal constructor(
     private val mutex = Mutex()
     private val state = MutableStateFlow(WalletSyncStatus())
     val status = state.asStateFlow()
-    private var settings: SyncSettings? = null
-    private var loaded = false
     private var conflictVersion: Pair<SyncLedger, SyncSnapshot>? = null
 
-    private fun current(): SyncSettings? {
-        if (!loaded) {
-            settings = store.read()
-            loaded = true
-            state.value = state.value.copy(enabled = settings != null)
+    private suspend fun current(): SyncSettings? {
+        val chunks = database.syncCheckpointDao.read()
+        val settings = if (chunks.isEmpty()) null else {
+            val bytes = java.io.ByteArrayOutputStream()
+            chunks.forEach { bytes.write(it) }
+            store.open(bytes.toByteArray())
         }
+        state.value = state.value.copy(enabled = settings != null)
         return settings
     }
 
-    private fun remember(settings: SyncSettings) {
-        store.save(settings)
-        this.settings = settings
-        state.value = state.value.copy(enabled = true)
+    // This runs in the ledger transaction. Keep chunks below Android's CursorWindow limit.
+    private suspend fun checkpoint(settings: SyncSettings) {
+        val encrypted = store.seal(settings)
+        val chunks = (encrypted.indices step 131_072).mapIndexed { index, offset ->
+            SyncCheckpointChunk(index, encrypted.copyOfRange(offset, minOf(offset + 131_072, encrypted.size)))
+        }
+        database.syncCheckpointDao.clear()
+        database.syncCheckpointDao.insert(chunks)
     }
 
     suspend fun register(endpoint: String, registrationKey: String) = action {
@@ -69,7 +73,12 @@ class WalletSync @Inject internal constructor(
         val device = SyncTransport(url, registrationKey).request<SyncDeviceCredential>("POST", "wallet",
             buildJsonObject { put("name", "Android phone") }.toString())
         val config = SyncSettings(url, device, syncEncode(syncRandom()), walletId, 0, local)
-        remember(config)
+        database.withTransaction {
+            check(!database.syncCheckpointDao.exists() && localWalletId() == walletId && readLedger() == local) {
+                "The wallet changed during setup. Review it before enabling sync again."
+            }
+            checkpoint(config)
+        }
         synchronizeLocked()
     }
 
@@ -126,7 +135,7 @@ class WalletSync @Inject internal constructor(
                         else -> "The sync service is unavailable. Your local wallet is still available."
                     }
                     is IllegalArgumentException, is IllegalStateException -> error.message?.takeIf {
-                        it.startsWith("Enter ") || it.startsWith("The wallet currency") ||
+                        it.startsWith("Wallet exceeds") || it.startsWith("Enter ") || it.startsWith("The wallet currency") ||
                             it.startsWith("This sync change") || it.startsWith("Resolve the")
                     } ?: "Couldn’t safely open the synced wallet."
                     else -> "Couldn’t connect to the sync service. Your local wallet is still available."
@@ -141,54 +150,73 @@ class WalletSync @Inject internal constructor(
     private fun transport(settings: SyncSettings) = SyncTransport(settings.endpoint, settings.device.secret)
 
     private suspend fun synchronizeLocked(decisions: Map<String, Boolean> = emptyMap()) {
-        val config = current() ?: return
+        var config = current() ?: return
         require(localWalletId() == config.localWalletId) { "The wallet currency or local wallet changed. Sync is paused." }
         val client = transport(config)
+        config = finishPending(client, config)
         val snapshot = client.request<SyncSnapshot>("GET", "snapshot")
         require(snapshot.revision >= config.revision)
-        if (snapshot.revision == 0L) {
-            check(config.revision == 0L && snapshot.ciphertext == null)
-            val local = database.withTransaction {
-                require(localWalletId() == config.localWalletId)
-                readLedger()
+        val remote = when {
+            snapshot.revision == 0L -> {
+                check(snapshot.ciphertext == null)
+                null
             }
-            val saved = push(client, config, snapshot, local)
-            remember(config.copy(revision = saved.revision, base = local))
-            state.value = state.value.copy(lastSyncedAt = System.currentTimeMillis())
-            return
+            snapshot.revision == config.revision -> config.base
+            else -> canonicalLedger(decryptLedger(snapshot, config.key, config.device.wallet))
         }
-        val remote = if (snapshot.revision == config.revision) config.base
-            else canonicalLedger(decryptLedger(snapshot, config.key, config.device.wallet))
         var changed = false
-        val merged = database.withTransaction {
+        val (merged, next) = database.withTransaction {
             require(localWalletId() == config.localWalletId)
             val local = readLedger()
             val matchingDecisions = if (conflictVersion == (local to snapshot)) decisions else emptyMap()
-            val result = mergeLedger(config.base, local, remote, matchingDecisions)
-            if (result.conflicts.isEmpty() && result.ledger != local) {
+            val result = if (remote == null) LedgerMerge(local, emptyList())
+                else mergeLedger(config.base, local, remote, matchingDecisions)
+            if (result.conflicts.isNotEmpty()) {
+                conflictVersion = local to snapshot
+                return@withTransaction result to config
+            }
+            if (result.ledger != local) {
                 applyLedger(local, result.ledger)
                 changed = true
             }
-            if (result.conflicts.isNotEmpty()) conflictVersion = local to snapshot
-            result
+            val acknowledged = config.copy(revision = snapshot.revision, base = remote ?: config.base)
+            val updated = if (result.ledger == remote) acknowledged else {
+                val operation = syncEncode(syncRandom())
+                val ciphertext = encryptLedger(result.ledger, config.key, config.device.wallet, snapshot.revision + 1)
+                require(ciphertext.length < maxSyncBytes - 256) { "Wallet exceeds the sync size limit." }
+                acknowledged.copy(pending = PendingSyncUpload(SyncSnapshot(snapshot.revision, ciphertext, operation), result.ledger))
+            }
+            if (updated != config) checkpoint(updated)
+            result to updated
         }
         state.value = state.value.copy(conflicts = merged.conflicts)
         if (merged.conflicts.isNotEmpty()) return
         conflictVersion = null
         if (changed) dataObserver.post(DataWriteEvent.AllDataChange)
-        // Once local writes are durable, acknowledge the actual remote revision before attempting a push.
-        if (snapshot.revision != config.revision) remember(config.copy(revision = snapshot.revision, base = remote))
-        if (merged.ledger != remote) {
-            val saved = push(client, config, snapshot, merged.ledger)
-            remember(config.copy(revision = saved.revision, base = merged.ledger))
-        }
-        state.value = state.value.copy(lastSyncedAt = System.currentTimeMillis())
+        val finished = finishPending(client, next)
+        state.value = if (next.pending != null && finished.revision == next.revision) {
+            state.value.copy(message = "The linked wallet changed. Sync will retry.")
+        } else state.value.copy(lastSyncedAt = System.currentTimeMillis())
     }
 
-    private fun push(client: SyncTransport, config: SyncSettings, snapshot: SyncSnapshot, ledger: SyncLedger): SyncSnapshot {
-        val encrypted = encryptLedger(ledger, config.key, config.device.wallet, snapshot.revision + 1)
-        return client.request("PUT", "snapshot", syncJson.encodeToString(SyncSnapshot.serializer(),
-            SyncSnapshot(snapshot.revision, encrypted)))
+    private suspend fun finishPending(client: SyncTransport, config: SyncSettings): SyncSettings {
+        val pending = config.pending ?: return config
+        val updated = try {
+            val saved = client.request<SyncSnapshot>("PUT", "snapshot",
+                syncJson.encodeToString(SyncSnapshot.serializer(), pending.request))
+            check(saved.revision == pending.request.revision + 1)
+            config.copy(revision = saved.revision, base = pending.ledger, pending = null)
+        } catch (error: SyncRequestError) {
+            if (error.status != 409) throw error
+            // The relay checks the operation receipt before the revision. A 409 with a fresh
+            // operation ID means this upload did not commit. Keep the previous common base.
+            config.copy(pending = null)
+        }
+        database.withTransaction {
+            check(database.syncCheckpointDao.exists() && localWalletId() == config.localWalletId)
+            checkpoint(updated)
+        }
+        return updated
     }
 
     private suspend fun localWalletId(): String = checkNotNull(database.settingsDao.findFirstOrNull()?.id).toString()

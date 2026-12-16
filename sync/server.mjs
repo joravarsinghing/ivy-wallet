@@ -47,6 +47,10 @@ export function createRelay(filename, { registrationKey, origin, now = Date.now 
     CREATE TABLE IF NOT EXISTS invites (
       secret TEXT PRIMARY KEY, wallet TEXT NOT NULL REFERENCES wallets(id), expires INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS upload_receipts (
+      device TEXT PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+      operation TEXT NOT NULL, digest TEXT NOT NULL, revision INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS enrollment (secret TEXT PRIMARY KEY, expires INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS devices_wallet ON devices(wallet);
   `);
@@ -164,13 +168,24 @@ export function createRelay(filename, { registrationKey, origin, now = Date.now 
         } else if (method === 'GET' && path === '/v1/snapshot') {
           result = get('SELECT revision, ciphertext FROM wallets WHERE id = ?', device.wallet);
         } else if (method === 'PUT' && path === '/v1/snapshot') {
-          const { revision, ciphertext } = body;
+          const { revision, ciphertext, operationId } = body;
           if (!Number.isSafeInteger(revision) || revision < 0 || typeof ciphertext !== 'string' ||
               ciphertext.length < 39 || !/^[a-zA-Z0-9_-]+$/.test(ciphertext)) throw new HttpError(400, 'Invalid encrypted snapshot.');
+          if (operationId != null && !validToken(operationId)) throw new HttpError(400, 'Invalid upload operation.');
+          const digest = operationId ? hash(revision + ':' + ciphertext) : null;
           result = transaction(() => {
+            if (operationId) {
+              const receipt = get('SELECT operation, digest, revision FROM upload_receipts WHERE device = ?', device.id);
+              if (receipt?.operation === operationId) {
+                if (receipt.digest !== digest) throw new HttpError(422, 'The upload operation contents changed.');
+                return { revision: receipt.revision };
+              }
+            }
             const updated = run('UPDATE wallets SET revision = revision + 1, ciphertext = ? WHERE id = ? AND revision = ?',
               ciphertext, device.wallet, revision);
             if (!updated.changes) throw new HttpError(409, 'Another device changed the wallet.');
+            if (operationId) run('INSERT OR REPLACE INTO upload_receipts VALUES (?, ?, ?, ?)',
+              device.id, operationId, digest, revision + 1);
             return { revision: revision + 1 };
           });
         } else throw new HttpError(404, 'Unknown sync endpoint.');

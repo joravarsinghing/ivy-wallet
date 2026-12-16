@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { blankWallet } from '../src/wallet.js';
 
 globalThis.location = new URL('https://wallet.example');
-const { mergeLedger, walletWithLedger, webLedger } = await import('../src/sync.js');
+const { mergeLedger, missingLedgerReferences, reassignLedgerReferences, walletWithLedger, webLedger } = await import('../src/sync.js');
 
 const account = { id: 'account', name: 'Checking', color: 0, currency: 'AED', orderNum: 0 };
 const purchase = (id, amount) => ({ id, accountId: account.id, title: id, type: 'EXPENSE', amount, dateTime: 1000 });
@@ -53,4 +53,29 @@ test('web-owned wallets keep decimal strings and editable transactions across br
   const other = walletWithLedger(blankWallet(), snapshot, true);
   assert.equal(other.transactions[0].local, true);
   assert.equal(other.transactions[0].amount, precise);
+});
+
+test('orphaned offline entries are held for reassignment, including both transfer legs and categories', () => {
+  const alternate = { ...account, id: 'replacement' };
+  const other = { ...account, id: 'other' };
+  const base = { ...ledger([]), accounts: [account, alternate, other], categories: [{ id: 'removed', name: 'Old', color: 0 }] };
+  const legacy = { ...purchase('legacy', 3), accountId: 'missing' };
+  const old = { ...base, transactions: [legacy] };
+  for (const fields of [['accountId'], ['toAccountId'], ['categoryId']]) {
+    const field = fields[0];
+    const expense = { ...purchase('pending', 12), accountId: field === 'accountId' ? account.id : other.id };
+    if (field === 'toAccountId') Object.assign(expense, { type: 'TRANSFER', toAccountId: account.id, toAmount: 12 });
+    if (field === 'categoryId') expense.categoryId = 'removed';
+    const local = { ...old, transactions: [...old.transactions, expense] };
+    const remote = { ...old, accounts: [alternate, other], categories: [] };
+    const merged = mergeLedger(old, local, remote).ledger;
+    const problems = missingLedgerReferences(merged, remote);
+    assert.deepEqual(problems, [{ row: expense, fields }]);
+    const repaired = reassignLedgerReferences(merged, local, remote, problems, {
+      [`reference/pending/${field}`]: field === 'categoryId' ? 'uncategorized' : alternate.id,
+    });
+    assert.deepEqual(missingLedgerReferences(repaired, remote), []);
+    assert.equal(repaired.transactions.find(row => row.id === expense.id).amount, 12);
+    assert.equal(repaired.transactions.filter(row => row.id === expense.id).length, 1);
+  }
 });

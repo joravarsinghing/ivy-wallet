@@ -1,13 +1,8 @@
 package com.ivy.data.sync
 
-import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.util.AtomicFile
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.Serializable
-import java.io.File
-import java.io.FileNotFoundException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -23,10 +18,13 @@ internal data class SyncSettings(
     val localWalletId: String,
     val revision: Long,
     val base: SyncLedger,
+    val pending: PendingSyncUpload? = null,
 )
 
-internal class SyncSettingsStore @Inject constructor(@ApplicationContext context: Context) {
-    private val file = AtomicFile(File(context.noBackupFilesDir, "wallet-sync-v1"))
+@Serializable
+internal data class PendingSyncUpload(val request: SyncSnapshot, val ledger: SyncLedger)
+
+internal class SyncSettingsStore @Inject constructor() {
     private val alias = "jvy-wallet-sync-v1"
 
     private fun key(): SecretKey {
@@ -39,25 +37,16 @@ internal class SyncSettingsStore @Inject constructor(@ApplicationContext context
             }.generateKey()
     }
 
-    fun read(): SyncSettings? {
-        val bytes = try { file.readFully() } catch (_: FileNotFoundException) { return null }
+    fun open(bytes: ByteArray): SyncSettings {
         require(bytes.size >= 28)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes.copyOf(12)))
         return syncJson.decodeFromString<SyncSettings>(cipher.doFinal(bytes, 12, bytes.size - 12).toString(Charsets.UTF_8))
     }
 
-    fun save(settings: SyncSettings) {
+    fun seal(settings: SyncSettings): ByteArray {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        val bytes = cipher.iv + cipher.doFinal(syncJson.encodeToString(SyncSettings.serializer(), settings).toByteArray())
-        val output = file.startWrite()
-        try {
-            output.write(bytes)
-            file.finishWrite(output)
-        } catch (error: Exception) {
-            file.failWrite(output)
-            throw error
-        }
+        return cipher.iv + cipher.doFinal(syncJson.encodeToString(SyncSettings.serializer(), settings).toByteArray())
     }
 }

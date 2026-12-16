@@ -4,6 +4,12 @@ A wallet can be owned by Android or by the first browser. No Android device is r
 
 Android uses its existing ledger controls. Browsers can add accounts and transactions, update account names and balance inclusion, and edit the amount, date, title, notes and category of transactions entered in that browser. Use Android for category management, deletions and native linked transactions. Planning, claims, bill splits and attachments are outside this pilot. Concurrent changes to the same record require a choice before sync continues.
 
+## Restore and owner recovery
+
+Android blocks backup replacement or import while its wallet is linked. Use a separate unlinked installation or profile to inspect and restore the file. The local encrypted sync checkpoint and imported sync rows share a database transaction. A relay upload acknowledges the recorded operation so a retry can distinguish a lost reply from a concurrent device edit.
+
+Keep a dated backup outside the owner device. Owner access is held by the original phone or browser profile. If it is lost, use a backup to start a fresh wallet and enroll it again. Starting a fresh wallet does not revoke credentials for the previous wallet. The relay operator must retire the old deployment or wallet before that previous copy can be considered inaccessible to existing devices. Ownership transfer and self-service owner recovery are outside this pilot.
+
 ## Hosting
 
 Use Node 24 or a recent Node 22 with node:sqlite. Generate a 32-byte base64url wallet setup key using Node's crypto.randomBytes(32).toString('base64url'). Store it as a deployment secret.

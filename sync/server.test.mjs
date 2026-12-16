@@ -45,6 +45,14 @@ test('pairs once, isolates wallets, enforces revisions and revocation', async ()
       [200, 409]);
     assert.equal((await call('snapshot', { secret: linked.secret })).data.revision, 1);
     assert.equal((await call('snapshot', { secret: other.secret })).data.revision, 0);
+    const operationId = randomBytes(32).toString('base64url');
+    const upload = { revision: 1, ciphertext: 'b'.repeat(50), operationId };
+    const put = (secret, body) => call('snapshot', { method: 'PUT', secret, body });
+    assert.equal((await put(owner.secret, upload)).status, 200); // Treat this response as lost.
+    assert.equal((await put(linked.secret, { revision: 2, ciphertext: 'c'.repeat(50) })).status, 200);
+    assert.deepEqual(await put(owner.secret, upload), { status: 200, data: { revision: 2 } });
+    assert.equal((await put(owner.secret, { ...upload, ciphertext: 'd'.repeat(50) })).status, 422);
+    assert.equal((await call('snapshot', { secret: owner.secret })).data.revision, 3);
     assert.equal((await call('snapshot', { secret: linked.secret, origin: 'https://different.example' })).status, 403);
     assert.equal((await call('devices/' + linked.id, { method: 'DELETE', secret: owner.secret })).status, 200);
     assert.equal((await call('snapshot', { secret: linked.secret })).status, 401);

@@ -54,6 +54,26 @@ class IvyRoomDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate135to136_preservesAccountsAndStartsUnlinked() {
+        helper.createDatabase("sync-migration", 135).apply {
+            execSQL("INSERT INTO accounts (id, name, color, orderNum, includeInBalance, isSynced, isDeleted) VALUES ('bank', 'Bank', 0, 0, 1, 0, 0)")
+            close()
+        }
+        helper.runMigrationsAndValidate(
+            "sync-migration", 136, true, com.ivy.data.db.migration.Migration135to136_SyncCheckpoint()
+        ).use { migrated ->
+            migrated.query("SELECT name FROM accounts WHERE id = 'bank'").use {
+                it.moveToFirst() shouldBe true
+                it.getString(0) shouldBe "Bank"
+            }
+            migrated.query("SELECT COUNT(*) FROM sync_checkpoint").use {
+                it.moveToFirst() shouldBe true
+                it.getInt(0) shouldBe 0
+            }
+        }
+    }
+
     @get:Rule
     val helper: MigrationTestHelper = MigrationTestHelper(
         InstrumentationRegistry.getInstrumentation(),

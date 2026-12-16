@@ -4,6 +4,9 @@ import android.content.Context
 import com.ivy.data.settlements.SettlementDao
 import com.ivy.data.settlements.SettlementRow
 import com.ivy.data.db.migration.Migration134to135_Settlements
+import com.ivy.data.db.migration.Migration135to136_SyncCheckpoint
+import com.ivy.data.sync.SyncCheckpointChunk
+import com.ivy.data.sync.SyncCheckpointDao
 import androidx.room.*
 import androidx.room.migration.AutoMigrationSpec
 import com.ivy.data.db.dao.read.AccountDao
@@ -89,7 +92,7 @@ import com.ivy.domain.db.migration.Migration125to126_Tags
         UserEntity::class, ExchangeRateEntity::class, BudgetEntity::class,
         LoanEntity::class, LoanRecordEntity::class, TagEntity::class, TagAssociationEntity::class,
         GoalEntity::class, GoalAllocationEntity::class, CategoryRuleEntity::class,
-        SavedAnalyticsEntity::class, com.ivy.data.db.entity.WealthRecordEntity::class, SettlementRow::class
+        SavedAnalyticsEntity::class, com.ivy.data.db.entity.WealthRecordEntity::class, SettlementRow::class, SyncCheckpointChunk::class
     ],
     autoMigrations = [
         AutoMigration(
@@ -98,11 +101,12 @@ import com.ivy.domain.db.migration.Migration125to126_Tags
             spec = IvyRoomDatabase.DeleteSEMigration::class
         )
     ],
-    version = 135,
+    version = 136,
     exportSchema = true
 )
 @TypeConverters(RoomTypeConverters::class)
 abstract class IvyRoomDatabase : RoomDatabase() {
+    abstract val syncCheckpointDao: SyncCheckpointDao
     abstract val settlementDao: SettlementDao
     abstract val wealthDao: com.ivy.data.db.dao.WealthDao
     abstract val accountDao: AccountDao
@@ -170,7 +174,8 @@ abstract class IvyRoomDatabase : RoomDatabase() {
             Migration131to132_CategoryRules(),
             Migration132to133_SavedAnalytics(),
             com.ivy.data.db.migration.Migration133to134_Wealth(),
-            Migration134to135_Settlements()
+            Migration134to135_Settlements(),
+            Migration135to136_SyncCheckpoint()
         )
 
         @Suppress("SpreadOperator")

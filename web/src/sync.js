@@ -92,16 +92,27 @@ export async function pullLedger(state) {
   return { revision, ledger: sortedLedger(ledger) };
 }
 
-export async function pushLedger(state, revision, ledger) {
+export async function prepareUpload(state, revision, ledger) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = encoder.encode(JSON.stringify(ledger));
   if (data.length > (maximumSize - 256) * 3 / 4) throw new Error('The wallet exceeds the sync size limit.');
   const ciphertext = new Uint8Array(data.length + iv.length + 16);
   ciphertext.set(iv);
   ciphertext.set(new Uint8Array(await crypto.subtle.encrypt(options(state, revision + 1, iv), state.key, data)), iv.length);
-  const response = await request('snapshot', { method: 'PUT', secret: state.secret, body: { revision, ciphertext: encode(ciphertext) } });
-  if (response.revision !== revision + 1) throw new Error('Couldn’t verify the saved wallet revision.');
-  return response.revision;
+  return { ledger, request: { revision, ciphertext: encode(ciphertext), operationId: encode(crypto.getRandomValues(new Uint8Array(32))) } };
+}
+
+export async function finishUpload(state) {
+  const pending = state.pending;
+  if (!pending) return state;
+  try {
+    const response = await request('snapshot', { method: 'PUT', secret: state.secret, body: pending.request });
+    if (response.revision !== pending.request.revision + 1) throw new Error('Couldn’t verify the saved wallet revision.');
+    return { ...state, revision: response.revision, base: pending.ledger, pending: null };
+  } catch (error) {
+    if (error.status !== 409) throw error;
+    return { ...state, pending: null };
+  }
 }
 
 const sortRows = rows => [...rows].sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
@@ -151,6 +162,47 @@ export function mergeLedger(base, local, remote, choices = {}) {
     });
   }
   return { ledger, conflicts };
+}
+
+// Legacy rows already present in the remote snapshot do not block unrelated local edits.
+export function missingLedgerReferences(ledger, remote) {
+  const accounts = new Set(ledger.accounts.map(row => row.id));
+  const categories = new Set(ledger.categories.map(row => row.id));
+  const existing = new Map((remote?.transactions ?? []).map(row => [row.id, row]));
+  return ledger.transactions.flatMap(row => {
+    if (equalLedger(existing.get(row.id), row)) return [];
+    const fields = [];
+    if (!accounts.has(row.accountId)) fields.push('accountId');
+    if (row.type === 'TRANSFER' && !accounts.has(row.toAccountId)) fields.push('toAccountId');
+    if (row.categoryId != null && !categories.has(row.categoryId)) fields.push('categoryId');
+    return fields.length ? [{ row, fields }] : [];
+  });
+}
+
+export function reassignLedgerReferences(ledger, local, remote, problems, choices) {
+  const currentAccounts = new Map(ledger.accounts.map(account => [account.id, account]));
+  const previousAccounts = new Map(local.accounts.map(account => [account.id, account]));
+  const remoteTransactions = new Map((remote?.transactions ?? []).map(row => [row.id, row]));
+  const replacements = new Map();
+  for (const { row, fields } of problems) {
+    const updated = { ...row };
+    for (const field of fields) {
+      const selected = choices['reference/' + row.id + '/' + field];
+      if (field === 'categoryId') {
+        if (selected !== 'uncategorized') return null;
+        updated.categoryId = null;
+      } else {
+        const destination = currentAccounts.get(selected);
+        const previous = previousAccounts.get(row[field]);
+        if (remoteTransactions.has(row.id) || !previous || !destination ||
+            (destination.currency ?? ledger.currency) !== (previous.currency ?? local.currency)) return null;
+        updated[field] = selected;
+      }
+    }
+    if (updated.type === 'TRANSFER' && updated.accountId === updated.toAccountId) return null;
+    replacements.set(row.id, updated);
+  }
+  return { ...ledger, transactions: ledger.transactions.map(row => replacements.get(row.id) ?? row) };
 }
 
 export function webLedger(wallet, base, webOwned = false) {

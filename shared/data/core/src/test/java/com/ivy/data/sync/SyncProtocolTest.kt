@@ -37,6 +37,25 @@ class SyncProtocolTest {
     }
 
     @Test
+    fun acknowledgedPullPreservesLaterDeletion() {
+        val received = SyncLedger("AED", transactions = listOf(transaction("pulled", 12)))
+        val afterDeletion = received.copy(transactions = emptyList())
+        val retry = mergeLedger(received, afterDeletion, received, emptyMap())
+        assertTrue(retry.conflicts.isEmpty())
+        assertEquals(afterDeletion, retry.ledger)
+    }
+
+    @Test
+    fun receiptBasePreservesNewerEditAfterALostResponse() {
+        val committed = SyncLedger("AED", transactions = listOf(transaction("uploaded", 12)))
+        val local = committed.copy(transactions = emptyList())
+        val remote = committed.copy(transactions = committed.transactions + transaction("peer", 7))
+        val retry = mergeLedger(committed, local, remote, emptyMap())
+        assertTrue(retry.conflicts.isEmpty())
+        assertEquals(listOf(transaction("peer", 7)), retry.ledger.transactions)
+    }
+
+    @Test
     fun authenticatedEncryptionBindsTheWalletAndRevision() {
         val ledger = SyncLedger("AED", transactions = listOf(transaction("entry", 12)))
         val key = syncEncode(syncRandom())

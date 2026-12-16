@@ -4,7 +4,7 @@ import googleMark from './google-mark.svg?raw';
 import { closeDriveSession, connectDrive, downloadDriveBackup, driveAccount, driveAvailable, listDriveBackups, prepareDrive, uploadWebBackup } from './drive.js';
 import { balances, blankWallet, isPosted, limit, minor, money, normalizeWallet, readWalletFile } from './wallet.js';
 import { loadWallet, saveWallet as storeWallet, WalletChangedError } from './storage.js';
-import { browserInvite, equalLedger, linkedDevices, linkBrowser, mergeLedger, pullLedger, pushLedger, registerBrowser, revokeBrowser, syncAvailable, walletWithLedger, webLedger } from './sync.js';
+import { browserInvite, equalLedger, finishUpload, linkedDevices, linkBrowser, mergeLedger, missingLedgerReferences, prepareUpload, pullLedger, reassignLedgerReferences, registerBrowser, revokeBrowser, syncAvailable, walletWithLedger, webLedger } from './sync.js';
 import { icon } from './icons.js';
 import { defaultPins, destinations, pinnable, planning, shortLabels, validPins } from './destinations.js';
 import { cashFlow, colorOf, dateInput, periodDates, periods, spending, trend, walletTotals, widgets } from './dashboard.js';
@@ -26,6 +26,7 @@ let syncState;
 let syncRunning = false;
 let syncMessage = '';
 let syncConflict;
+let syncReferences;
 let syncStopped = false;
 
 let driveWorking = '';
@@ -482,7 +483,7 @@ function syncCard() {
     <p class="quiet" role="status">${safe(syncMessage || (syncState ? 'This browser is linked.' : 'Use this wallet on its own or sync it with another device.'))}</p>
     <div class="actions">${syncState ?
       (syncStopped ? button('sync-unlink', 'Clear browser link') : button('sync-now', 'Sync now')) +
-        (syncConflict ? button('sync-resolve', 'Review conflicts', '', 'primary') : '') +
+        ((syncConflict || syncReferences) ? button('sync-resolve', 'Review conflicts', '', 'primary') : '') +
         (syncState.owner && !syncStopped ? button('sync-manage', 'Manage devices') : '') :
       button('sync-setup', 'Set up sync') + button('sync-link', 'Link to a wallet')}</div></section>`;
 }
@@ -524,6 +525,24 @@ function conflictValue(row) {
 }
 
 function openSyncConflicts() {
+  if (syncReferences) {
+    const { problems, ledger, local } = syncReferences;
+    const accounts = new Map(local.accounts.map(account => [account.id, account]));
+    dialog('Review missing accounts or categories', `<form data-form="sync-resolve">
+      <p>Changes are saved in this browser. Choose where these transactions belong before sharing them.</p>
+      ${problems.flatMap(({ row, fields }) => fields.map(field => {
+        const currency = accounts.get(row[field])?.currency ?? local.currency;
+        const choices = field === 'categoryId' ? '<option value="uncategorized">Uncategorized</option>' :
+          ledger.accounts.filter(account => (account.currency ?? ledger.currency) === currency).map(account =>
+            option(account.id, account.name, '')).join('');
+        const label = field === 'toAccountId' ? 'Destination account' : field === 'accountId' ? 'Account' : 'Category';
+        return `<label>${safe(row.title ?? 'Transaction')} · ${label}
+          <select name="reference/${safe(row.id)}/${field}" required><option value="">Choose a replacement</option>${choices}</select></label>`;
+      })).join('')}
+      <p>If there’s no suitable account, create one in this browser and review the transaction again.</p>
+      <button type="submit" class="primary">Apply choices</button></form>`);
+    return;
+  }
   if (!syncConflict) return;
   dialog('Review sync conflicts', `<form data-form="sync-resolve">
     <p>Choose which version to keep for each record.</p>
@@ -537,28 +556,29 @@ function openSyncConflicts() {
     <button class="primary" type="submit">Apply choices</button></form>`);
 }
 
+async function completeBrowserUpload() {
+  const current = syncState;
+  if (!current.pending) return true;
+  const next = await finishUpload(current);
+  if (busy || syncState !== current) throw new WalletChangedError();
+  walletRevision = await saveWallet(wallet, walletRevision, next);
+  syncState = next;
+  return next.revision === current.pending.request.revision + 1;
+}
+
 async function syncBrowser(choices = {}) {
   if (!syncState || syncRunning || syncStopped || busy || document.hidden) return;
   if (editor.open && !Object.keys(choices).length) return;
   syncRunning = true;
-  const started = walletRevision;
-  const current = syncState;
-  const reviewed = syncConflict;
+  const reviewed = syncConflict ?? syncReferences;
   const priorMessage = syncMessage;
   let viewChanged = false;
   try {
+    await completeBrowserUpload();
+    const started = walletRevision;
+    const current = syncState;
     const remote = await pullLedger(current);
     if (busy || walletRevision !== started || syncState !== current) return;
-    if (!remote.ledger) {
-      const ledger = webLedger(wallet, current.base, current.webOwned);
-      const revision = await pushLedger(current, remote.revision, ledger);
-      if (busy || syncState !== current) return;
-      const next = { ...current, base: ledger, revision };
-      walletRevision = await saveWallet(wallet, walletRevision, next);
-      syncState = next;
-      syncMessage = 'Wallet is up to date.';
-      return;
-    }
     if (!current.base) {
       const updated = walletWithLedger(wallet, remote.ledger, current.webOwned);
       const next = { ...current, base: remote.ledger, revision: remote.revision };
@@ -570,35 +590,48 @@ async function syncBrowser(choices = {}) {
       return;
     }
     const local = webLedger(wallet, current.base, current.webOwned);
-    const applicable = reviewed?.revision === remote.revision && equalLedger(reviewed.local, local) ?
-      Object.fromEntries(reviewed.conflicts.flatMap(item => {
+    const sameReview = reviewed?.revision === remote.revision && equalLedger(reviewed.local, local);
+    const applicable = sameReview && reviewed.problems ? reviewed.rowChoices :
+      sameReview && reviewed.conflicts ? Object.fromEntries(reviewed.conflicts.flatMap(item => {
         const id = item.field + '/' + item.id;
         const choice = choices[id];
         return choice === 'remote' || choice === 'local' && (item.remote || current.webOwned) ? [[id, choice]] : [];
       })) : {};
-    const merge = mergeLedger(current.base, local, remote.ledger, applicable);
+    const merge = remote.ledger ? mergeLedger(current.base, local, remote.ledger, applicable) : { ledger: local, conflicts: [] };
     if (merge.conflicts.length) {
+      syncReferences = undefined;
       syncConflict = { conflicts: merge.conflicts, revision: remote.revision, local };
       syncMessage = 'Some records changed on both devices. Review them to resume sync.';
+      if (Object.keys(choices).length) openSyncConflicts();
       return;
     }
     syncConflict = undefined;
-    if (remote.revision !== current.revision) {
-      const updated = walletWithLedger(wallet, merge.ledger, current.webOwned);
-      const next = { ...current, base: remote.ledger, revision: remote.revision };
+    let ledger = merge.ledger;
+    const references = missingLedgerReferences(ledger, remote.ledger ?? current.base);
+    if (references.length) {
+      const repaired = sameReview && reviewed.problems ?
+        reassignLedgerReferences(ledger, local, remote.ledger, references, choices) : null;
+      if (!repaired) {
+        syncReferences = { problems: references, ledger, revision: remote.revision, local, rowChoices: applicable };
+        syncMessage = 'Some transactions need a replacement account or category before they can sync.';
+        if (Object.keys(choices).length) openSyncConflicts();
+        return;
+      }
+      ledger = repaired;
+    }
+    syncReferences = undefined;
+    const pending = equalLedger(ledger, remote.ledger) ? null : await prepareUpload(current, remote.revision, ledger);
+    if (busy || walletRevision !== started || syncState !== current) return;
+    if (remote.revision !== current.revision || pending) {
+      const updated = walletWithLedger(wallet, ledger, current.webOwned);
+      const next = { ...current, base: remote.ledger ?? current.base, revision: remote.revision, pending };
       walletRevision = await saveWallet(updated, started, next);
       viewChanged = !equalLedger(wallet, updated);
       setWallet(updated);
       syncState = next;
     }
-    if (!equalLedger(merge.ledger, remote.ledger)) {
-      const revision = await pushLedger(current, remote.revision, merge.ledger);
-      if (busy || syncState?.id !== current.id) return;
-      const next = { ...current, base: merge.ledger, revision };
-      walletRevision = await saveWallet(wallet, walletRevision, next);
-      syncState = next;
-    }
-    syncMessage = 'Wallet is up to date.';
+    syncMessage = await completeBrowserUpload() ? 'Wallet is up to date.' :
+      'Another device changed the wallet. Sync will retry.';
     if (Object.keys(choices).length) editor.close();
   } catch (error) {
     syncStopped = error.status === 401;

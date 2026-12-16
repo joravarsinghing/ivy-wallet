@@ -30,7 +30,11 @@ internal data class SyncDeviceCredential(val wallet: String, val id: String, val
 @Serializable
 internal data class SyncInvitation(val code: String, val expires: Long)
 @Serializable
-internal data class SyncSnapshot(val revision: Long, val ciphertext: String? = null)
+internal data class SyncSnapshot(
+    val revision: Long,
+    val ciphertext: String? = null,
+    val operationId: String? = null,
+)
 @Serializable
 data class SyncDevice(val id: String, val name: String, val owner: Int)
 internal class SyncRequestError(val status: Int) : Exception("Sync request failed ($status).")

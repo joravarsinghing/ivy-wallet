@@ -321,8 +321,9 @@ function accountsView() {
 }
 
 function snapshotNote() {
+  const openedAt = preferences.androidBackupOpenedAt;
   return wallet.androidSource ?
-    '<p class="quiet page-intro">From the Android backup you last opened. These records stay at the backup’s date. Open a newer backup in an unlinked browser profile to refresh them.</p>' :
+    `<p class="quiet page-intro">From your Android backup${Number.isFinite(openedAt) ? ' opened ' + safe(date(openedAt)) : ''}. Open a newer backup in an unlinked browser profile to refresh these records.</p>` :
     '<p class="quiet page-intro">These records are managed in the Android app. Open an Android backup to view them here.</p>';
 }
 
@@ -479,6 +480,7 @@ function settings() {
       <label class="check"><input id="hide-balances" type="checkbox"${preferences.hideAmounts ? ' checked' : ''}> Hide amounts</label>
       ${button('navigation', 'Edit navigation', 'settings', 'secondary')}
     </section>
+    <section class="panel inset dashboard-card"><h2>Help</h2>${button('wallet-help', 'Wallet quick guide', '', 'text')}</section>
     </div>`;
 }
 
@@ -902,11 +904,12 @@ function openTransaction(row, opening = false) {
   if (wallet.accounts.length > 1) kinds.push(['TRANSFER', 'Transfer']);
   dialog(opening ? 'Opening balance' : row ? 'Edit transaction' : 'New transaction', `<form data-form="transaction" data-id="${safe(row?.id)}">
     ${opening ? '<p class="quiet">Enter money you already held. It changes the account balance without counting as income in Reports.</p>' : ''}
-    <label>Type <select name="kind">${kinds.map(([key, label]) => option(key, label, opening ? 'INCOME' : row?.type)).join('')}</select></label>
+    ${opening ? '<input type="hidden" name="kind" value="INCOME">' :
+      `<label>Type <select name="kind">${kinds.map(([key, label]) => option(key, label, row?.type)).join('')}</select></label>`}
     <label>Account <select name="account">${accountOptions(selected)}</select></label>
     <label data-transfer>To account <select name="destination"><option value="">Choose an account</option>${accountOptions(row?.toAccountId)}</select></label>
-    <label>Amount <input name="amount" required inputmode="decimal" maxlength="18" value="${safe(row?.amount)}" placeholder="0.00"></label>
-    <label data-transfer>Amount received <input name="received" inputmode="decimal" maxlength="18" value="${safe(row?.toAmount)}" placeholder="Same amount if left empty for the same currency"></label>
+    <label><span data-amount-label>Amount</span> <input name="amount" required inputmode="decimal" maxlength="18" value="${safe(row?.amount)}" placeholder="0.00"></label>
+    <label data-transfer><span data-received-label>Amount received</span> <input name="received" inputmode="decimal" maxlength="18" value="${safe(row?.toAmount)}" placeholder="Same amount if left empty for the same currency"></label>
     <label>Title <input name="title" required maxlength="120" value="${safe(opening ? 'Adjust balance' : row?.title)}"${opening ? ' readonly' : ''}></label>
     <label>Category <select name="category"><option value="">Uncategorized</option>${categoryOptions(row?.categoryId)}</select></label>
     <label>Date and time <input name="date" type="datetime-local" required value="${localTime}"></label>
@@ -918,6 +921,10 @@ function openTransaction(row, opening = false) {
 
 function syncTransferFields(form) {
   const transfer = form.elements.kind.value === 'TRANSFER';
+  const from = account(form.elements.account.value);
+  const to = account(form.elements.destination.value);
+  form.querySelector('[data-amount-label]').textContent = transfer && from ? 'Amount sent · ' + from.currency : 'Amount';
+  form.querySelector('[data-received-label]').textContent = transfer && to ? 'Amount received · ' + to.currency : 'Amount received';
   for (const field of form.querySelectorAll('[data-transfer]')) {
     field.hidden = !transfer;
     field.querySelector('input, select').disabled = !transfer;
@@ -1000,7 +1007,8 @@ async function persist(candidate, message) {
     walletRevision = await saveWallet(candidate, walletRevision);
     setWallet(candidate);
     if (pendingImport) {
-      updatePreferences({ fileBackup: { stamp: walletStamp, at: Date.now() }, backupSnoozeUntil: 0 });
+      updatePreferences({ fileBackup: { stamp: walletStamp, at: Date.now() }, backupSnoozeUntil: 0,
+        androidBackupOpenedAt: candidate.androidSource ? Date.now() : null });
       search = '';
       filter = 'all';
       activityAccount = activityStart = activityEnd = activityCategory = '';
@@ -1053,6 +1061,13 @@ document.addEventListener('click', event => {
   if (event.target.closest('#skip')) { event.preventDefault(); screen.focus(); return; }
   if (!target || busy || !available || (driveWorking && target.dataset.action?.startsWith('drive-'))) return;
   const { action, id } = target.dataset;
+  if (action === 'wallet-help') dialog('Wallet quick guide', `<div class="record-body">
+    <dl>
+      <dt>Start with money you already have</dt><dd>Open your account and enter an opening balance. It updates your balance without counting as income.</dd>
+      <dt>Log a purchase</dt><dd>Open Transactions, add an expense, and choose the account that paid.</dd>
+      <dt>Transfers</dt><dd>For different currencies, enter what left the first account and what arrived in the second.</dd>
+      <dt>Backups and linked devices</dt><dd>A backup is a separate dated copy. Linked devices exchange ledger edits. Ask your Jvy host for a setup code, or ask the wallet owner for a one-time link code.</dd>
+    </dl></div>`);
   if (action === 'sync-setup' && !syncState) {
     if (!wallet.currency || !wallet.accounts.length) {
       report('Add your first account before enabling sync.', true);
@@ -1291,7 +1306,7 @@ document.addEventListener('change', event => {
   }
   if (field.id === 'theme') updatePreferences({ theme: field.value });
   if (field.id === 'hide-balances') updatePreferences({ hideAmounts: field.checked });
-  if (field.name === 'kind' && field.form?.dataset.form === 'transaction') syncTransferFields(field.form);
+  if (['kind', 'account', 'destination'].includes(field.name) && field.form?.dataset.form === 'transaction') syncTransferFields(field.form);
   if (field.hasAttribute('data-order-toggle')) {
     if (editor.dataset.order === 'navigation') {
       ordering = field.checked ? [...ordering, field.value] : ordering.filter(key => key !== field.value);

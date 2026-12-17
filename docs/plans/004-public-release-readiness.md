@@ -499,3 +499,7 @@ Review every child flow, not only its page heading:
 App ID, signing identity, database/backup schemas, ledger formulas and historical
 semantics must not change. Backups contain private financial data and are not
 automatically encrypted. A private signature does not prevent Play Protect checks.
+
+## Linked-wallet workflow audit follow-up
+
+The workflow audit changes are tracked in the [sync audit handoff](../security/CLAUDE-SYNC-AUDIT-HANDOFF.md#workflow-audit-follow-up). The linked relay needs its receipt-aware deployment before client rollout. The signed build is a private QA candidate. Hardware verification of migration, interruption and upgrade and iPhone Safari recovery remain open.

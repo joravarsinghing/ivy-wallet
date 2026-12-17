@@ -2,9 +2,9 @@ import { autoBackupDue, backupDay, backupDue, hasWalletData } from './backup-rem
 import './style.css';
 import googleMark from './google-mark.svg?raw';
 import { closeDriveSession, connectDrive, downloadDriveBackup, driveAccount, driveAvailable, listDriveBackups, prepareDrive, uploadWebBackup } from './drive.js';
-import { balances, blankWallet, isPosted, limit, minor, money, normalizeWallet, readWalletFile } from './wallet.js';
+import { balances, blankWallet, isPosted, limit, minor, money, normalizeWallet, readWalletFile, supportedAccountCurrency } from './wallet.js';
 import { loadWallet, saveWallet as storeWallet, WalletChangedError } from './storage.js';
-import { browserInvite, equalLedger, finishUpload, linkedDevices, linkBrowser, mergeLedger, missingLedgerReferences, prepareUpload, pullLedger, reassignLedgerReferences, registerBrowser, revokeBrowser, syncAvailable, walletWithLedger, webLedger } from './sync.js';
+import { browserInvite, equalLedger, finishUpload, heldProtectedTransactions, linkedDevices, linkBrowser, mergeLedger, missingLedgerReferences, prepareUpload, pullLedger, reassignLedgerReferences, registerBrowser, rejectedSyncAccounts, revokeBrowser, syncAvailable, walletWithLedger, webLedger } from './sync.js';
 import { icon } from './icons.js';
 import { defaultPins, destinations, pinnable, planning, shortLabels, validPins } from './destinations.js';
 import { cashFlow, colorOf, dateInput, periodDates, periods, spending, trend, walletTotals, widgets } from './dashboard.js';
@@ -232,7 +232,7 @@ function overview() {
     ${currencies.length > 1 ? `<label class="currency-choice">Chart currency <select id="chart-currency">${currencies.map(code =>
       `<option${code === activeCurrency ? ' selected' : ''}>${safe(code)}</option>`).join('')}</select></label>` : ''}
     <div class="dashboard">${order.filter(title => !hidden.includes(title)).map(title => `<section class="panel inset dashboard-card">
-      <div class="card-heading"><div><h2>${title}</h2>${title === 'Account summary' ? '' : `<p class="quiet">Period · ${periodLabel}</p>`}</div>
+      <div class="card-heading"><div><h2>${title === 'Balance trend' ? 'Cash-flow trend' : title}</h2>${title === 'Account summary' ? '' : `<p class="quiet">Period · ${periodLabel}</p>`}</div>
       ${title === 'Recent activity' ? `<a class="text button-link" href="#activity">View history</a>` : ''}</div>${cards[title]}</section>`).join('')}</div>
     ${fab('add', 'Transaction')}`;
 }
@@ -283,13 +283,15 @@ function heading(title, actions = '') {
 
 function hubLink(key) {
   const [title, glyph, description] = destinations[key];
-  return `<a class="hub-card" href="${going(key)}">${icon(glyph)}<span><strong>${safe(title)}</strong>${description ? `<span>${safe(description)}</span>` : ''}</span>${icon('next')}</a>`;
+  const caption = ['budgets', 'goals', 'planned', 'loans', 'worth', 'splits'].includes(key) ?
+    'View records from an Android backup' : description;
+  return `<a class="hub-card"  href="${going(key)}">${icon(glyph)}<span><strong>${safe(title)}</strong>${caption ? `<span>${safe(caption)}</span>` : ''}</span>${icon('next')}</a>`;
 }
 
 function hub(isPlan) {
   let items = isPlan ? planning : ['activity', 'reports', 'categories', ...pinnable.filter(key => !pins.includes(key)), 'settings'];
   items = [...new Set(items)].filter(key => key !== 'more' && key !== 'overview');
-  return `${heading(isPlan ? 'Make a plan' : 'More', isPlan ? '' : iconButton('settings', 'Settings', 'settings'))}
+  return `${heading(isPlan ? 'Plan' : 'More', isPlan ? '' : iconButton('settings', 'Settings', 'settings'))}
     <div class="hub-list">${items.map(hubLink).join('')}</div>
     ${isPlan ? '' : button('navigation', 'Edit navigation', 'settings', 'secondary')}`;
 }
@@ -306,7 +308,8 @@ function accountsView() {
     }
     return `${heading(item.name, iconButton('edit-account', 'Edit account', 'settings'))}
       <section class="panel inset account-balance"><p class="quiet">${safe(item.currency)} · ${item.includeInBalance ? 'Included in wallet' : 'Excluded from wallet'}</p>
-        <p class="amount">${format(byAccount.get(item.id), item.currency)}</p></section>
+        <p class="amount">${format(byAccount.get(item.id), item.currency)}</p>
+        ${!activity.length ? button('opening-balance', 'Enter opening balance', '', 'text') : ''}</section>
       <h2>Transactions</h2>${activity.slice(0, 20).map(activityRow).join('') || '<p class="quiet">No transactions yet.</p>'}
       ${activity.length > 20 ? button('account-history', 'View all transactions', 'next', 'text') : ''}
       ${fab('add', 'Transaction')}`;
@@ -318,7 +321,9 @@ function accountsView() {
 }
 
 function snapshotNote() {
-  return '<p class="quiet page-intro">From your Android backup. Manage these records in the Android app.</p>';
+  return wallet.androidSource ?
+    '<p class="quiet page-intro">From the Android backup you last opened. These records stay at the backup’s date. Open a newer backup in an unlinked browser profile to refresh them.</p>' :
+    '<p class="quiet page-intro">These records are managed in the Android app. Open an Android backup to view them here.</p>';
 }
 
 function snapshotCard(title, meta, value = '', href = '') {
@@ -346,7 +351,7 @@ function snapshots(key) {
       [String(row.kind || '').replaceAll('_', ' ').toLowerCase(), row.currency].filter(Boolean).join(' · '))),
   };
   const rows = cards[key]();
-  return `${heading(title)}${snapshotNote()}<div class="snapshot-list">${rows.join('') || '<p class="quiet">No records in this backup.</p>'}</div>`;
+  return `${heading(title)}${snapshotNote()}<div class="snapshot-list">${rows.join('') || '<p class="quiet">No records to show. Open an Android backup in an unlinked browser profile to view these records.</p>'}</div>`;
 }
 
 function claimCards(key) {
@@ -438,8 +443,8 @@ function openClaim(item) {
     <label>Currency <input name="currency" required maxlength="3" pattern="[A-Za-z]{3}" value="${safe(defaultCurrency)}"></label></div>
     <label>Expense date <input name="date" type="date" required value="${safe(item?.expenseDate ?? dateInput(new Date()))}"></label>
     <label>Category <select name="category"><option value="">Uncategorized</option>${categoryOptions(item?.categoryId)}</select></label>
+    <p class="quiet">Changing status leaves your balance unchanged. Record the actual deposit in Transactions when it arrives.</p>
     <label>Status <select name="status">${[['draft','To submit'], ['submitted','Submitted'], ['received','Received']].map(([key, label]) => option(key, label, item?.status)).join('')}</select></label>
-    <p class="quiet">Tracking a claim leaves account balances untouched.</p>
     <label>Evidence <input type="file" name="files" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,.heic,.heif,.pdf" multiple></label>
     ${(item?.evidence ?? []).map(file => `<label class="check"><input name="remove" type="checkbox" value="${safe(file.id)}">Remove ${safe(file.name)}</label>`).join('')}
     <label>Notes (optional) <textarea name="notes" maxlength="2000">${safe(item?.notes)}</textarea></label>
@@ -484,7 +489,8 @@ function syncCard() {
     <div class="actions">${syncState ?
       (syncStopped ? button('sync-unlink', 'Clear browser link') : button('sync-now', 'Sync now')) +
         ((syncConflict || syncReferences) ? button('sync-resolve', 'Review conflicts', '', 'primary') : '') +
-        (syncState.owner && !syncStopped ? button('sync-manage', 'Manage devices') : '') :
+        (syncState.owner && !syncStopped ? button('sync-manage', 'Manage devices') : '') +
+        (syncState.held?.length ? button('sync-download-held', 'Download held edits', 'export') : '') :
       button('sync-setup', 'Set up sync') + button('sync-link', 'Link to a wallet')}</div></section>`;
 }
 
@@ -503,6 +509,7 @@ async function manageBrowserLinks(action, id) {
     if (action === 'sync-revoke') await revokeBrowser(syncState, id);
     const devices = await linkedDevices(syncState);
     dialog('Manage devices', `<div class="record-body">
+      <p class="quiet">Revoking a device stops future sync. It keeps records already saved on that device.</p>
       <dl>${devices.map(device => `<dt>${safe(device.name)}</dt><dd>${device.owner ? 'Owner' :
         `<button type="button" class="secondary" data-action="sync-revoke" data-id="${safe(device.id)}">Revoke access</button>`}</dd>`).join('')}</dl>
       ${button('sync-invite', 'Create link code', '', 'primary')}
@@ -589,7 +596,13 @@ async function syncBrowser(choices = {}) {
       viewChanged = true;
       return;
     }
+    if (!current.webOwned && !remote.ledger?.supportedCurrencies) {
+      syncMessage = 'This Android device needs the current sync version before browser changes can upload.';
+      return;
+    }
     const local = webLedger(wallet, current.base, current.webOwned);
+    const held = heldProtectedTransactions(local, remote.ledger,
+      new Set(wallet.transactions.filter(row => row.local).map(row => row.id)));
     const sameReview = reviewed?.revision === remote.revision && equalLedger(reviewed.local, local);
     const applicable = sameReview && reviewed.problems ? reviewed.rowChoices :
       sameReview && reviewed.conflicts ? Object.fromEntries(reviewed.conflicts.flatMap(item => {
@@ -620,17 +633,24 @@ async function syncBrowser(choices = {}) {
       ledger = repaired;
     }
     syncReferences = undefined;
+    const rejectedAccounts = rejectedSyncAccounts(ledger, remote.ledger);
+    if (rejectedAccounts.length) {
+      syncMessage = 'Choose a supported currency for ' + rejectedAccounts.map(row => row.name).join(', ') + ' in Accounts to resume sync.';
+      return;
+    }
     const pending = equalLedger(ledger, remote.ledger) ? null : await prepareUpload(current, remote.revision, ledger);
     if (busy || walletRevision !== started || syncState !== current) return;
-    if (remote.revision !== current.revision || pending) {
+    if (remote.revision !== current.revision || pending || held.length) {
       const updated = walletWithLedger(wallet, ledger, current.webOwned);
-      const next = { ...current, base: remote.ledger ?? current.base, revision: remote.revision, pending };
+      const next = { ...current, base: remote.ledger ?? current.base, revision: remote.revision, pending,
+        held: [...new Map([...(current.held ?? []), ...held].map(row => [row.id, row])).values()] };
       walletRevision = await saveWallet(updated, started, next);
       viewChanged = !equalLedger(wallet, updated);
       setWallet(updated);
       syncState = next;
     }
-    syncMessage = await completeBrowserUpload() ? 'Wallet is up to date.' :
+    syncMessage = await completeBrowserUpload() ?
+      (syncState.held?.length ? 'Edits to transactions linked to Android claims or splits are available to download.' : 'Wallet is up to date.') :
       'Another device changed the wallet. Sync will retry.';
     if (Object.keys(choices).length) editor.close();
   } catch (error) {
@@ -754,9 +774,11 @@ function driveSettings() {
         ${button('export', 'Download backup', 'export')}${saved ? `<a class="text button-link" href="https://drive.google.com/open?id=${encodeURIComponent(saved.id)}" target="_blank" rel="noopener noreferrer">Open last backup in Drive</a>` : ''}</div>
     </section>
     <section class="panel inset dashboard-card">
-      <h2>Restore a backup</h2><p class="quiet">Review a backup before replacing this browser’s wallet.</p>
-      <div class="actions">${email ? driveButton('drive-list', 'Find backups on Drive') : ''}${driveButton('import', 'Choose backup file')}</div>
-      ${driveFiles ? `<div class="drive-files">${driveFiles.length ? driveFiles.map(file => `<button class="secondary" type="button" data-action="drive-restore" data-id="${safe(file.id)}"${disabled}>${safe(file.name)}</button>`).join('') :
+      <h2>Restore a backup</h2>${syncState ?
+        '<p class="quiet">This browser is linked. Open Jvy in a separate browser profile or a different browser, then choose Import data there. This keeps the linked wallet intact.</p>' :
+        `<p class="quiet">Review a backup before replacing this browser’s wallet.</p>
+        <div class="actions">${email ? driveButton('drive-list', 'Find backups on Drive') : ''}${driveButton('import', 'Choose backup file')}</div>`}
+      ${!syncState && driveFiles ? `<div class="drive-files">${driveFiles.length ? driveFiles.map(file => `<button class="secondary" type="button" data-action="drive-restore" data-id="${safe(file.id)}"${disabled}>${safe(file.name)}</button>`).join('') :
         '<p class="quiet">No Jvy backups available to this connection. Download a backup from Drive and choose the file here.</p>'}</div>` : ''}
     </section>
   </div>`;
@@ -784,6 +806,8 @@ function reviewImport(preview, filename) {
   dialog('Review backup', `<div class="record-body"><p>${safe(filename)}</p><dl>
     <dt>Accounts</dt><dd>${preview.accounts.length}</dd>
     <dt>Transactions</dt><dd>${preview.transactions.length}</dd>
+    <dt>Web claims</dt><dd>${preview.claims.length}</dd>
+    <dt>Claim attachments</dt><dd>${preview.claims.reduce((count, claim) => count + claim.evidence.length, 0)}</dd>
     <dt>Need review</dt><dd>${preview.transactions.filter(row => row.needsReview).length}</dd>
     </dl>${hasWalletData(wallet) ? '<p>This replaces this browser’s wallet.</p>' : ''}
     <div class="actions"><button type="button" class="primary" data-action="confirm-import">Open backup</button>
@@ -793,7 +817,8 @@ function reviewImport(preview, filename) {
 
 function reportsView() {
   const summary = cashFlow(wallet);
-  return `${heading('Reports')}${summary.size ? flowSummary(summary) : '<p class="quiet">Add transactions to see income and expenses.</p>'}`;
+  return `${heading('Reports')}<p class="quiet page-intro">Reports show posted income and spending across accounts, including accounts excluded from the wallet balance. Home’s date filter changes its cash flow, while current balances include all posted activity.</p>
+    ${summary.size ? flowSummary(summary) : '<p class="quiet">Add transactions to see income and expenses.</p>'}`;
 }
 
 function render() {
@@ -834,7 +859,13 @@ function render() {
   if (route === 'claims' || route === 'splits') renderClaimResults();
 }
 
+function mayCloseEditor() {
+  if (!editor.open || !editor.dataset.dirty) return true;
+  return window.confirm('This form has unsaved changes. Close it?');
+}
+
 function dialog(title, content) {
+  delete editor.dataset.dirty;
   editor.innerHTML = `<div class="dialog-head"><h2 id="editor-title">${title}</h2>
     <button type="button" class="icon-button" data-action="close" aria-label="Close">${icon('close')}</button></div>
     ${content}`;
@@ -843,9 +874,10 @@ function dialog(title, content) {
 
 function openAccount(item) {
   const editing = Boolean(item);
+  const canChangeCurrency = !item || !supportedAccountCurrency(item.currency, syncState?.base?.supportedCurrencies);
   dialog(editing ? 'Edit account' : 'New account', `<form data-form="account" data-id="${safe(item?.id)}">
     <label>Account name <input name="name" required maxlength="80" value="${safe(item?.name)}" placeholder="e.g. Cash"></label>
-    <label>Currency code <input name="currency" required value="${safe(item?.currency ?? wallet.currency ?? '')}" pattern="[A-Za-z]{3}" maxlength="3" placeholder="e.g. AED" autocapitalize="characters"${editing ? ' readonly' : ''}></label>
+    <label>Currency code <input name="currency" required value="${safe(item?.currency ?? wallet.currency ?? '')}" pattern="[A-Za-z]{3}" maxlength="3" placeholder="e.g. AED" autocapitalize="characters"${canChangeCurrency ? '' : ' readonly'}></label>
     <label class="check"><input type="checkbox" name="included"${item?.includeInBalance === false ? '' : ' checked'}> Include in wallet balance</label>
     <button class="primary" type="submit">Save account</button></form>`);
 }
@@ -860,7 +892,7 @@ function categoryOptions(current) {
   return wallet.categories.map(item => option(item.id, item.name, current)).join('');
 }
 
-function openTransaction(row) {
+function openTransaction(row, opening = false) {
   if (!wallet.accounts.length) { openAccount(); return; }
   const selected = row?.accountId ?? (route === 'accounts' ? detail : '');
   const when = row?.dateTime ?? Date.now();
@@ -868,13 +900,14 @@ function openTransaction(row) {
   const localTime = dateInput(time) + 'T' + [time.getHours(), time.getMinutes()].map(value => String(value).padStart(2, '0')).join(':');
   const kinds = [['EXPENSE', 'Expense'], ['INCOME', 'Income']];
   if (wallet.accounts.length > 1) kinds.push(['TRANSFER', 'Transfer']);
-  dialog(row ? 'Edit transaction' : 'New transaction', `<form data-form="transaction" data-id="${safe(row?.id)}">
-    <label>Type <select name="kind">${kinds.map(([key, label]) => option(key, label, row?.type)).join('')}</select></label>
+  dialog(opening ? 'Opening balance' : row ? 'Edit transaction' : 'New transaction', `<form data-form="transaction" data-id="${safe(row?.id)}">
+    ${opening ? '<p class="quiet">Enter money you already held. It changes the account balance without counting as income in Reports.</p>' : ''}
+    <label>Type <select name="kind">${kinds.map(([key, label]) => option(key, label, opening ? 'INCOME' : row?.type)).join('')}</select></label>
     <label>Account <select name="account">${accountOptions(selected)}</select></label>
     <label data-transfer>To account <select name="destination"><option value="">Choose an account</option>${accountOptions(row?.toAccountId)}</select></label>
     <label>Amount <input name="amount" required inputmode="decimal" maxlength="18" value="${safe(row?.amount)}" placeholder="0.00"></label>
     <label data-transfer>Amount received <input name="received" inputmode="decimal" maxlength="18" value="${safe(row?.toAmount)}" placeholder="Same amount if left empty for the same currency"></label>
-    <label>Title <input name="title" required maxlength="120" value="${safe(row?.title)}"></label>
+    <label>Title <input name="title" required maxlength="120" value="${safe(opening ? 'Adjust balance' : row?.title)}"${opening ? ' readonly' : ''}></label>
     <label>Category <select name="category"><option value="">Uncategorized</option>${categoryOptions(row?.categoryId)}</select></label>
     <label>Date and time <input name="date" type="datetime-local" required value="${localTime}"></label>
     <label>Notes (optional) <textarea name="notes" maxlength="2000">${safe(row?.description)}</textarea></label>
@@ -982,9 +1015,22 @@ async function persist(candidate, message) {
     const warning = document.createElement('p');
     warning.className = 'dialog-error';
     warning.setAttribute('role', 'alert');
-    warning.textContent = error instanceof WalletChangedError
-      ? 'The wallet changed in another tab. Reload this tab before saving again. Your newer saved data is safe.'
-      : 'The browser couldn’t save the wallet. Your previous data was kept.';
+    warning.textContent = 'The browser couldn’t save the wallet. Your previous data was kept.';
+    if (error instanceof WalletChangedError) {
+      warning.textContent = 'Another tab saved a newer wallet. Your draft is still open.';
+      const form = editor.querySelector('form');
+      if (form) {
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'secondary';
+        copy.textContent = 'Download draft';
+        copy.onclick = () => {
+          const entries = [...new FormData(form)].map(([key, value]) => [key, typeof value === 'string' ? value : value.name]);
+          download(JSON.stringify({ form: form.dataset.form, entries }, null, 2), 'Jvy-unsaved-draft.json');
+        };
+        warning.append(document.createElement('br'), copy);
+      }
+    }
     editor.querySelector('.dialog-error')?.remove();
     editor.append(warning);
   } finally {
@@ -1013,7 +1059,7 @@ document.addEventListener('click', event => {
       return;
     }
     dialog('Set up sync', `<form data-form="sync-setup">
-      <p>This browser will manage your linked devices. You can keep using the wallet offline.</p>
+      <p>This browser will manage your linked devices. Ask the person who hosts Jvy for a wallet setup code. To join an existing wallet, use the link code from its owner instead.</p>
       <label>Device name <input name="name" required maxlength="80" value="My web wallet"></label>
       <label>Wallet setup code <input name="code" type="password" required maxlength="43" autocomplete="off"></label>
       <button class="primary" type="submit">Enable sync</button></form>`);
@@ -1023,7 +1069,7 @@ document.addEventListener('click', event => {
   }
   if (action === 'sync-link') {
     if (wallet.accounts.length || wallet.transactions.length || wallet.categories.length) {
-      report('Link from an empty browser profile to keep this wallet intact.', true);
+      report('To keep this wallet, open Jvy in a different browser or a new browser profile and link there.', true);
       return;
     }
     dialog('Link browser', `<form data-form="sync-link">
@@ -1032,6 +1078,9 @@ document.addEventListener('click', event => {
       <button class="primary" type="submit">Link to wallet</button></form>`);
   }
   if (action === 'sync-now') void syncBrowser();
+  if (action === 'sync-download-held' && syncState?.held?.length) {
+    download(JSON.stringify(syncState.held, null, 2), 'Jvy-held-transaction-edits.json');
+  }
   if (action === 'sync-resolve') openSyncConflicts();
   if (action === 'sync-unlink' && syncStopped) {
     busy = true;
@@ -1166,13 +1215,14 @@ document.addEventListener('click', event => {
     event.preventDefault();
     history.back();
   }
+  if (action === 'opening-balance') openTransaction(null, true);
   if (action === 'add' && (!syncState || syncState.base)) openTransaction();
   if (action === 'record') openRecord(id);
   if (action === 'edit') openTransaction(wallet.transactions.find(row => row.id === id && row.local));
   if (action === 'delete-review' && (!syncState || syncState.webOwned)) dialog('Delete transaction?', `<div class="record-body"><p>This removes the transaction from this browser.</p>
     <button type="button" class="primary" data-action="delete" data-id="${safe(id)}">Delete transaction</button></div>`);
   if (action === 'delete' && (!syncState || syncState.webOwned)) void persist({ ...wallet, transactions: wallet.transactions.filter(row => row.id !== id || !row.local) }, 'Transaction deleted.');
-  if (action === 'close') editor.close();
+  if (action === 'close' && mayCloseEditor()) editor.close();
   if (action === 'more') { shown += 60; listActivity(); }
   if (action === 'import' && !syncState) input.click();
   if (action === 'confirm-import' && pendingImport) void persist(pendingImport, 'Backup opened.');
@@ -1202,7 +1252,7 @@ document.addEventListener('click', event => {
   if (action === 'original' && wallet.androidSource) download(wallet.androidSource, 'JvyWallet_Backup.json');
 });
 
-editor.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+editor.addEventListener('cancel', event => { if (busy || !mayCloseEditor()) event.preventDefault(); });
 editor.addEventListener('close', () => {
   if (!editor.open) {
     pendingImport = null;
@@ -1224,6 +1274,9 @@ input.addEventListener('change', async () => {
 
 document.addEventListener('input', event => {
   const field = event.target;
+  if (field.closest('#editor form[data-form="account"], #editor form[data-form="transaction"], #editor form[data-form="claim"]')) {
+    editor.dataset.dirty = 'true';
+  }
   if (field.id === 'search') { search = field.value; shown = 60; listActivity(); }
   if (field.id === 'claim-search') { claimSearch = field.value; renderClaimResults(); }
 });
@@ -1268,6 +1321,7 @@ function restoreFocus(action, id, container = screen) {
     (id === undefined || element.dataset.id === id))?.focus({ preventScroll: true });
 }
 function navigate(key, id) {
+  if (!mayCloseEditor()) return;
   const href = going(key, id);
   if (href === location.hash) return;
   if (key === 'splits' || key === 'claims') {
@@ -1392,7 +1446,9 @@ document.addEventListener('submit', async event => {
     let next;
     if (kind === 'account') {
       const old = account(form.dataset.id);
-      const currency = old?.currency ?? data.get('currency').trim().toUpperCase();
+      const nativeCodes = syncState?.base?.supportedCurrencies;
+      const currency = old && supportedAccountCurrency(old.currency, nativeCodes) ? old.currency : data.get('currency').trim().toUpperCase();
+      if (!supportedAccountCurrency(currency, nativeCodes)) throw new Error('Enter a supported currency code, such as AED or EUR.');
       if (!data.get('name').trim()) throw new Error('Enter an account name.');
       const item = { ...old, id: old?.id ?? newId(), name: data.get('name'), currency, includeInBalance: data.has('included') };
       next = normalizeWallet({ ...wallet, currency: wallet.currency ?? currency,
@@ -1408,6 +1464,9 @@ document.addEventListener('submit', async event => {
         throw new Error('Change the accounts or transaction type on Android.');
       }
       const received = data.get('received')?.trim();
+      if (to && from.currency !== to.currency && !received) {
+        throw new Error('Enter the amount received in ' + to.currency + ' for this transfer.');
+      }
       const toAmount = to ? !received && from.currency === to.currency ? amount : positiveAmount(received) : null;
       if (syncState && !syncState.webOwned && [amount, toAmount].some(value => value != null && minor(value) !== minor(Number(value)))) {
         throw new Error('Use an amount Android can store without losing precision.');
@@ -1419,7 +1478,7 @@ document.addEventListener('submit', async event => {
         description: data.get('notes'), accountId: from.id, toAccountId: to?.id, toAmount, amount, dateTime, categoryId: data.get('category') || null };
       next = normalizeWallet({ ...wallet, transactions: [...wallet.transactions.filter(item => item.id !== row.id), row] });
     }
-    void persist(next, kind === 'account' ? 'Account saved.' : 'Transaction saved.');
+    void persist(next, kind === 'account' ? 'Account saved. Open it in Accounts to enter money you already have.' : 'Transaction saved.');
   } catch (error) {
     let warning = form.querySelector('[role="alert"]');
     if (!warning) {
@@ -1448,7 +1507,13 @@ document.addEventListener('click', event => {
 
 window.addEventListener('hashchange', () => {
   if (!available) return;
-  if (editor.open && !busy) editor.close();
+  if (editor.open && !busy) {
+    if (!mayCloseEditor()) {
+      history.replaceState(history.state, '', going(route, detail || undefined));
+      return;
+    }
+    editor.close();
+  }
   render();
   screen.focus();
 });

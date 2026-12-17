@@ -56,6 +56,19 @@ class SyncProtocolTest {
     }
 
     @Test
+    fun nativeClaimLinkKeepsItsLedgerRowWhenBrowserEditRaces() {
+        val expense = transaction("linked", 12)
+        val other = transaction("unrelated", 7)
+        val base = SyncLedger("AED", transactions = listOf(expense))
+        val local = base.copy(protectedTransactionIds = listOf("linked"))
+        val remote = base.copy(transactions = listOf(transaction("linked", 30), other))
+        val merged = mergeLedger(base, local, remote, emptyMap())
+        assertTrue(merged.conflicts.isEmpty())
+        assertEquals(listOf(expense, other), merged.ledger.transactions)
+        assertEquals(listOf("linked"), merged.ledger.protectedTransactionIds)
+    }
+
+    @Test
     fun authenticatedEncryptionBindsTheWalletAndRevision() {
         val ledger = SyncLedger("AED", transactions = listOf(transaction("entry", 12)))
         val key = syncEncode(syncRandom())

@@ -6,8 +6,9 @@ import { createRelay } from './server.mjs';
 
 test('pairs once, isolates wallets, enforces revisions and revocation', async () => {
   const registrationKey = randomBytes(32).toString('base64url');
+  const retirementKey = randomBytes(32).toString('base64url');
   let now = 100;
-  const relay = createRelay(':memory:', { registrationKey, origin: 'https://wallet.example', now: () => now });
+  const relay = createRelay(':memory:', { registrationKey, retirementKey, origin: 'https://wallet.example', now: () => now });
   relay.listen(0, '127.0.0.1');
   await once(relay, 'listening');
   const base = `http://127.0.0.1:${relay.address().port}/v1/`;
@@ -56,6 +57,13 @@ test('pairs once, isolates wallets, enforces revisions and revocation', async ()
     assert.equal((await call('snapshot', { secret: linked.secret, origin: 'https://different.example' })).status, 403);
     assert.equal((await call('devices/' + linked.id, { method: 'DELETE', secret: owner.secret })).status, 200);
     assert.equal((await call('snapshot', { secret: linked.secret })).status, 401);
+    const newPeer = (await call('link', { body: { name: 'Survivor', code: (await invitation()).data.code } })).data;
+    const retire = secret => call('retire/' + owner.wallet, { method: 'DELETE', secret });
+    assert.equal((await retire(registrationKey)).status, 403);
+    assert.equal((await retire(retirementKey)).status, 200);
+    assert.equal((await call('snapshot', { secret: owner.secret })).status, 401);
+    assert.equal((await write(newPeer.secret)).status, 401);
+    assert.equal((await call('snapshot', { secret: other.secret })).status, 200);
   } finally {
     await new Promise(resolve => relay.close(resolve));
   }

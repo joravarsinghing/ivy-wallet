@@ -7,6 +7,10 @@ export const type = 'jvy-wallet-web-v1';
 const kinds = new Set(['INCOME', 'EXPENSE', 'TRANSFER']);
 const codePattern = /^[A-Z]{3}$/;
 const validCode = value => typeof value === 'string' && codePattern.test(value);
+const browserCurrencies = typeof Intl.supportedValuesOf === 'function' ? new Set(Intl.supportedValuesOf('currency')) :
+  new Set('AED AUD BHD BND BRL CAD CHF CNY CZK DKK EGP EUR GBP HKD HUF IDR ILS INR IQD ISK JOD JPY KRW KWD KZT LKR MAD MXN MYR NGN NOK NZD OMR PHP PKR PLN QAR RON RUB SAR SEK SGD THB TRY TWD USD VND ZAR'.split(' '));
+export const supportedAccountCurrency = (value, nativeCodes) =>
+  validCode(value) && (nativeCodes ? nativeCodes.includes(value) : browserCurrencies.has(value));
 const validId = value => typeof value === 'string' && value.length > 0 && value.length <= 128 &&
   !/[\u0000-\u001f\u007f\uD800-\uDFFF]/u.test(value);
 const optionalId = value => validId(value) ? value : null;
@@ -33,7 +37,16 @@ function rows(value, field, max) {
 
 function amount(value) {
   requireValid(typeof value === 'string' || typeof value === 'number', 'An amount is missing.');
-  const text = String(value);
+  let text = String(value);
+  const exponent = /^(\d+)(?:\.(\d+))?e([+-]?\d+)$/i.exec(text);
+  if (exponent && Math.abs(Number(exponent[3])) <= 40) {
+    const [, whole, decimals = '', power] = exponent;
+    const digits = whole + decimals;
+    const point = whole.length + Number(power);
+    text = point <= 0 ? '0.' + '0'.repeat(-point) + digits : point >= digits.length ?
+      digits + '0'.repeat(point - digits.length) : digits.slice(0, point) + '.' + digits.slice(point);
+    text = text.replace(/^0+(?=\d)/, '');
+  }
   requireValid(/^\d{1,13}(\.\d{1,20})?$/.test(text) && Number.isFinite(Number(text)), 'A transaction amount is invalid.');
   return text;
 }
@@ -81,8 +94,8 @@ export function normalizeWallet(value, rawAndroid = null) {
   const currency = web ? value.currency : value.settings?.[0]?.currency;
   requireValid(currency == null || validCode(currency), 'The wallet currency is invalid.');
   const accounts = rows(value, 'accounts', 5000).filter(row => row.isDeleted !== true).map(row => {
-    const native = row.currency ?? currency;
-    requireValid(validCode(native), 'An account is missing a supported currency code.');
+    const native = row.currency?.trim() || currency;
+    requireValid(validCode(native), 'A backup account has no usable currency. Set its currency in Android and export a new backup before trying again.');
     return { id: row.id, name: label(row.name, 'Unnamed account'), currency: native, includeInBalance: row.includeInBalance !== false, color: Number.isInteger(row.color) ? row.color : null };
   });
   const accountById = new Map(accounts.map(item => [item.id, item]));
@@ -127,6 +140,7 @@ export function normalizeWallet(value, rawAndroid = null) {
   return {
     type, currency: currency ?? null, name: label(web ? value.name : value.settings?.[0]?.name, ''),
     accounts, categories, transactions: active, claims,
+    ...(web && value.cashFlow ? { cashFlow: value.cashFlow } : {}),
     androidSource: web ? typeof value.androidSource === 'string' ? value.androidSource : null : rawAndroid,
   };
 }

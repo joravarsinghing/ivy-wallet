@@ -33,8 +33,11 @@ async function readBody(request) {
   throw new HttpError(400, 'Invalid JSON.');
 }
 
-export function createRelay(filename, { registrationKey, origin, now = Date.now } = {}) {
+export function createRelay(filename, { registrationKey, retirementKey, origin, now = Date.now } = {}) {
   if (!validToken(registrationKey)) throw new Error('Set JVY_SYNC_REGISTRATION_KEY to a random 32-byte base64url value.');
+  if (retirementKey !== undefined && (!validToken(retirementKey) || retirementKey === registrationKey)) {
+    throw new Error('Set a separate random 32-byte base64url retirement key.');
+  }
   const db = new DatabaseSync(filename);
   db.exec(`
     PRAGMA foreign_keys = ON;
@@ -108,7 +111,20 @@ export function createRelay(filename, { registrationKey, origin, now = Date.now 
       const path = new URL(request.url, 'http://localhost').pathname;
       const method = request.method;
       let result;
-      if (method === 'POST' && path === '/v1/enrollment') {
+      if (method === 'GET' && path === '/v1/capabilities') {
+        result = { uploadReceipts: true };
+      } else if (method === 'DELETE' && /^\/v1\/retire\/[a-zA-Z0-9_-]{43}$/.test(path)) {
+        if (!retirementKey || request.headers.authorization !== 'Bearer ' + retirementKey) {
+          throw new HttpError(403, 'Wallet retirement requires the operator retirement key.');
+        }
+        const wallet = path.split('/').at(-1);
+        result = transaction(() => {
+          run('DELETE FROM invites WHERE wallet = ?', wallet);
+          run('DELETE FROM devices WHERE wallet = ?', wallet);
+          run('DELETE FROM wallets WHERE id = ?', wallet);
+          return {};
+        });
+      } else if (method === 'POST' && path === '/v1/enrollment') {
         if (request.headers.authorization !== 'Bearer ' + registrationKey) throw new HttpError(403, 'Operator key is invalid.');
         result = transaction(() => {
           const code = token();
@@ -204,10 +220,10 @@ export function createRelay(filename, { registrationKey, origin, now = Date.now 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.umask(0o077);
-  const { JVY_SYNC_REGISTRATION_KEY, JVY_SYNC_ORIGIN, JVY_SYNC_DB, JVY_SYNC_PORT } = process.env;
+  const { JVY_SYNC_REGISTRATION_KEY, JVY_SYNC_RETIREMENT_KEY, JVY_SYNC_ORIGIN, JVY_SYNC_DB, JVY_SYNC_PORT } = process.env;
   if (!JVY_SYNC_DB || !JVY_SYNC_ORIGIN || new URL(JVY_SYNC_ORIGIN).origin !== JVY_SYNC_ORIGIN) {
     throw new Error('Set JVY_SYNC_DB and JVY_SYNC_ORIGIN before starting the relay.');
   }
-  createRelay(JVY_SYNC_DB, { registrationKey: JVY_SYNC_REGISTRATION_KEY, origin: JVY_SYNC_ORIGIN })
+  createRelay(JVY_SYNC_DB, { registrationKey: JVY_SYNC_REGISTRATION_KEY, retirementKey: JVY_SYNC_RETIREMENT_KEY, origin: JVY_SYNC_ORIGIN })
     .listen(Number(JVY_SYNC_PORT ?? 8787), '127.0.0.1');
 }

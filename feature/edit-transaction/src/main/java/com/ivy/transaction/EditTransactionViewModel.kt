@@ -109,6 +109,7 @@ class EditTransactionViewModel @Inject constructor(
     private val tagMapper: TagMapper,
     private val tagCreator: com.ivy.wallet.domain.deprecated.logic.TagCreator,
     private val atomicWrites: com.ivy.data.repository.AtomicWriteRepository,
+    private val settlementRepository: com.ivy.data.settlements.SettlementRepository,
     private val features: Features,
     private val timeConverter: TimeConverter,
     private val timeProvider: TimeProvider,
@@ -778,13 +779,22 @@ class EditTransactionViewModel @Inject constructor(
 
     private fun delete() {
         viewModelScope.launch {
-            ioThread {
-                loadedTransaction?.let {
-                    if (it.dateTime == null && it.dueDate != null) {
-                        plannedPaymentsLogic.payOrGetLegacy(transaction = it, skipTransaction = true) {}
-                    } else transactionRepo.deleteById(TransactionId(it.id))
+            try {
+                atomicWrites.run {
+                    loadedTransaction?.let {
+                        settlementRepository.requireUnlinkedTransaction(it.id)
+                        if (it.dateTime == null && it.dueDate != null) {
+                            plannedPaymentsLogic.payOrGetLegacy(transaction = it, skipTransaction = true) {}
+                        } else transactionRepo.deleteById(TransactionId(it.id))
+                    }
                 }
                 closeScreen()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (linked: com.ivy.data.settlements.SettlementLinkException) {
+                saveError = linked.message
+            } catch (_: Exception) {
+                saveError = "Could not delete this transaction. Try again."
             }
         }
     }
@@ -959,6 +969,7 @@ class EditTransactionViewModel @Inject constructor(
         closeScreen: Boolean, acknowledgeChanges: Boolean, ownerEntryId: UUID?, revision: Long) {
         try {
             val saved = atomicWrites.run {
+                settlementRepository.requireUnlinkedTransaction(draft.id)
                 if (draft.loanId != null) {
                     loanTransactionsLogic.updateAssociatedLoanData(
                         draft,
@@ -1007,9 +1018,10 @@ class EditTransactionViewModel @Inject constructor(
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             if (isCurrentTransactionWrite(ownerEntryId, revision, startedEntryId, writeRevision))
-                saveError = "Could not save. Your changes are still here. Try again."
+                saveError = (error as? com.ivy.data.settlements.SettlementLinkException)?.message
+                    ?: "Could not save. Your changes are still here. Try again."
         } finally {
             if (startedEntryId == ownerEntryId) backgroundProcessingStarted = false
         }

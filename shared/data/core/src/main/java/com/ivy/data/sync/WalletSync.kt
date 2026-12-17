@@ -20,6 +20,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.util.Currency
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -36,6 +37,7 @@ class WalletSync @Inject internal constructor(
     private val database: IvyRoomDatabase,
     private val store: SyncSettingsStore,
     private val dataObserver: DataObserver,
+    private val settlements: com.ivy.data.settlements.SettlementRepository,
 ) {
     private val mutex = Mutex()
     private val state = MutableStateFlow(WalletSyncStatus())
@@ -61,6 +63,11 @@ class WalletSync @Inject internal constructor(
         }
         database.syncCheckpointDao.clear()
         database.syncCheckpointDao.insert(chunks)
+    }
+
+    /** Serialize reset with uploads, including retries of the durable pending snapshot. */
+    suspend fun <T> resetLocalWallet(block: suspend () -> T): T = mutex.withLock {
+        block().also { state.value = WalletSyncStatus(); conflictVersion = null }
     }
 
     suspend fun register(endpoint: String, registrationKey: String) = action {
@@ -135,7 +142,7 @@ class WalletSync @Inject internal constructor(
                         else -> "The sync service is unavailable. Your local wallet is still available."
                     }
                     is IllegalArgumentException, is IllegalStateException -> error.message?.takeIf {
-                        it.startsWith("Wallet exceeds") || it.startsWith("Enter ") || it.startsWith("The wallet currency") ||
+                        it.startsWith("The relay needs") || it.startsWith("Wallet exceeds") || it.startsWith("Enter ") || it.startsWith("The wallet currency") ||
                             it.startsWith("This sync change") || it.startsWith("Resolve the")
                     } ?: "Couldn’t safely open the synced wallet."
                     else -> "Couldn’t connect to the sync service. Your local wallet is still available."
@@ -202,6 +209,9 @@ class WalletSync @Inject internal constructor(
     private suspend fun finishPending(client: SyncTransport, config: SyncSettings): SyncSettings {
         val pending = config.pending ?: return config
         val updated = try {
+            check(client.request<SyncCapabilities>("GET", "capabilities").uploadReceipts) {
+                "The relay needs an update before this wallet can sync."
+            }
             val saved = client.request<SyncSnapshot>("PUT", "snapshot",
                 syncJson.encodeToString(SyncSnapshot.serializer(), pending.request))
             check(saved.revision == pending.request.revision + 1)
@@ -223,11 +233,23 @@ class WalletSync @Inject internal constructor(
 
     private suspend fun readLedger(): SyncLedger {
         val currency = checkNotNull(database.settingsDao.findFirstOrNull()?.currency) { "Enter a wallet currency before enabling sync." }
+        val protectedIds = localSettlementLinks()
         return SyncLedger(currency,
             database.accountDao.findAll().map(::encodeRow),
             database.categoryDao.findAll().map(::encodeRow),
-            database.transactionDao.findAll().map(::encodeRow)).ordered()
+            database.transactionDao.findAll().map(::encodeRow),
+            protectedTransactionIds = protectedIds.sorted(),
+            supportedCurrencies = Currency.getAvailableCurrencies().filter { it.defaultFractionDigits in 0..3 }
+                .map { it.currencyCode }.sorted(),
+            cashFlowExclusions = settlements.nonPersonalCashflowIds().map(UUID::toString).sorted(),
+            depositAllocations = settlements.depositAllocations().mapKeys { it.key.toString() }
+                .mapValues { it.value.toPlainString() }).ordered()
     }
+
+    private suspend fun localSettlementLinks(): Set<String> =
+        database.settlementDao.read().flatMap { row ->
+            syncJson.decodeFromString<com.ivy.data.settlements.Settlement>(row.payload).transactionLinks
+        }.toSet()
 
     private fun canonicalLedger(ledger: SyncLedger) = ledger.copy(
         accounts = ledger.accounts.map { encodeRow(syncJson.decodeFromJsonElement(AccountEntity.serializer(), it)) },

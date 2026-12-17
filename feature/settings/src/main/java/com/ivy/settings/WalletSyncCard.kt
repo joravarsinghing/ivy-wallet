@@ -157,7 +157,7 @@ private fun SyncSetupDialog(busy: Boolean, message: String?, onClose: () -> Unit
             JvyButton({ onSetup(address.trim(), key.trim()) }, Modifier.fillMaxWidth(),
                 enabled = !busy && address.isNotBlank() && key.isNotBlank()) { Text("Enable sync") }
         }) {
-            Text("Use your hosted Jvy address ending in /sync and its wallet setup key.", style = JvyTypography.Supporting)
+            Text("Ask your Jvy host operator for the HTTPS address ending in /sync and a wallet setup code. This phone becomes the owner and can create link codes for other devices.", style = JvyTypography.Supporting)
             OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), label = { Text("Sync address") },
                 singleLine = true, shape = JvyShapes.Control, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text("Wallet setup key") },

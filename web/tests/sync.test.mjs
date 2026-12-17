@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { blankWallet } from '../src/wallet.js';
 
 globalThis.location = new URL('https://wallet.example');
-const { mergeLedger, missingLedgerReferences, reassignLedgerReferences, walletWithLedger, webLedger } = await import('../src/sync.js');
+const { heldProtectedTransactions, mergeLedger, missingLedgerReferences, reassignLedgerReferences, rejectedSyncAccounts, walletWithLedger, webLedger } = await import('../src/sync.js');
 
 const account = { id: 'account', name: 'Checking', color: 0, currency: 'AED', orderNum: 0 };
 const purchase = (id, amount) => ({ id, accountId: account.id, title: id, type: 'EXPENSE', amount, dateTime: 1000 });
@@ -78,4 +78,21 @@ test('orphaned offline entries are held for reassignment, including both transfe
     assert.equal(repaired.transactions.find(row => row.id === expense.id).amount, 12);
     assert.equal(repaired.transactions.filter(row => row.id === expense.id).length, 1);
   }
+});
+
+test('a later Android claim holds a browser edit while another expense can publish', () => {
+  const original = purchase('linked', 10);
+  const draft = purchase('linked', 14);
+  const another = purchase('unrelated', 20);
+  const base = ledger([original]);
+  const local = ledger([draft, another]);
+  const remote = { ...base, protectedTransactionIds: [original.id], supportedCurrencies: ['AED', 'EUR'] };
+  assert.deepEqual(heldProtectedTransactions(local, remote, new Set([draft.id])), [draft]);
+  const merged = mergeLedger(base, local, remote);
+  assert.deepEqual(merged.conflicts, []);
+  assert.deepEqual(merged.ledger.transactions, [original, another]);
+  assert.equal(walletWithLedger({ ...blankWallet(), transactions: [{ ...draft, local: true }] },
+    merged.ledger).transactions[0].local, false);
+  const invalid = { ...merged.ledger, accounts: [...merged.ledger.accounts, { ...account, id: 'invalid', currency: 'ZZZ' }] };
+  assert.deepEqual(rejectedSyncAccounts(invalid, remote).map(row => row.id), ['invalid']);
 });

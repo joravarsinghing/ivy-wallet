@@ -8,7 +8,9 @@ Android uses its existing ledger controls. Browsers can add accounts and transac
 
 Android blocks backup replacement or import while its wallet is linked. Use a separate unlinked installation or profile to inspect and restore the file. The local encrypted sync checkpoint and imported sync rows share a database transaction. A relay upload acknowledges the recorded operation so a retry can distinguish a lost reply from a concurrent device edit.
 
-Keep a dated backup outside the owner device. Owner access is held by the original phone or browser profile. If it is lost, use a backup to start a fresh wallet and enroll it again. Starting a fresh wallet does not revoke credentials for the previous wallet. The relay operator must retire the old deployment or wallet before that previous copy can be considered inaccessible to existing devices. Ownership transfer and self-service owner recovery are outside this pilot.
+Keep a dated backup outside the owner device. Owner access is held by the original phone or browser profile. If it is lost, use a backup to start a fresh wallet and enroll it again. Starting a fresh wallet does not revoke credentials for the previous wallet. The relay operator can retire the old wallet after confirming the owner’s request and backup. Configure a distinct optional JVY_SYNC_RETIREMENT_KEY and send DELETE to /sync/v1/retire/<wallet-id> with that key as the bearer token. This deletes the previous relay copy and invalidates all its device credentials and unused invites. Previously downloaded data stays on those devices. Keep this key private and separate from registration or enrollment codes. Ownership transfer and self-service owner recovery are outside this pilot.
+
+Deploy the relay before updating clients. Clients verify the relay advertises durable upload receipts before submitting an encrypted snapshot. An older relay leaves local edits queued.
 
 ## Hosting
 

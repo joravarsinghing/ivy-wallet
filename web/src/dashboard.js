@@ -1,3 +1,4 @@
+import { importedData, settlementMinor } from './imported.js';
 import { isPosted, minor, money } from './wallet.js';
 import { icon } from './icons.js';
 
@@ -21,17 +22,54 @@ export function periodDates(period, custom, now = new Date()) {
   return [+start, +end];
 }
 
+function cashFlowAdjustments(wallet) {
+  if (wallet.cashFlow) return {
+    excluded: new Set(wallet.cashFlow.excluded ?? []),
+    allocations: new Map(Object.entries(wallet.cashFlow.allocations ?? {}).flatMap(([id, value]) => {
+      try { return [[id, minor(value)]]; } catch { return []; }
+    })),
+  };
+  const source = importedData(wallet.androidSource);
+  const excluded = new Set();
+  const allocations = new Map();
+  const transactions = new Map(wallet.transactions.map(row => [row.id, row]));
+  const accounts = new Map(wallet.accounts.map(row => [row.id, row]));
+  for (const record of Array.isArray(source.settlements) ? source.settlements : []) {
+    for (const balance of Array.isArray(record?.balances) ? record.balances : []) {
+      if (!balance) continue;
+      for (const payment of Array.isArray(balance.payments) ? balance.payments : []) {
+        if (!payment?.transactionId) continue;
+        if (payment.allocated) {
+          const amount = settlementMinor(payment.amount, record.currency);
+          const deposit = transactions.get(payment.transactionId);
+          if (amount != null && amount > 0n && deposit?.type === 'INCOME' &&
+              accounts.get(deposit.accountId)?.currency === record.currency) {
+            allocations.set(payment.transactionId, amount);
+          }
+        } else if (balance.to == null || record.kind === 'REIMBURSEMENT' && balance.from == null) {
+          excluded.add(payment.transactionId);
+        }
+      }
+    }
+  }
+  return { excluded, allocations };
+}
+
 export function cashFlow(wallet, start = -Infinity, end = Date.now(), accountId = null) {
   const accounts = new Map(wallet.accounts.map(item => [item.id, item]));
   const totals = new Map();
+  const { excluded, allocations } = cashFlowAdjustments(wallet);
   for (const row of wallet.transactions) {
-    if (row.needsReview || !isPosted(row) || row.type === 'TRANSFER' ||
+    if (row.needsReview || !isPosted(row) || row.type === 'TRANSFER' || excluded.has(row.id) ||
+      row.title?.trim().toLowerCase() === 'adjust balance' ||
       row.dateTime < start || row.dateTime > end || (accountId && row.accountId !== accountId)) continue;
     const currency = accounts.get(row.accountId).currency;
     if (!totals.has(currency)) totals.set(currency, { income: 0n, expense: 0n, expenses: new Map(), days: new Map() });
     const totalsForCurrency = totals.get(currency);
     const key = row.type === 'INCOME' ? 'income' : 'expense';
-    const amount = minor(row.amount);
+    const posted = minor(row.amount);
+    const allocation = key === 'income' ? allocations.get(row.id) : null;
+    const amount = allocation != null && allocation <= posted ? posted - allocation : posted;
     totalsForCurrency[key] += amount;
     if (key === 'expense') {
       const expenses = totalsForCurrency.expenses;

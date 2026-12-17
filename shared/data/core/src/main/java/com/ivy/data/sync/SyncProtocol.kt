@@ -11,6 +11,10 @@ data class SyncLedger(
     val accounts: List<JsonObject> = emptyList(),
     val categories: List<JsonObject> = emptyList(),
     val transactions: List<JsonObject> = emptyList(),
+    val protectedTransactionIds: List<String>? = null,
+    val supportedCurrencies: List<String>? = null,
+    val cashFlowExclusions: List<String>? = null,
+    val depositAllocations: Map<String, String>? = null,
 ) {
     fun ordered() = copy(accounts = accounts.sortedBy(::syncId), categories = categories.sortedBy(::syncId),
         transactions = transactions.sortedBy(::syncId))
@@ -36,6 +40,7 @@ internal fun mergeLedger(
             val localRow = localRows[id]
             val remoteRow = remoteRows[id]
             when {
+                table == "transactions" && id in local.protectedTransactionIds.orEmpty() -> localRow
                 localRow == remoteRow || remoteRow == original -> localRow
                 localRow == original -> remoteRow
                 decisions["$table/$id"] == true -> localRow
@@ -53,5 +58,6 @@ internal fun mergeLedger(
     return LedgerMerge(SyncLedger(local.currency,
         mergeRows("accounts", base.accounts, local.accounts, remote.accounts),
         mergeRows("categories", base.categories, local.categories, remote.categories),
-        mergeRows("transactions", base.transactions, local.transactions, remote.transactions)), conflicts)
+        mergeRows("transactions", base.transactions, local.transactions, remote.transactions),
+        local.protectedTransactionIds, local.supportedCurrencies, local.cashFlowExclusions, local.depositAllocations), conflicts)
 }

@@ -1,4 +1,4 @@
-import { normalizeWallet } from './wallet.js';
+import { normalizeWallet, supportedAccountCurrency } from './wallet.js';
 
 const fields = ['accounts', 'categories', 'transactions'];
 const encoder = new TextEncoder();
@@ -106,6 +106,8 @@ export async function finishUpload(state) {
   const pending = state.pending;
   if (!pending) return state;
   try {
+    const capabilities = await request('capabilities', { secret: state.secret });
+    if (!capabilities.uploadReceipts) throw new SyncError(426, 'The relay needs an update before this wallet can sync.');
     const response = await request('snapshot', { method: 'PUT', secret: state.secret, body: pending.request });
     if (response.revision !== pending.request.revision + 1) throw new Error('Couldn’t verify the saved wallet revision.');
     return { ...state, revision: response.revision, base: pending.ledger, pending: null };
@@ -125,6 +127,14 @@ function sortedLedger(ledger) {
         new Set(rows.map(row => row.id)).size !== rows.length) throw new Error('Invalid synced wallet records.');
     sorted[field] = sortRows(rows);
   }
+  for (const field of ['protectedTransactionIds', 'supportedCurrencies', 'cashFlowExclusions']) {
+    if (ledger[field] == null) continue;
+    if (!Array.isArray(ledger[field]) || ledger[field].some(value => typeof value !== 'string')) {
+      throw new Error('Invalid wallet compatibility information.');
+    }
+    sorted[field] = [...new Set(ledger[field])].sort();
+  }
+  if (ledger.depositAllocations != null) sorted.depositAllocations = ledger.depositAllocations;
   return sorted;
 }
 
@@ -144,6 +154,11 @@ export function mergeLedger(base, local, remote, choices = {}) {
   }
   const conflicts = [];
   const ledger = { currency: base.currency };
+  if (remote.protectedTransactionIds) ledger.protectedTransactionIds = remote.protectedTransactionIds;
+  if (remote.supportedCurrencies) ledger.supportedCurrencies = remote.supportedCurrencies;
+  if (remote.cashFlowExclusions) ledger.cashFlowExclusions = remote.cashFlowExclusions;
+  if (remote.depositAllocations) ledger.depositAllocations = remote.depositAllocations;
+  const protectedIds = new Set(remote.protectedTransactionIds);
   for (const field of fields) {
     const indexes = [base, local, remote].map(value => new Map(value[field].map(row => [row.id, row])));
     const [original, here, there] = indexes;
@@ -153,7 +168,8 @@ export function mergeLedger(base, local, remote, choices = {}) {
       const l = here.get(id);
       const r = there.get(id);
       let chosen;
-      if (equalLedger(l, r) || equalLedger(r, a)) chosen = l;
+      if (field === 'transactions' && protectedIds.has(id)) chosen = r;
+      else if (equalLedger(l, r) || equalLedger(r, a)) chosen = l;
       else if (equalLedger(l, a)) chosen = r;
       else if (choices[field + '/' + id] === 'local') chosen = l;
       else if (choices[field + '/' + id] === 'remote') chosen = r;
@@ -162,6 +178,22 @@ export function mergeLedger(base, local, remote, choices = {}) {
     });
   }
   return { ledger, conflicts };
+}
+
+export function heldProtectedTransactions(local, remote, editableIds) {
+  if (!remote?.protectedTransactionIds) return [];
+  const locked = new Set(remote.protectedTransactionIds);
+  const incoming = new Map(remote.transactions.map(row => [row.id, row]));
+  return local.transactions.filter(row => editableIds.has(row.id) && locked.has(row.id) &&
+    !equalLedger(incoming.get(row.id), row));
+}
+
+export function rejectedSyncAccounts(ledger, remote) {
+  if (!remote?.supportedCurrencies) return [];
+  const known = new Map(remote.accounts.map(row => [row.id, row]));
+  return ledger.accounts.filter(row => !equalLedger(known.get(row.id), row) &&
+    (!known.has(row.id) || known.get(row.id).currency !== row.currency) &&
+    !supportedAccountCurrency(row.currency, remote.supportedCurrencies));
 }
 
 // Legacy rows already present in the remote snapshot do not block unrelated local edits.
@@ -216,7 +248,8 @@ export function webLedger(wallet, base, webOwned = false) {
     const old = previous.get(row.id);
     const visible = visibleAccounts.get(row.id);
     if (visible && equalLedger(visible, row)) return old;
-    return { ...old, id: row.id, name: row.name, currency: old ? old.currency ?? null : row.currency,
+    return { ...old, id: row.id, name: row.name, currency: old && (old.currency == null || supportedAccountCurrency(old.currency, base.supportedCurrencies)) ?
+      old.currency ?? null : row.currency,
       includeInBalance: row.includeInBalance, color: old ? old.color : row.color ?? 0,
       orderNum: old?.orderNum ?? 0 };
   });
@@ -233,12 +266,17 @@ export function webLedger(wallet, base, webOwned = false) {
   for (const row of wallet.categories) {
     if (!known.has(row.id)) categories.push({ id: row.id, name: row.name, color: row.color ?? 0 });
   }
-  return sortedLedger({ currency: wallet.currency, accounts, categories, transactions });
+  return sortedLedger({ currency: wallet.currency, accounts, categories, transactions,
+    protectedTransactionIds: base.protectedTransactionIds, supportedCurrencies: base.supportedCurrencies,
+    cashFlowExclusions: base.cashFlowExclusions, depositAllocations: base.depositAllocations });
 }
 
 export function walletWithLedger(wallet, ledger, webOwned = false) {
   const rendered = normalizeWallet({ ...ledger, settings: [{ currency: ledger.currency }] });
   const editable = new Set(wallet.transactions.filter(row => row.local).map(row => row.id));
+  const locked = new Set(ledger.protectedTransactionIds);
   return { ...wallet, currency: rendered.currency, accounts: rendered.accounts, categories: rendered.categories,
-    transactions: rendered.transactions.map(row => ({ ...row, local: webOwned && row.dateTime !== null && !row.needsReview || editable.has(row.id) })) };
+    cashFlow: webOwned ? wallet.cashFlow : { excluded: ledger.cashFlowExclusions, allocations: ledger.depositAllocations },
+    transactions: rendered.transactions.map(row => ({ ...row, local: !locked.has(row.id) &&
+      (webOwned && row.dateTime !== null && !row.needsReview || editable.has(row.id)) })) };
 }

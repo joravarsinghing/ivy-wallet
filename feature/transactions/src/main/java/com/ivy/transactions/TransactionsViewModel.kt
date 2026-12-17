@@ -107,6 +107,9 @@ class TransactionsViewModel @Inject constructor(
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
     private val features: Features,
+    private val atomicWrites: com.ivy.data.repository.AtomicWriteRepository,
+    private val settlements: com.ivy.data.settlements.SettlementRepository,
+    private val toaster: com.ivy.base.Toaster,
     private val restoredTransactionDao: com.ivy.data.db.dao.read.TransactionDao,
 ) : ComposeViewModel<TransactionsState, TransactionsEvent>() {
 
@@ -791,12 +794,18 @@ class TransactionsViewModel @Inject constructor(
     }
 
     private suspend fun deleteAccount(accountId: UUID) {
-        ioThread {
-            transactionRepository.deleteAllByAccountId(accountId = AccountId(accountId))
-            plannedPaymentRuleWriter.deletedByAccountId(accountId = accountId)
-            accountRepository.deleteById(AccountId(accountId))
-
+        try {
+            atomicWrites.run {
+                settlements.requireUnlinkedAccount(accountId)
+                transactionRepository.deleteAllByAccountId(accountId = AccountId(accountId))
+                plannedPaymentRuleWriter.deletedByAccountId(accountId = accountId)
+                accountRepository.deleteById(AccountId(accountId))
+            }
             nav.back()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (linked: com.ivy.data.settlements.SettlementLinkException) {
+            toaster.show(linked.message.orEmpty())
         }
     }
 

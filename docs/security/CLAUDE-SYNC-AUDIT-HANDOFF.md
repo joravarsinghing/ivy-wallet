@@ -59,3 +59,12 @@ Claude's review identified two more release concerns. A restore into a linked An
 - Pilot recovery limits in the deployment guide. Loss of the owner profile still requires a backup and fresh enrollment. Management of surviving credentials on the old wallet remains an operator responsibility.
 
 The follow-up passed Android debug compilation, Android instrumentation test compilation, the focused JVM tests, and the web and relay suites. Browser integration checks held an orphaned expense until reassignment and preserved a newer edit after a lost response and concurrent peer advance. The native migration, rollback and linked-restore instrumentation tests still need execution on Android. A physical in-place upgrade and owner recovery rehearsal remain release checks.
+
+## Workflow audit follow-up
+
+- Reset serializes with native sync and removes the encrypted checkpoint in the ledger reset transaction. Reset affects this installation. Relay device revocation is a separate operation.
+- Android owns currency and protected-transaction compatibility for Android-linked wallets. Browser clients wait for the updated Android snapshot before writing. A claim-linked transaction keeps the native ledger value and a pending browser edit can be downloaded. Other compatible edits can still sync.
+- The transaction editor and account-removal flow check settlement links within their write transactions. Existing links must be handled in the bill or claim before changing protected ledger entries.
+- The web keeps cash-flow classification separate from balances, validates new account currencies, expands supported exponent notation, and uses a known backup base currency for legacy blank account currencies. Linked restore shows a separate-profile recovery path. Dirty editors warn before close and conflicting saves offer draft download.
+- Deploy the relay first. Clients require its upload-receipt capability. Operator retirement has a separate key and invalidates old relay credentials after owner recovery. Existing local copies remain on peer devices.
+- A signed APK from this work is a private QA candidate pending real Android migration, interrupted-write and upgrade checks. Safari/Home Screen, live Drive, and a deployed relay still need their device or service checks.

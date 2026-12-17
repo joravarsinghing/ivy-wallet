@@ -43,6 +43,11 @@ class LogoutLogicTest {
         }
         val navigation = Navigation()
         val receipts = mockk<ReceiptStore>(relaxed = true)
+        val checkpoint = mockk<com.ivy.data.sync.SyncCheckpointDao>(relaxed = true)
+        val db = mockk<com.ivy.data.db.IvyRoomDatabase>()
+        io.mockk.every { db.syncCheckpointDao } returns checkpoint
+        val walletSync = mockk<com.ivy.data.sync.WalletSync>()
+        coEvery { walletSync.resetLocalWallet<Unit>(any()) } coAnswers { firstArg<suspend () -> Unit>()() }
         val logout = LogoutLogic(
             settlements = io.mockk.mockk(relaxed = true),
             sharedPrefs = mockk(relaxed = true),
@@ -67,12 +72,15 @@ class LogoutLogicTest {
             wealthDao = wealth,
             atomicWrite = atomicWrite,
             receipts = receipts,
+            database = db,
+            walletSync = walletSync,
         )
 
         logout.logout()
 
         coVerifyAll { atomicWrite.run<Unit>(any()) }
         coVerifyAll { receipts.clear() }
+        coVerifyAll { checkpoint.clear() }
         assertEquals(OnboardingScreen, navigation.currentScreen)
     }
 }

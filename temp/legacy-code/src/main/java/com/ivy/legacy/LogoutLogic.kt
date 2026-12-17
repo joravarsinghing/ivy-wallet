@@ -55,10 +55,12 @@ class LogoutLogic @Inject constructor(
     private val wealthDao: WealthDao,
     private val atomicWrite: AtomicWriteRepository,
     private val receipts: ReceiptStore,
+    private val database: com.ivy.data.db.IvyRoomDatabase,
+    private val walletSync: com.ivy.data.sync.WalletSync,
 ) {
     suspend fun logout() {
         ioThread {
-            deleteAllData()
+            walletSync.resetLocalWallet { deleteAllData() }
             receipts.clear()
             dataStore.edit {
                 it.clear()
@@ -72,6 +74,7 @@ class LogoutLogic @Inject constructor(
     }
 
     private suspend fun deleteAllData() = atomicWrite.run {
+        database.syncCheckpointDao.clear()
         writeGoalAllocationDao.deleteAll()
         writeGoalDao.deleteAll()
         writeCategoryRuleDao.deleteAll()

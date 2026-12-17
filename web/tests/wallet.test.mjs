@@ -80,3 +80,29 @@ test('claim CSV quotes user text as spreadsheet text', async () => {
   assert.equal(csvCell('＠example'), "\"'＠example\"");
   assert.equal(csvCell('Travel, lunch'), '"Travel, lunch"');
 });
+
+test('legacy blank account currency inherits the backup currency and exponent amounts expand', async () => {
+  const { normalizeWallet, supportedAccountCurrency } = await import('../src/wallet.js');
+  const wallet = normalizeWallet({
+    settings: [{ currency: 'AED' }], accounts: [{ id: 'cash', currency: '  ' }],
+    transactions: [{ id: 'literal', accountId: 'cash', type: 'INCOME', amount: '1.25e2' }],
+  });
+  assert.equal(wallet.accounts[0].currency, 'AED');
+  assert.equal(wallet.transactions[0].amount, '125');
+  assert.equal(supportedAccountCurrency('ZZZ', ['AED', 'EUR']), false);
+  assert.equal(supportedAccountCurrency('EUR', ['AED', 'EUR']), true);
+});
+
+test('cash flow excludes adjustments and settlement repayments and subtracts only the allocated deposit', async () => {
+  const { normalizeWallet } = await import('../src/wallet.js');
+  const { cashFlow } = await import('../src/dashboard.js');
+  const rows = [['adjust', 'Adjust balance', 500], ['repay', 'Repaid', 25], ['deposit', 'Deposit', 100]];
+  const backup = {
+    settings: [{ currency: 'AED' }], accounts: [{ id: 'cash', currency: 'AED' }],
+    transactions: rows.map(([id, title, amount]) => ({ id, title, amount, accountId: 'cash', type: 'INCOME', dateTime: 1000 })),
+    settlements: [{ currency: 'AED', kind: 'REIMBURSEMENT', balances: [{ from: 'Company', to: null,
+      payments: [{ transactionId: 'repay', amount: 2500 }, { transactionId: 'deposit', amount: 4000, allocated: true }] }] }],
+  };
+  const wallet = normalizeWallet(backup, JSON.stringify(backup));
+  assert.equal(cashFlow(wallet).get('AED').income, 6000000000n);
+});

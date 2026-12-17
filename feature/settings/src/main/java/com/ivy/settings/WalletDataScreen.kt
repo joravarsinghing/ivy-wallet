@@ -9,6 +9,8 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.ivy.design.system.JvyExportLabel
@@ -28,6 +30,7 @@ fun WalletDataScreen(screen: WalletDataScreen) {
     val vm: SettingsViewModel = screenScopedViewModel()
     val nav = navigation()
     val pending = vm.pendingDriveReview
+    val syncStatus by vm.walletSync.status.collectAsState()
     LaunchedEffect(pending) {
         pending?.let { id ->
             vm.clearDriveReview()
@@ -40,15 +43,17 @@ fun WalletDataScreen(screen: WalletDataScreen) {
         title = stringResource(if (screen.restoreOnly) R.string.wallet_data_drive_restore else R.string.wallet_data_title),
         onBack = { nav.back() },
         allowUpload = !screen.restoreOnly,
+        allowRestore = !syncStatus.enabled,
         showDrive = showDrive,
         importOptions = { busy ->
             if (!screen.restoreOnly) {
                 WalletSyncCard(vm.walletSync)
                 WalletDataCard(
                     title = stringResource(com.ivy.ui.R.string.import_data),
-                    description = stringResource(R.string.wallet_data_import_help),
+                    description = if (syncStatus.enabled) "This wallet is linked. Open the backup in a separate unlinked installation or profile. Receipts need a separate reimbursement ZIP."
+                    else stringResource(R.string.wallet_data_import_help),
                 ) {
-                    JvyOutlinedButton({ nav.navigateTo(ImportScreen(launchedFromOnboarding = false)) }, enabled = !busy) {
+                    if (!syncStatus.enabled) JvyOutlinedButton({ nav.navigateTo(ImportScreen(launchedFromOnboarding = false)) }, enabled = !busy) {
                         Text(stringResource(com.ivy.ui.R.string.import_data))
                     }
                 }

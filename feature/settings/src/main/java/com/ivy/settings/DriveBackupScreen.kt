@@ -62,6 +62,7 @@ internal fun DriveBackupScreen(
     onBack: () -> Unit,
     showDrive: Boolean,
     allowUpload: Boolean,
+    allowRestore: Boolean = true,
     importOptions: @Composable (busy: Boolean) -> Unit = {},
     exportOptions: @Composable (busy: Boolean) -> Unit = {},
 ) {
@@ -141,8 +142,13 @@ internal fun DriveBackupScreen(
                 if (allowUpload) {
                     DriveUploadCard(vm, email != null && client != null && !busy, uploadStatus, uploadError) { confirm = true }
                 }
-                DriveRestoreCard(email != null && client != null && !busy, restoreStatus, vm.driveStage, restoreError) {
-                    authorize(DriveAction.Restore)
+                if (allowRestore) {
+                    DriveRestoreCard(email != null && client != null && !busy, restoreStatus, vm.driveStage, restoreError) {
+                        authorize(DriveAction.Restore)
+                    }
+                } else {
+                    Text("To restore from Drive, open Jvy in a separate unlinked installation or profile.",
+                        style = JvyTypography.Supporting)
                 }
             }
             exportOptions(busy)

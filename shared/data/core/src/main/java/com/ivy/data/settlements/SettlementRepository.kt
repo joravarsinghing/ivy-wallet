@@ -21,6 +21,21 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
 
     suspend fun read() = dao.read().map(::decode)
 
+    suspend fun requireUnlinkedTransaction(id: UUID) {
+        if (read().any { id.toString() in it.transactionLinks }) {
+            throw SettlementLinkException("This transaction is linked to a bill split or reimbursement. Manage it from that bill or claim.")
+        }
+    }
+
+    suspend fun requireUnlinkedAccount(accountId: UUID) {
+        val links = read().flatMap { it.transactionLinks }.map(UUID::fromString).distinct()
+        if (links.chunked(900).any { ids ->
+            db.transactionDao.findByIds(ids).any { it.accountId == accountId || it.toAccountId == accountId }
+        }) {
+            throw SettlementLinkException("This account has transactions linked to bills or claims. Manage those links before deleting the account.")
+        }
+    }
+
     /** These movements affect balances. They are neither earnings nor personal spending. */
     suspend fun nonPersonalCashflowIds(): Set<UUID> = read().flatMap { record ->
         record.balances.filter { balance ->

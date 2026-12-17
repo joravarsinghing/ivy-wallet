@@ -30,6 +30,9 @@ internal data class SyncDeviceCredential(val wallet: String, val id: String, val
 @Serializable
 internal data class SyncInvitation(val code: String, val expires: Long)
 @Serializable
+internal data class SyncCapabilities(val uploadReceipts: Boolean = false)
+
+@Serializable
 internal data class SyncSnapshot(
     val revision: Long,
     val ciphertext: String? = null,

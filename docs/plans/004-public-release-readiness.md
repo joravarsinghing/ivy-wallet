@@ -503,3 +503,8 @@ automatically encrypted. A private signature does not prevent Play Protect check
 ## Linked-wallet workflow audit follow-up
 
 The workflow audit changes are tracked in the [sync audit handoff](../security/CLAUDE-SYNC-AUDIT-HANDOFF.md#workflow-audit-follow-up). The linked relay needs its receipt-aware deployment before client rollout. The signed build is a private QA candidate. Hardware verification of migration, interruption and upgrade and iPhone Safari recovery remain open.
+
+The private Android QA APK is v0.9.0 (252). The numbered release build and
+release lint passed. The artifact passed signature and ZIP alignment checks,
+and its application ID and signing certificate match v0.8.0 (251). The build
+manifest checksum matches the APK. Device acceptance remains open.

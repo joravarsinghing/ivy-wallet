@@ -24,6 +24,25 @@ class MainDestinationTest {
         assertTrue(moreDestinations.any { it.screen == ReportScreen })
         assertTrue(moreDestinations.any { it.screen == FinancialHealthScreen() })
         assertTrue(moreDestinations.any { it.screen == SettingsScreen })
+        val financialHealth = mainDestinations.single { it.tab == MainTab.FINANCIAL_HEALTH }
+        assertEquals(FinancialHealthScreen(), financialHealth.screen)
+        assertEquals("Financial health", financialHealth.editorLabel)
+        assertNotEquals(mainDestinations.single { it.tab == MainTab.REPORTS }.icon, financialHealth.icon)
+        assertEquals(financialHealth.icon, moreDestinations.single { it.screen == FinancialHealthScreen() }.icon)
+    }
+
+    @Test fun `financial health can be pinned replaced and reordered like other optional tabs`() {
+        val pinned = addMainTab(defaultMainTabs, MainTab.FINANCIAL_HEALTH, replace = MainTab.NET_WORTH)
+        assertEquals(
+            listOf(MainTab.HOME, MainTab.ACCOUNTS, MainTab.PLAN, MainTab.FINANCIAL_HEALTH, MainTab.MORE),
+            pinned,
+        )
+        assertEquals(
+            listOf(MainTab.HOME, MainTab.ACCOUNTS, MainTab.PLAN, MainTab.MORE, MainTab.FINANCIAL_HEALTH),
+            moveMainTab(pinned, MainTab.FINANCIAL_HEALTH, 1),
+        )
+        assertEquals(pinned, readMainTabs(pinned.joinToString(",") { it.name }))
+        assertEquals(pinned, removeMainTab(pinned, MainTab.MORE))
     }
     @Test fun `every pinnable feature stays reachable from the directory`() {
         val linkedScreens = (planningDestinations + moreDestinations).mapNotNull { it.screen }.toSet()

@@ -148,7 +148,8 @@ fun BoxWithConstraintsScope.HomeUi(
             onCloseTrendEditor = { onEvent(HomeEvent.CloseTrendEditor) },
             onOpenDashboardEditor = { onEvent(HomeEvent.OpenDashboardEditor) },
             onOpenSavedReports = { onEvent(HomeEvent.OpenSavedReports) },
-            onOpenFinancialHealth = { onEvent(HomeEvent.OpenFinancialHealth) },
+            onOpenSafetyNet = { onEvent(HomeEvent.OpenSafetyNet) },
+            safetyNet = uiState.safetyNet,
             onBalanceClick = {
                 onEvent(HomeEvent.BalanceClick)
             },
@@ -271,7 +272,8 @@ fun HomeLazyColumn(
     onBalanceClick: () -> Unit,
     onOpenDashboardEditor: () -> Unit,
     onOpenSavedReports: () -> Unit,
-    onOpenFinancialHealth: () -> Unit = {},
+    onOpenSafetyNet: () -> Unit = {},
+    safetyNet: com.ivy.domain.usecase.financialhealth.SafetyNetSnapshot? = null,
 
     onPayOrGet: (Transaction) -> Unit,
     onDismiss: (CustomerJourneyCardModel) -> Unit,
@@ -374,7 +376,7 @@ fun HomeLazyColumn(
                  MoneyComingUpCard(moneyComingUp, baseData.baseCurrency, hideBalance, hideIncome = hideIncome)
         }
         HomeDashboardCardId.FINANCIAL_HEALTH -> item(key = "financial-health", contentType = "outlook") {
-            FinancialHealthHomeCard(moneyComingUp, hideBalance, onOpenFinancialHealth)
+            SafetyNetHomeCard(safetyNet, hideBalance, onOpenSafetyNet)
         }
         HomeDashboardCardId.SAVED_REPORTS -> if (savedAnalytics.isNotEmpty())
             item(key = "saved_reports", contentType = "reports") {

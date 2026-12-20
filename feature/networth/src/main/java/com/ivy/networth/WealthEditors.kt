@@ -148,50 +148,61 @@ internal fun WealthItemEditor(vm: NetWorthViewModel, existing: WealthItem?, cand
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { RadioButton(selected = convention == c, onClick = { convention = c }); Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium) }
             }
         }
-        TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Hide optional details" else "More options · shared ownership, investments & notes") }
+        TextButton(onClick = { advanced = !advanced }) {
+            Text(if (advanced) "Hide optional details" else "More options · ownership, investments & loan terms")
+        }
         if (advanced) {
-        HelpHeading("Your share of the full value", WealthHelp.OWNERSHIP)
-        DecimalField("My ownership share % · usually 100", ownership, { ownership = it }, 4)
-        if (candidate == null && (existing == null || existing.source in listOf(WealthSource.MANUAL, WealthSource.HOLDINGS))) {
-            HelpHeading("Investment groups (optional)", WealthHelp.DUPLICATES)
-            if (!kind.isDebt && parentId == null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = source == WealthSource.MANUAL, onClick = { source = WealthSource.MANUAL }, label = { Text("Use this item's value") }, colors = wealthChipColors())
-                FilterChip(selected = source == WealthSource.HOLDINGS, onClick = { source = WealthSource.HOLDINGS }, label = { Text("Add up items in a group") }, colors = wealthChipColors())
-            }
-            if (source == WealthSource.MANUAL && existing == null) {
-                Text("Add to an investment group")
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = parentId == null, onClick = { parentId = null }, label = { Text("Keep separate") }, colors = wealthChipColors())
-                    data.items.filter { it.source == WealthSource.HOLDINGS }.forEach { portfolio -> FilterChip(selected = parentId == portfolio.id, onClick = { parentId = portfolio.id }, label = { Text(portfolio.name) }, colors = wealthChipColors()) }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text("Ownership & notes", style = MaterialTheme.typography.titleMedium)
+            HelpHeading("Your share of the full value", WealthHelp.OWNERSHIP)
+            DecimalField("My ownership share % · usually 100", ownership, { ownership = it }, 4)
+            OutlinedTextField(days, { days = it.filter(Char::isDigit).take(4) }, label = { Text("Flag this estimate for review after (days)") }, singleLine = true)
+            OutlinedTextField(note, { note = it }, label = { Text("Notes / valuation source") }, modifier = Modifier.fillMaxWidth())
+
+            if (candidate == null && (existing == null || existing.source in listOf(WealthSource.MANUAL, WealthSource.HOLDINGS))) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("Investment details", style = MaterialTheme.typography.titleMedium)
+                HelpHeading("Investment groups (optional)", WealthHelp.DUPLICATES)
+                if (!kind.isDebt && parentId == null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = source == WealthSource.MANUAL, onClick = { source = WealthSource.MANUAL }, label = { Text("Use this item's value") }, colors = wealthChipColors())
+                    FilterChip(selected = source == WealthSource.HOLDINGS, onClick = { source = WealthSource.HOLDINGS }, label = { Text("Add up items in a group") }, colors = wealthChipColors())
+                }
+                if (source == WealthSource.MANUAL && existing == null) {
+                    Text("Add to an investment group")
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = parentId == null, onClick = { parentId = null }, label = { Text("Keep separate") }, colors = wealthChipColors())
+                        data.items.filter { it.source == WealthSource.HOLDINGS }.forEach { portfolio -> FilterChip(selected = parentId == portfolio.id, onClick = { parentId = portfolio.id }, label = { Text(portfolio.name) }, colors = wealthChipColors()) }
+                    }
+                }
+                if (kind in listOf(WealthKind.INVESTMENT, WealthKind.RETIREMENT, WealthKind.CRYPTO, WealthKind.GOLD)) {
+                    Text("Help explain changes in value (optional)")
+                    DecimalField("Money added since the previous value", contribution, { contribution = it })
+                    DecimalField("Money taken out since the previous value", withdrawal, { withdrawal = it })
                 }
             }
-            if (kind in listOf(WealthKind.INVESTMENT, WealthKind.RETIREMENT, WealthKind.CRYPTO, WealthKind.GOLD)) {
-                Text("Help explain changes in value (optional)")
-                DecimalField("Money added since the previous value", contribution, { contribution = it })
-                DecimalField("Money taken out since the previous value", withdrawal, { withdrawal = it })
+            if (kind.isDebt) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("Loan details (optional)", style = MaterialTheme.typography.titleMedium)
+                Text("Loan details are for reference. They do not add future interest to what you owe today.", style = MaterialTheme.typography.bodySmall)
+                DecimalField("Yearly interest rate (APR %) · optional", apr, { apr = it }, 4)
+                DecimalField("Minimum payment (optional)", minimum, { minimum = it })
+                if (due.isBlank()) TextButton(onClick = { due = LocalDate.now().toString() }) { Text("Add next payment date (optional)") }
+                else { WealthDateField("Next payment date", due, { due = it }, allowFuture = true); TextButton(onClick = { due = "" }) { Text("Remove payment date") } }
+                Text("Secured against (optional)")
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = securedBy == null, onClick = { securedBy = null }, label = { Text("None") }, colors = wealthChipColors())
+                    data.items.filter { it.kind == WealthKind.PROPERTY || it.kind == WealthKind.VEHICLE }.forEach { property -> FilterChip(selected = securedBy == property.id, onClick = { securedBy = property.id }, label = { Text(property.name) }, colors = wealthChipColors()) }
+                }
             }
-        }
-        if (kind.isDebt) {
-            Text("Loan details are for reference. They do not add future interest to what you owe today.", style = MaterialTheme.typography.bodySmall)
-            DecimalField("Yearly interest rate (APR %) · optional", apr, { apr = it }, 4)
-            DecimalField("Minimum payment (optional)", minimum, { minimum = it })
-            if (due.isBlank()) TextButton(onClick = { due = LocalDate.now().toString() }) { Text("Add next payment date (optional)") }
-            else { WealthDateField("Next payment date", due, { due = it }, allowFuture = true); TextButton(onClick = { due = "" }) { Text("Remove payment date") } }
-            Text("Secured against (optional)")
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = securedBy == null, onClick = { securedBy = null }, label = { Text("None") }, colors = wealthChipColors())
-                data.items.filter { it.kind == WealthKind.PROPERTY || it.kind == WealthKind.VEHICLE }.forEach { property -> FilterChip(selected = securedBy == property.id, onClick = { securedBy = property.id }, label = { Text(property.name) }, colors = wealthChipColors()) }
+            if (source == WealthSource.LOAN) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("Duplicate record check", style = MaterialTheme.typography.titleMedium)
+                Text("Same debt also represented by a wallet account? Select only if these are duplicate records, not the account that paid or received the loan.")
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = duplicateId == null, onClick = { duplicateId = null }, label = { Text("No duplicate") }, colors = wealthChipColors())
+                    data.items.filter { it.source == WealthSource.ACCOUNT }.forEach { account -> FilterChip(selected = duplicateId == account.sourceId, onClick = { duplicateId = account.sourceId }, label = { Text(account.name) }, colors = wealthChipColors()) }
+                }
             }
-        }
-        if (source == WealthSource.LOAN) {
-            Text("Same debt also represented by a wallet account? Select only if these are duplicate records, not the account that paid or received the loan.")
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = duplicateId == null, onClick = { duplicateId = null }, label = { Text("No duplicate") }, colors = wealthChipColors())
-                data.items.filter { it.source == WealthSource.ACCOUNT }.forEach { account -> FilterChip(selected = duplicateId == account.sourceId, onClick = { duplicateId = account.sourceId }, label = { Text(account.name) }, colors = wealthChipColors()) }
-            }
-        }
-        OutlinedTextField(days, { days = it.filter(Char::isDigit).take(4) }, label = { Text("Flag this estimate for review after (days)") }, singleLine = true)
-        OutlinedTextField(note, { note = it }, label = { Text("Notes / valuation source") }, modifier = Modifier.fillMaxWidth())
         }
         Row { Checkbox(included, { included = it }); Text("Count this in my net worth", Modifier.padding(top = JvySpacing.ActionInset)) }
         (localError ?: vm.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }

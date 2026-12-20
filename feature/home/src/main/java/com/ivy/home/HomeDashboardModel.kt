@@ -29,7 +29,7 @@ enum class HomeDashboardCardId(
     ),
     ACCOUNT_SUMMARY("account_summary", "Account summary"),
     RECENT_ACTIVITY("recent_activity", "Recent activity"),
-    FINANCIAL_HEALTH("financial_health", "Financial health"),
+    FINANCIAL_HEALTH("financial_health", "Safety net"),
 }
 
 @Immutable

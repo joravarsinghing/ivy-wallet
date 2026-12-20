@@ -1,5 +1,38 @@
 # Public release readiness — execution ledger
 
+## 2026-12-20 wealth-building product pass
+
+Implemented the audit follow-up across existing surfaces rather than adding another
+root tab:
+
+- Shared safety-net target calculation and wallet use case, with Goals progress,
+  inline essential-category selection, explicit create/update actions and a Home
+  safety-net card.
+- Financial Health overview now leads with the honest index state, key indicators,
+  at most two prioritized actions, contextual help, collapsible indicators and
+  coverage. Scenario Lab starts from recorded values with focused presets, and
+  Financial Guide worksheets show the prefilled estimate before assumptions.
+- Debt payoff comparison now opens from an outstanding borrowed loan in Loans.
+  Existing loan records provide only the outstanding balance and repayments, so
+  APR/payment/due-date fields remain explicitly manual; Financial Guide no longer
+  duplicates the standalone debt worksheet.
+- Protection & check-in hides empty credit fields and uses 1–5 rating chips for
+  the well-being check-in. Net worth editor collapses ownership, investment and
+  loan-term groups without changing saved values or calculations.
+- Financial Health is now an optional `MainTab` destination that can be added,
+  replaced, removed and reordered in Edit navigation. Its Iconoir `health-shield`
+  icon (MIT) replaces the duplicate bar chart.
+
+Verification: affected shared-domain, Goals, Home, Loans, Net worth, main and
+design/navigation/chart contract suites passed; app release Kotlin compilation
+passed. Candidate render reports refreshed at `feature/home/build/reports/paparazzi/debug/index.html`,
+`feature/goals/build/reports/paparazzi/debug/index.html`,
+`feature/loans/build/reports/paparazzi/debug/index.html`,
+`feature/networth/build/reports/paparazzi/debug/index.html` and
+`feature/main/build/reports/paparazzi/debug/index.html`. No screenshot golden was
+promoted. Real-device TalkBack/IME/large-text and owner visual approval remain
+open; no APK, version or signing identity was changed in this pass.
+
 ## 2026-12-05 signed build
 
 The owner-requested v0.7.6 build (238) passed release lint and APK signature

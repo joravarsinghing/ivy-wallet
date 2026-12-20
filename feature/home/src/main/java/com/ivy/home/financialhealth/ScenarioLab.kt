@@ -1,6 +1,15 @@
 package com.ivy.home.financialhealth
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +28,8 @@ import com.ivy.base.analytics.ChartSeries
 import com.ivy.base.analytics.ChartValue
 import com.ivy.base.analytics.Ink
 import com.ivy.design.system.JvyButton
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyTypography
 import com.ivy.design.system.chart.JvyTrendPlot
 import com.ivy.design.system.chart.jvyLineBand
@@ -27,6 +38,7 @@ import com.ivy.domain.usecase.financialhealth.ScenarioInput
 import com.ivy.domain.usecase.financialhealth.ScenarioLabCalculator
 import com.ivy.domain.usecase.financialhealth.ScenarioRequest
 import com.ivy.home.R
+import com.ivy.ui.money.formatDecimalMoney
 import java.math.BigDecimal
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -55,24 +67,75 @@ private enum class ScenarioField(val label: Int, val precision: Int = 2) {
     LIVING_COST_INCREASE(R.string.financial_health_living_cost_increase),
 }
 
+private enum class ScenarioPreset(val label: Int) {
+    CUSTOM(R.string.financial_health_preset_custom),
+    INCOME_STOPS(R.string.financial_health_preset_income_stops),
+    INCOME_DROPS(R.string.financial_health_preset_income_drops),
+    EMERGENCY_EXPENSE(R.string.financial_health_preset_emergency),
+    MAJOR_PURCHASE(R.string.financial_health_preset_purchase),
+}
+
+private fun ScenarioPreset.shockField(): ScenarioField? = when (this) {
+    ScenarioPreset.CUSTOM -> null
+    ScenarioPreset.INCOME_STOPS -> ScenarioField.LOST_MONTHS
+    ScenarioPreset.INCOME_DROPS -> ScenarioField.INCOME_REDUCTION
+    ScenarioPreset.EMERGENCY_EXPENSE -> ScenarioField.EMERGENCY_EXPENSE
+    ScenarioPreset.MAJOR_PURCHASE -> ScenarioField.PURCHASE
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ScenarioLab(state: FinancialHealthState.Ready) {
     val initialCash = state.available?.takeIf { it.signum() >= 0 }?.setScale(2, java.math.RoundingMode.DOWN)
-    val fields = remember(state) { mutableStateMapOf(ScenarioField.OPENING to initialCash?.toPlainString().orEmpty()) }
+    val initialEssentials = state.baseline?.monthlyBaseline?.takeIf { it.signum() > 0 }
+    val fields = remember(state) {
+        mutableStateMapOf(
+            ScenarioField.OPENING to initialCash?.toPlainString().orEmpty(),
+            ScenarioField.ESSENTIALS to initialEssentials?.stripTrailingZeros()?.toPlainString().orEmpty(),
+        )
+    }
     var days by remember { mutableStateOf("90") }
     var advanced by remember { mutableStateOf(false) }
+    var preset by remember { mutableStateOf(ScenarioPreset.CUSTOM) }
     var result by remember(state) { mutableStateOf<ScenarioComparison?>(null) }
     var invalid by remember(state) { mutableStateOf(false) }
+    fun update(field: ScenarioField, value: String) {
+        fields[field] = value
+        result = null
+        invalid = false
+    }
+    val ready = listOf(ScenarioField.OPENING, ScenarioField.INCOME, ScenarioField.ESSENTIALS)
+        .all { fields[it].orEmpty().toBigDecimalOrNull() != null }
+
     HealthSection {
         Text(stringResource(R.string.financial_health_scenario_intro, state.currency))
+        ScenarioStartingPoint(state)
+        Text(
+            stringResource(R.string.financial_health_preset_heading),
+            style = JvyTypography.SectionTitle,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+            ScenarioPreset.entries.forEach { option ->
+                FilterChip(
+                    selected = preset == option,
+                    onClick = {
+                        preset = option
+                        result = null
+                        invalid = false
+                    },
+                    shape = JvyShapes.Control,
+                    label = { Text(stringResource(option.label)) },
+                )
+            }
+        }
         val basics = ScenarioField.entries.take(3)
-        val shocks = ScenarioField.entries.drop(8)
-        val visible = basics + if (advanced) ScenarioField.entries.drop(3) else shocks.take(4)
+        val visible = basics + listOfNotNull(preset.shockField().takeUnless { advanced })
         visible.forEach { field ->
-            HealthDecimal(field.label, fields[field].orEmpty(), field.precision) {
-                fields[field] = it
-                result = null
-                invalid = false
+            HealthDecimal(field.label, fields[field].orEmpty(), field.precision) { update(field, it) }
+        }
+        if (advanced) {
+            (ScenarioField.entries.drop(3)).forEach { field ->
+                HealthDecimal(field.label, fields[field].orEmpty(), field.precision) { update(field, it) }
             }
         }
         HealthAction(stringResource(if (advanced) R.string.financial_health_fewer_inputs else R.string.financial_health_more_inputs)) {
@@ -83,21 +146,78 @@ internal fun ScenarioLab(state: FinancialHealthState.Ready) {
             result = null
             invalid = false
         }
-        JvyButton(onClick = {
-            result = runCatching {
-                ScenarioLabCalculator.simulate(scenarioRequest(state, fields, days))
-            }.getOrNull()
-            invalid = result == null
-        }) { Text(stringResource(R.string.financial_health_simulate)) }
+        if (!ready) {
+            Text(
+                stringResource(R.string.financial_health_scenario_required_hint),
+                style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        JvyButton(
+            onClick = {
+                result = runCatching {
+                    ScenarioLabCalculator.simulate(scenarioRequest(state, fields, days))
+                }.getOrNull()
+                invalid = result == null
+            },
+            enabled = ready,
+        ) { Text(stringResource(R.string.financial_health_simulate)) }
         HealthAction(stringResource(R.string.financial_health_reset)) {
             fields.clear()
             fields[ScenarioField.OPENING] = initialCash?.toPlainString().orEmpty()
+            fields[ScenarioField.ESSENTIALS] = initialEssentials?.stripTrailingZeros()?.toPlainString().orEmpty()
             days = "90"
+            preset = ScenarioPreset.CUSTOM
             result = null
             invalid = false
         }
         if (invalid) Text(stringResource(R.string.financial_health_scenario_input_hint))
         result?.let { ScenarioResults(it, state.currency) }
+    }
+}
+
+@Composable
+private fun ScenarioStartingPoint(state: FinancialHealthState.Ready) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = JvyShapes.Card,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(
+            modifier = Modifier.padding(JvySpacing.Group),
+            verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+        ) {
+            Text(stringResource(R.string.financial_health_starting_point), style = JvyTypography.SectionTitle)
+            StartingPointRow(
+                stringResource(R.string.financial_health_starting_available),
+                state.available?.let { formatDecimalMoney(it, state.currency) }
+                    ?: stringResource(R.string.financial_health_starting_available_unavailable),
+            )
+            StartingPointRow(
+                stringResource(R.string.financial_health_starting_surplus),
+                state.monthlySurplus?.let { formatDecimalMoney(it, state.currency) }
+                    ?: stringResource(R.string.financial_health_starting_surplus_unavailable),
+            )
+            StartingPointRow(
+                stringResource(R.string.financial_health_starting_essentials),
+                state.baseline?.monthlyBaseline?.let { baseline ->
+                    stringResource(R.string.financial_health_starting_essentials_value, formatDecimalMoney(baseline, state.currency))
+                } ?: stringResource(R.string.financial_health_starting_essentials_unavailable),
+            )
+            Text(
+                stringResource(R.string.financial_health_starting_note),
+                style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StartingPointRow(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
+        Text(label, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = JvyTypography.AmountSmall)
     }
 }
 

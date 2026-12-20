@@ -1,8 +1,12 @@
 package com.ivy.goals
 
 import androidx.compose.runtime.Immutable
+import com.ivy.domain.usecase.financialhealth.EmergencyBaselineResult
+import com.ivy.domain.usecase.financialhealth.SafetyNetSnapshot
+import com.ivy.domain.usecase.financialhealth.calculateSafetyNetTarget
 import com.ivy.domain.usecase.goal.GoalFundingGuidance
 import com.ivy.navigation.GoalsScreen
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -37,6 +41,12 @@ data class GoalAccount(
     val name: String,
     val balance: Double,
     val currency: String
+)
+
+@Immutable
+data class GoalCategoryOption(
+    val id: String,
+    val name: String,
 )
 
 @Immutable
@@ -76,6 +86,8 @@ data class GoalScreenState(
     val saveRevision: Long = 0,
     // Live acknowledgement identity, not a persisted financial field or a credential.
     val saveSession: String = "preview",
+    val safetyNet: SafetyNetSnapshot? = null,
+    val categories: List<GoalCategoryOption> = emptyList(),
 ) {
     val reservedAmount: Double
         get() = goals.sumOf { it.savedAmount }
@@ -113,6 +125,31 @@ data class GoalScreenState(
                 ),
                 goals = goals.map { it.copy(fundingGuidance = it.toFundingGuidance(asOfDate)) },
                 asOfDate = asOfDate,
+                categories = listOf(
+                    GoalCategoryOption("housing", "Housing"),
+                    GoalCategoryOption("food", "Food"),
+                    GoalCategoryOption("fun", "Eating out"),
+                ),
+                safetyNet = SafetyNetSnapshot(
+                    asOfDate = asOfDate,
+                    currency = "AED",
+                    target = calculateSafetyNetTarget(
+                        baseline = EmergencyBaselineResult(
+                            monthlyBaseline = BigDecimal("1700.00"),
+                            monthsUsed = 4,
+                            usedConfirmedOverride = false,
+                            explanation = "Average essential outgoings across 4 complete, reconciled months.",
+                        ),
+                        currency = "AED",
+                        targetMonths = 6,
+                        reservedAmount = BigDecimal("4000.00"),
+                    ),
+                    hasEssentialCategories = true,
+                    essentialCategoryIds = setOf("housing", "food"),
+                    uncategorizedTransactions = 0,
+                    hasPostedHistory = true,
+                    emergencyGoalIds = listOf(goals[1].id),
+                ),
             )
         }
 
@@ -127,6 +164,8 @@ data class GoalScreenState(
 sealed interface GoalsScreenEvent {
     data object Back : GoalsScreenEvent
     data object Retry : GoalsScreenEvent
+    data class ToggleEssentialCategory(val categoryId: String) : GoalsScreenEvent
+    data class SetSafetyNetMonths(val months: Int) : GoalsScreenEvent
     data class GoalCreated(val goal: Goal) : GoalsScreenEvent
     data class GoalUpdated(val goal: Goal) : GoalsScreenEvent
 }

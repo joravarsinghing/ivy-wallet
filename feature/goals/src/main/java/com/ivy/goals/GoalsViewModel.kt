@@ -6,8 +6,12 @@ import com.ivy.base.time.TimeProvider
 import com.ivy.data.db.entity.GoalAllocationEntity
 import com.ivy.data.db.entity.GoalEntity
 import com.ivy.data.db.entity.GoalKind
+import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.CurrencyRepository
 import com.ivy.data.repository.GoalRepository
+import com.ivy.domain.usecase.financialhealth.FinancialHealthStore
+import com.ivy.domain.usecase.financialhealth.SafetyNetSnapshot
+import com.ivy.domain.usecase.financialhealth.SafetyNetUseCase
 import com.ivy.wallet.domain.action.settings.BaseCurrencyAct
 import com.ivy.wallet.domain.action.account.AccountsAct
 import com.ivy.wallet.domain.action.account.CalcAccBalanceAct
@@ -29,6 +33,9 @@ class GoalsViewModel @Inject constructor(
     private val currencyRepository: CurrencyRepository,
     private val baseCurrencyAct: BaseCurrencyAct,
     private val timeProvider: TimeProvider,
+    private val categoryRepository: CategoryRepository,
+    private val safetyNetUseCase: SafetyNetUseCase,
+    private val healthStore: FinancialHealthStore,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(GoalScreenState.empty().copy(loading = true, saveSession = UUID.randomUUID().toString()))
     val uiState: StateFlow<GoalScreenState> = _uiState.asStateFlow()
@@ -41,8 +48,55 @@ class GoalsViewModel @Inject constructor(
         when (event) {
             GoalsScreenEvent.Back -> Unit
             GoalsScreenEvent.Retry -> refresh()
+            is GoalsScreenEvent.ToggleEssentialCategory -> toggleEssentialCategory(event.categoryId)
+            is GoalsScreenEvent.SetSafetyNetMonths -> setSafetyNetMonths(event.months)
             is GoalsScreenEvent.GoalCreated -> save(event.goal)
             is GoalsScreenEvent.GoalUpdated -> save(event.goal)
+        }
+    }
+
+    private fun toggleEssentialCategory(categoryId: String) {
+        if (_uiState.value.saving || _uiState.value.loading) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(saving = true, error = null)
+            try {
+                val current = healthStore.readUserData()
+                val updated = if (categoryId in current.essentialCategoryIds) {
+                    current.essentialCategoryIds - categoryId
+                } else {
+                    current.essentialCategoryIds + categoryId
+                }
+                healthStore.saveUserData(current.copy(essentialCategoryIds = updated))
+                loadState()
+                _uiState.value = _uiState.value.copy(saving = false, saveRevision = _uiState.value.saveRevision + 1)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    saving = false,
+                    error = "Couldn't save your essential categories. Please retry.",
+                )
+            }
+        }
+    }
+
+    private fun setSafetyNetMonths(months: Int) {
+        if (months !in 1..24 || _uiState.value.saving || _uiState.value.loading) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(saving = true, error = null)
+            try {
+                val current = healthStore.readUserData()
+                healthStore.saveUserData(current.copy(emergencyMonthsTarget = months))
+                loadState()
+                _uiState.value = _uiState.value.copy(saving = false, saveRevision = _uiState.value.saveRevision + 1)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    saving = false,
+                    error = "Couldn't save your safety-net target. Please retry.",
+                )
+            }
         }
     }
 
@@ -65,6 +119,17 @@ class GoalsViewModel @Inject constructor(
         val accounts = loadAccounts()
         val goals = goalRepository.findActiveGoals()
         val allocations = goals.flatMap { goal -> goalRepository.findAllocations(goal.id) }
+        // Optional guidance cannot make a usable goals list fail to load.
+        val safetyNet = loadSafetyNet(currency, asOfDate)
+        val categories = try {
+            categoryRepository.findAll()
+                .map { GoalCategoryOption(it.id.value.toString(), it.name.value) }
+                .sortedBy { it.name.lowercase() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
 
         _uiState.value = _uiState.value.copy(
             baseCurrency = currency,
@@ -77,9 +142,20 @@ class GoalsViewModel @Inject constructor(
                     asOfDate = asOfDate,
                 )
             },
+            safetyNet = safetyNet,
+            categories = categories,
             loading = false,
         )
     }
+
+    private suspend fun loadSafetyNet(currency: String, asOfDate: java.time.LocalDate): SafetyNetSnapshot? =
+        try {
+            safetyNetUseCase(currency, asOfDate, timeProvider.getZoneId())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
 
     private suspend fun loadAccounts(): List<GoalAccount> {
         val allTime = ClosedTimeRange.allTimeIvy(timeProvider)

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.TransactionHistoryItem
 import com.ivy.data.db.entity.SavedAnalyticsEntity
+import com.ivy.domain.usecase.financialhealth.SafetyNetSnapshot
 import com.ivy.home.customerjourney.CustomerJourneyCardModel
 import com.ivy.legacy.data.AppBaseData
 import com.ivy.legacy.data.BufferInfo
@@ -51,4 +52,5 @@ data class HomeState(
     val periodCapped: Boolean = false,
     val accountBalances: ImmutableList<com.ivy.wallet.domain.action.account.CalcAccBalanceAct.Output> = persistentListOf(),
     val paymentUndo: PostedPaymentUndo? = null,
+    val safetyNet: SafetyNetSnapshot? = null,
 )

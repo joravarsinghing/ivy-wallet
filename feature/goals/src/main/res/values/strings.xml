@@ -1,0 +1,21 @@
+<resources>
+    <string name="safety_net_title">Safety net</string>
+    <string name="safety_net_months_choice">%1$d months</string>
+    <string name="safety_net_hidden">Balances hidden. Show balances to review your safety net.</string>
+    <string name="safety_net_no_categories">Choose the categories that cover essentials to estimate a personal target.</string>
+    <string name="safety_net_uncategorized">Categorize your recent expenses so Jvy can complete the estimate.</string>
+    <string name="safety_net_need_months">Complete at least 3 full months with categorized essential spending to estimate your target.</string>
+    <string name="safety_net_coverage">%1$s of %2$d months covered</string>
+    <string name="safety_net_target_met">Target met</string>
+    <string name="safety_net_remaining">%1$s still needed</string>
+    <string name="safety_net_override_basis">Based on the %1$s monthly baseline you confirmed.</string>
+    <string name="safety_net_average_basis">Based on %1$s a month in essential spending across %2$d complete months.</string>
+    <string name="safety_net_target">Safety-net target %1$s</string>
+    <string name="safety_net_create_goal">Create safety-net goal</string>
+    <string name="safety_net_update_target">Update target to %1$s</string>
+    <string name="safety_net_goal_matches">Your emergency goal matches this target.</string>
+    <string name="safety_net_record_categories">Record categorized spending in your wallet to choose essential categories.</string>
+    <string name="safety_net_done_categories">Done with essentials</string>
+    <string name="safety_net_essential_categories">Essential categories</string>
+    <string name="safety_net_categories_help">Choose costs you must pay, such as housing, food and bills. Other categories count as optional spending.</string>
+</resources>

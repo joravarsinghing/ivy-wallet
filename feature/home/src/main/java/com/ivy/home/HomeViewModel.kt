@@ -25,6 +25,8 @@ import com.ivy.data.repository.SavedAnalyticsRepository
 import com.ivy.data.repository.mapper.TransactionMapper
 import com.ivy.domain.features.Features
 import com.ivy.domain.usecase.exchange.SyncExchangeRatesUseCase
+import com.ivy.domain.usecase.financialhealth.SafetyNetSnapshot
+import com.ivy.domain.usecase.financialhealth.SafetyNetUseCase
 import com.ivy.frp.fixUnit
 import com.ivy.frp.then
 import com.ivy.frp.thenInvokeAfter
@@ -46,6 +48,7 @@ import com.ivy.legacy.domain.action.viewmodel.home.ShouldHideIncomeAct
 import com.ivy.legacy.utils.dateNowUTC
 import com.ivy.legacy.utils.ioThread
 import com.ivy.navigation.BalanceScreen
+import com.ivy.navigation.GoalsScreen
 import com.ivy.navigation.MainScreen
 import com.ivy.navigation.Navigation
 import com.ivy.navigation.ReportScreen
@@ -127,6 +130,7 @@ class HomeViewModel @Inject constructor(
     private val savedAnalyticsRepository: SavedAnalyticsRepository,
     private val transactionRepository: com.ivy.data.repository.TransactionRepository,
     private val timelineLoader: HomeTimelineLoader,
+    private val safetyNetUseCase: SafetyNetUseCase,
 ) : ComposeViewModel<HomeState, HomeEvent>() {
     private var currentTheme by mutableStateOf(Theme.AUTO)
     private var name by mutableStateOf("")
@@ -182,6 +186,7 @@ class HomeViewModel @Inject constructor(
     private var dashboardEditorVisible by mutableStateOf(false)
     private var dashboardOrder by mutableStateOf(defaultHomeDashboardCards.map { it.id })
     private var savedAnalytics by mutableStateOf<ImmutableList<com.ivy.data.db.entity.SavedAnalyticsEntity>>(persistentListOf())
+    private var safetyNet by mutableStateOf<SafetyNetSnapshot?>(null)
 
     @Composable
     override fun uiState(): HomeState {
@@ -218,6 +223,7 @@ class HomeViewModel @Inject constructor(
             appliedPeriodSelection = appliedPeriodSelection,
             periodError = periodError,
             periodCapped = periodCapped,
+            safetyNet = safetyNet,
         )
     }
 
@@ -338,7 +344,7 @@ class HomeViewModel @Inject constructor(
                 HomeEvent.CloseDashboardEditor -> dashboardEditorVisible = false
                 is HomeEvent.SaveDashboard -> saveDashboard(event.order, event.visibleCards)
                 HomeEvent.OpenSavedReports -> nav.navigateTo(ReportScreen)
-                HomeEvent.OpenFinancialHealth -> nav.navigateTo(com.ivy.navigation.FinancialHealthScreen())
+                HomeEvent.OpenSafetyNet -> nav.navigateTo(GoalsScreen)
             }
         }
     }
@@ -379,7 +385,7 @@ class HomeViewModel @Inject constructor(
             HomeDateWindow(timeProvider.localDateNow(), timeProvider.localDateNow().plusDays(30)).toUtcRange(timeConverter)
         )
     } then ::loadAppBaseData then ::loadIncomeExpenseBalance then
-            ::loadBuffer then ::loadMoneyComingUp then
+            ::loadBuffer then ::loadMoneyComingUp then ::loadSafetyNet then
             ::loadDueTrns thenInvokeAfter ::loadCustomerJourney
 
     private suspend fun loadAppBaseData(
@@ -400,6 +406,7 @@ class HomeViewModel @Inject constructor(
                     timelineGeneration.next()
                     accountBalances = persistentListOf()
                     moneyComingUp = MoneyComingUpState()
+                    safetyNet = null
                     trend = trend.copy(points = persistentListOf(), loading = true, window = null)
                     history = persistentListOf()
                     stats = IncomeExpensePair.zero()
@@ -591,6 +598,17 @@ class HomeViewModel @Inject constructor(
             accountBalances = accountBalances,
         )
         if (baseData.baseCurrency == input.first) moneyComingUp = forecast
+        return input
+    }
+
+    private suspend fun loadSafetyNet(input: Pair<String, ClosedTimeRange>): Pair<String, ClosedTimeRange> {
+        safetyNet = try {
+            safetyNetUseCase(input.first, timeProvider.localDateNow(), timeProvider.getZoneId())
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
         return input
     }
 

@@ -83,6 +83,13 @@ fun BoxWithConstraintsScope.GoalsScreenContent(state: GoalScreenState, modifier:
                         JvyTextButton({ onEvent(GoalsScreenEvent.Retry) }) { Text("Retry") }
                     }
                 }
+                if (!state.loading && state.safetyNet != null) item(key = "safety-net", contentType = "insight", span = { GridItemSpan(maxLineSpan) }) {
+                    SafetyNetCard(
+                        state = state,
+                        onEvent = onEvent,
+                        modifier = if (goals.isEmpty()) Modifier.padding(horizontal = JvySpacing.PageGutter) else Modifier,
+                    )
+                }
                 if (state.loading && goals.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 } else if (goals.isEmpty() && state.error == null) item(span = { GridItemSpan(maxLineSpan) }) {

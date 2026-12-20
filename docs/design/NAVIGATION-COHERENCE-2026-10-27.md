@@ -28,7 +28,7 @@ All 28 destinations declared in `Screens.kt` are covered by the source contract 
 | ReportScreen | Shared header; filter remains direct, Save/Export remain in an accessible action menu. Filter overlay has modal Close, not page Back. |
 | BudgetScreen | Existing shared header and in-flow action pattern retained. |
 | GoalsScreen | Existing shared header/form pattern retained. |
-| FinancialHealthScreen | Added 2026-12-20. More entry and optional Home card; overview, guide and Scenario Lab are saved visits using shared subsection Back. |
+| FinancialHealthScreen | Added 2026-12-20. Registered as an optional Edit navigation destination and More entry, with an optional Home safety-net card; overview, guide, Scenario Lab and Protection & check-in are saved visits using shared subsection Back. |
 | SecurityScreen | Shared settings header replaces text-only Back; credential state and authorization unchanged. |
 | NetWorthScreen | Standalone header uses Back and existing tools; embedded root tab has no Back. |
 | LoansScreen | Existing shared planning header/filters retained. |
@@ -44,7 +44,7 @@ All 28 destinations declared in `Screens.kt` are covered by the source contract 
 
 ## Shared implementation
 
-Financial Health (added 2026-12-20) opens from More or the optional Home card. The overview, guide and Scenario Lab are separate saved visits of `FinancialHealthScreen`; each uses `JvySubsectionScaffold` so Back returns to the actual previous visit. The debt worksheet is a tool within the guide. The root tab list is unchanged.
+Financial Health opens from More, the optional Home safety-net card, or the optional Edit navigation destination. The overview, guide, Scenario Lab and Protection & check-in are separate saved visits of `FinancialHealthScreen`; each uses `JvySubsectionScaffold` so Back returns to the actual previous visit. The default five root tabs are unchanged; users can add, replace or reorder Financial Health like other optional destinations. Debt payoff comparisons now open from an outstanding borrowed loan in Loans rather than as a standalone Financial Guide worksheet.
 
 - `JvyBackButton`, `JvyCloseButton`, `JvyTopAppBar` and `JvySubsectionScaffold` own chrome. The shared controls have no Navigation dependency and cannot silently save/discard or redirect to Home.
 - Legacy edit/statistic/back adapters use the same arrow and target. Legacy `IvyModal` has a persistent top-right Close and a separately scrolling body; its Back-handler registration and keyboard/dismiss callbacks remain intact. Report filters retain draft/apply semantics with modal Close at the top.

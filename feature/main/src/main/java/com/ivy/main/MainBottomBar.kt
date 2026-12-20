@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvyFloatingAdd
+import com.ivy.design.system.JvyIcons
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -50,6 +51,7 @@ internal val mainDestinations = listOf(
     MainDestination(MainTab.LOANS, "Loans", Icons.Outlined.Handshake, LoansScreen),
     MainDestination(MainTab.REPORTS, "Reports", Icons.Outlined.BarChart, ReportScreen),
     MainDestination(MainTab.CATEGORIES, "Categories", Icons.Outlined.Category, CategoriesScreen),
+    MainDestination(MainTab.FINANCIAL_HEALTH, "Financial health", JvyIcons.HealthShield, FinancialHealthScreen()),
 )
 
 internal fun mainNavigationRailWidth(width: Dp, fontScale: Float = 1f): Dp = when {

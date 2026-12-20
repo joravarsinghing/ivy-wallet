@@ -1,6 +1,7 @@
 package com.ivy.home.financialhealth
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,10 +14,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyTextButton
 import com.ivy.design.system.JvyTypography
 import com.ivy.domain.usecase.financialhealth.CreditEntry
 import com.ivy.domain.usecase.financialhealth.FinancialHealthUserData
@@ -191,6 +197,11 @@ private fun adequacyLabel(adequacy: ProtectionAdequacy): Int = when (adequacy) {
 @Composable
 private fun CreditProfile(draft: FinancialHealthUserData, change: (FinancialHealthUserData) -> Unit) {
     val credit = draft.creditProfile ?: CreditEntry()
+    val hasData = draft.creditProfile?.let { entry ->
+        entry.score != null || !entry.bureau.isNullOrBlank() || !entry.country.isNullOrBlank() ||
+            !entry.utilizationPercent.isNullOrBlank() || !entry.reportDate.isNullOrBlank()
+    } == true
+    var editing by rememberSaveable { mutableStateOf(hasData) }
     fun update(entry: CreditEntry) = change(draft.copy(creditProfile = entry))
     // Keep partial digits editable while only committing a valid 100..1000 scale to stored data.
     var scaleText by remember(credit.scaleMax) {
@@ -199,35 +210,47 @@ private fun CreditProfile(draft: FinancialHealthUserData, change: (FinancialHeal
     HealthSection {
         Text(stringResource(R.string.financial_health_credit_title), style = JvyTypography.SectionTitle)
         Text(stringResource(R.string.financial_health_credit_explainer), style = JvyTypography.Supporting)
-        HealthDecimal(R.string.financial_health_credit_score, credit.score?.toString().orEmpty(), precision = 0) {
-            update(credit.copy(score = it.toIntOrNull()?.takeIf { value -> value > 0 }))
-        }
-        HealthDecimal(R.string.financial_health_credit_scale, scaleText, precision = 0) { value ->
-            scaleText = value
-            value.toIntOrNull()?.takeIf { it in 100..1000 }?.let { scale ->
-                update(credit.copy(scaleMax = scale))
+        if (!editing) {
+            JvyTextButton({ editing = true }) {
+                Text(stringResource(R.string.financial_health_credit_add))
+            }
+        } else {
+            HealthDecimal(R.string.financial_health_credit_score, credit.score?.toString().orEmpty(), precision = 0) {
+                update(credit.copy(score = it.toIntOrNull()?.takeIf { value -> value > 0 }))
+            }
+            HealthDecimal(R.string.financial_health_credit_scale, scaleText, precision = 0) { value ->
+                scaleText = value
+                value.toIntOrNull()?.takeIf { it in 100..1000 }?.let { scale ->
+                    update(credit.copy(scaleMax = scale))
+                }
+            }
+            HealthText(R.string.financial_health_credit_bureau, credit.bureau.orEmpty()) {
+                update(credit.copy(bureau = it))
+            }
+            HealthText(R.string.financial_health_credit_country, credit.country.orEmpty()) {
+                update(credit.copy(country = it))
+            }
+            HealthDecimal(R.string.financial_health_credit_utilization, credit.utilizationPercent.orEmpty()) {
+                update(credit.copy(utilizationPercent = it))
+            }
+            val reportDate = credit.reportDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            JvyDateField(
+                stringResource(R.string.financial_health_credit_date), reportDate,
+                { update(credit.copy(reportDate = it?.toString())) },
+                optional = true, latestDate = LocalDate.now(),
+            )
+            HealthTextButton(stringResource(R.string.financial_health_credit_clear)) {
+                scaleText = "850"
+                editing = false
+                change(draft.copy(creditProfile = null))
             }
         }
-        HealthText(R.string.financial_health_credit_bureau, credit.bureau.orEmpty()) {
-            update(credit.copy(bureau = it))
-        }
-        HealthText(R.string.financial_health_credit_country, credit.country.orEmpty()) {
-            update(credit.copy(country = it))
-        }
-        HealthDecimal(R.string.financial_health_credit_utilization, credit.utilizationPercent.orEmpty()) {
-            update(credit.copy(utilizationPercent = it))
-        }
-        val reportDate = credit.reportDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        JvyDateField(
-            stringResource(R.string.financial_health_credit_date), reportDate,
-            { update(credit.copy(reportDate = it?.toString())) },
-            optional = true, latestDate = LocalDate.now(),
-        )
-        HealthAction(stringResource(R.string.financial_health_credit_clear)) {
-            scaleText = "850"
-            change(draft.copy(creditProfile = null))
-        }
     }
+}
+
+@Composable
+private fun HealthTextButton(label: String, onClick: () -> Unit) {
+    JvyTextButton(onClick) { Text(label) }
 }
 
 @Composable
@@ -241,14 +264,10 @@ private fun HealthText(label: Int, value: String, change: (String) -> Unit) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WellBeingCheckIn(state: FinancialHealthState.Ready, checkIn: (List<Int>) -> Unit) {
-    var money by remember(state.date) { mutableStateOf("3") }
-    var unexpected by remember(state.date) { mutableStateOf("3") }
-    var goals by remember(state.date) { mutableStateOf("3") }
-    var stress by remember(state.date) { mutableStateOf("3") }
-    var freedom by remember(state.date) { mutableStateOf("3") }
-    var invalid by remember(state.date) { mutableStateOf(false) }
+    var answers by remember(state.date) { mutableStateOf(List(5) { 3 }) }
     HealthSection {
         Text(stringResource(R.string.financial_health_wellbeing_title), style = JvyTypography.SectionTitle)
         Text(stringResource(R.string.financial_health_wellbeing_explainer), style = JvyTypography.Supporting)
@@ -256,19 +275,44 @@ private fun WellBeingCheckIn(state: FinancialHealthState.Ready, checkIn: (List<I
         if (latest != null) {
             Text(stringResource(R.string.financial_health_wellbeing_latest, latest.date))
         }
-        HealthDecimal(R.string.financial_health_wellbeing_money, money, precision = 0) { money = it; invalid = false }
-        HealthDecimal(R.string.financial_health_wellbeing_unexpected, unexpected, precision = 0) { unexpected = it; invalid = false }
-        HealthDecimal(R.string.financial_health_wellbeing_goals, goals, precision = 0) { goals = it; invalid = false }
-        HealthDecimal(R.string.financial_health_wellbeing_stress, stress, precision = 0) { stress = it; invalid = false }
-        HealthDecimal(R.string.financial_health_wellbeing_choice, freedom, precision = 0) { freedom = it; invalid = false }
+        val labels = listOf(
+            R.string.financial_health_wellbeing_money,
+            R.string.financial_health_wellbeing_unexpected,
+            R.string.financial_health_wellbeing_goals,
+            R.string.financial_health_wellbeing_stress,
+            R.string.financial_health_wellbeing_choice,
+        )
+        labels.forEachIndexed { index, label ->
+            RatingRow(
+                label = stringResource(label),
+                selected = answers[index],
+                onSelect = { value -> answers = answers.toMutableList().also { it[index] = value } },
+            )
+        }
         HealthAction(stringResource(R.string.financial_health_wellbeing_save)) {
-            val answers = listOf(money, unexpected, goals, stress, freedom).map { it.toIntOrNull() }
-            if (answers.any { it == null || it !in 1..5 }) {
-                invalid = true
-            } else {
-                checkIn(answers.map { requireNotNull(it) })
+            checkIn(answers)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RatingRow(label: String, selected: Int, onSelect: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+        Text(label, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(JvySpacing.Tight),
+        ) {
+            (1..5).forEach { value ->
+                FilterChip(
+                    selected = selected == value,
+                    onClick = { onSelect(value) },
+                    shape = JvyShapes.Control,
+                    label = { Text(value.toString()) },
+                    modifier = Modifier.semantics { contentDescription = "$label: $value" },
+                )
             }
         }
-        if (invalid) Text(stringResource(R.string.financial_health_wellbeing_invalid), style = JvyTypography.Supporting)
     }
 }

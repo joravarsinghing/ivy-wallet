@@ -82,4 +82,12 @@
     <string name="help_loan_account_off">Leave this off to update the loan only, for example if the payment is already in your account history.</string>
     <string name="help_loan_account_update">Saving also updates the linked transaction in your account history.</string>
     <string name="help_loan_account_remove">Turning this off removes the linked transaction from your account history when you save.</string>
+    <string name="help_safety_net_title">What is my safety net?</string>
+    <string name="help_safety_net_body">Jvy multiplies your average monthly essential spending by the number of months you choose. Essential spending only includes categories you mark as essential. It needs at least 3 complete, reconciled months or a monthly baseline you confirmed.</string>
+    <string name="help_safety_net_example">If essentials average 2,000.00 AED a month, a 6-month safety net is 12,000.00 AED. Money already reserved in an emergency goal counts toward it.</string>
+    <string name="help_safety_net_why">A safety net can cover essential costs if income pauses. It is a target, not spendable cash.</string>
+    <string name="help_financial_health_title">What does this picture show?</string>
+    <string name="help_financial_health_body">It combines recorded wallet cash flow, emergency reserves, debts, goals and reviewed wealth items. Missing or unclassified data appears as needing attention instead of becoming a reassuring score.</string>
+    <string name="help_financial_health_example">If last month had no surplus and you have less than one month of essential spending set aside, Jvy highlights cash flow and resilience first.</string>
+    <string name="help_financial_health_why">See which part of your finances needs attention before changing anything.</string>
 </resources>

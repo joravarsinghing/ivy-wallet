@@ -1,0 +1,24 @@
+<resources>
+    <string name="loan_payoff_action">Compare payoff</string>
+    <string name="loan_payoff_title">Payoff comparison</string>
+    <string name="loan_payoff_source">From your loan record</string>
+    <string name="loan_payoff_balance">Outstanding balance</string>
+    <string name="loan_payoff_manual_note">Your loan record stores the balance and repayments, not the interest rate or minimum payment. Enter those contract terms to compare a manual estimate.</string>
+    <string name="loan_payoff_rate">Annual interest rate (%)</string>
+    <string name="loan_payoff_payment">Monthly payment</string>
+    <string name="loan_payoff_extra">Extra monthly payment</string>
+    <string name="loan_payoff_due">Next payment date</string>
+    <string name="loan_payoff_compare">Compare payoff strategies</string>
+    <string name="loan_payoff_input_hint">Enter a positive monthly payment, the annual rate (0 if interest-free), and a due date within the next month.</string>
+    <string name="loan_payoff_disclaimer">This illustration assumes a fixed rate, monthly payments and no fees or prepayment penalties. It does not edit your loan.</string>
+    <string name="loan_payoff_finish">Estimated debt-free date</string>
+    <string name="loan_payoff_interest">Interest paid during projection</string>
+    <string name="loan_payoff_remaining">Balance left at the end of the projection</string>
+    <string name="loan_payoff_increasing">The balance increases in at least one month because a payment does not cover the interest charged.</string>
+    <string name="loan_payoff_chart">Highest-rate-first payment breakdown</string>
+    <string name="loan_payoff_legend">Solid line: principal paid. Dashed line: interest paid.</string>
+    <string name="loan_payoff_first_principal">First payment · principal</string>
+    <string name="loan_payoff_first_interest">First payment · interest</string>
+    <string name="loan_payoff_principal_series">Principal</string>
+    <string name="loan_payoff_interest_series">Interest</string>
+</resources>

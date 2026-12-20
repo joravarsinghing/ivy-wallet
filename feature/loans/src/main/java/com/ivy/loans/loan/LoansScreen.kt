@@ -31,6 +31,10 @@ import com.ivy.design.system.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -57,6 +61,7 @@ import com.ivy.loans.loan.data.DisplayLoan
 import com.ivy.navigation.LoanDetailsScreen
 import com.ivy.navigation.LoansScreen
 import com.ivy.navigation.navigation
+import com.ivy.loans.R as LoanStrings
 import com.ivy.ui.R
 import com.ivy.ui.rememberScrollPositionListState
 import com.ivy.wallet.ui.theme.Blue
@@ -68,6 +73,7 @@ import com.ivy.wallet.ui.theme.toComposeColor
 import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 @Composable
 fun BoxWithConstraintsScope.LoansScreen(screen: LoansScreen) {
@@ -120,6 +126,7 @@ fun LoanPlanningContent(state: LoanScreenState, modifier: Modifier = Modifier, o
                         onLoanClick: (DisplayLoan) -> Unit = {}) {
     val loans = if (state.selectedTab == LoanTab.PENDING) state.pendingLoans else state.completedLoans
     val add = { onEvent(LoanScreenEvent.OnAddLoan) }
+    var payoffSeed by remember { mutableStateOf<LoanPayoffSeed?>(null) }
     Box(modifier.fillMaxSize().systemBarsPadding()) {
     Column(
         modifier = Modifier
@@ -167,15 +174,31 @@ fun LoanPlanningContent(state: LoanScreenState, modifier: Modifier = Modifier, o
                     Icons.Outlined.ReceiptLong)
             }
             if (loans.isNotEmpty()) item(key = "loan-overview-chart", contentType = "chart") { LoanOverviewChart(loans) }
-            items(loans, key = { it.loan.id }, contentType = { "loan" }) { item -> LoanItem(item) { onLoanClick(item) } }
+            items(loans, key = { it.loan.id }, contentType = { "loan" }) { item ->
+                LoanItem(item, state.baseCurrency, { onLoanClick(item) }) {
+                    payoffSeed = item.toLoanPayoffSeed(state.baseCurrency)
+                }
+            }
         }
     }
     JvyFloatingAdd("Loan", stringResource(R.string.add_loan), add, Modifier.align(Alignment.BottomEnd).imePadding())
     }
+    payoffSeed?.let { seed ->
+        LoanPayoffDialog(
+            seed = seed,
+            asOfDate = state.dateTime.atZone(ZoneId.systemDefault()).toLocalDate(),
+            onClose = { payoffSeed = null },
+        )
+    }
 }
 
 @Composable
-private fun LoanItem(displayLoan: DisplayLoan, onClick: () -> Unit) {
+private fun LoanItem(
+    displayLoan: DisplayLoan,
+    baseCurrency: String,
+    onClick: () -> Unit,
+    onPayoff: () -> Unit,
+) {
     val loan = displayLoan.loan
     val currency = displayLoan.currencyCode ?: getDefaultFIATCurrency().currencyCode
     val remaining = displayLoan.loanTotalAmount - displayLoan.amountPaid
@@ -194,6 +217,11 @@ private fun LoanItem(displayLoan: DisplayLoan, onClick: () -> Unit) {
             Text(com.ivy.design.system.financialText(displayLoan.formattedDisplayText), style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!com.ivy.design.system.LocalFinancialVisibility.current.hidden) LinearProgressIndicator(displayLoan.percentPaid.toFloat().coerceIn(0f, 1f), Modifier.fillMaxWidth().height(6.dp),
                 color = MaterialTheme.colorScheme.secondary, trackColor = MaterialTheme.colorScheme.surfaceVariant)
+            if (displayLoan.toLoanPayoffSeed(baseCurrency) != null) {
+                JvyTextButton({ onPayoff() }) {
+                    Text(stringResource(LoanStrings.string.loan_payoff_action))
+                }
+            }
         }
     }
 }

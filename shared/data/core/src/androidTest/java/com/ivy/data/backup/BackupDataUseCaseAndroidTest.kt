@@ -96,6 +96,7 @@ class BackupDataUseCaseAndroidTest {
             savedAnalyticsReader = db.savedAnalyticsDao,
             savedAnalyticsWriter = db.writeSavedAnalyticsDao,
             settlements = com.ivy.data.settlements.SettlementRepository(db, KotlinxSerializationModule.provideJson()),
+            receipts = com.ivy.data.settlements.ReceiptStore(appContext),
             wealthRepository = com.ivy.data.repository.WealthRepository(db),
             goalsReader = db.goalDao,
             goalAllocationsReader = db.goalAllocationDao,

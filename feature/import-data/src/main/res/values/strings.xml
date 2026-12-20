@@ -47,5 +47,5 @@
     <string name="wallet_backup_picker_title">Choose a Jvy Wallet backup</string>
     <string name="wallet_backup_picker_help">Pick a backup ZIP or JSON from Drive or your device. If Drive is missing from the picker, download the backup in the Drive app first. You can review what will be restored before continuing.</string>
     <string name="wallet_backup_picker_choose">Choose file</string>
-    <string name="backup_review_receipts">Receipt images and PDFs aren’t included in wallet backups. Copies saved separately or exported in a reimbursement ZIP stay where you saved them.</string>
+    <string name="backup_review_receipts">%1$d reimbursement receipt attachments included (%2$s). Images are optimized; PDFs are stored unchanged.</string>
 </resources>

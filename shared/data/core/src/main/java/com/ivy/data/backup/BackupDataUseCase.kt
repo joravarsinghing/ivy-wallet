@@ -32,6 +32,9 @@ import com.ivy.data.db.dao.write.WriteSavedAnalyticsDao
 import com.ivy.data.file.FileSystem
 import com.ivy.data.repository.AccountRepository
 import com.ivy.data.repository.mapper.AccountMapper
+import com.ivy.data.settlements.ClaimReceipt
+import com.ivy.data.settlements.ReceiptImport
+import com.ivy.data.settlements.ReceiptStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.async
@@ -82,22 +85,52 @@ class BackupDataUseCase @Inject constructor(
     private val goalsWriter: com.ivy.data.db.dao.write.WriteGoalDao,
     private val goalAllocationsWriter: com.ivy.data.db.dao.write.WriteGoalAllocationDao,
     private val settlements: com.ivy.data.settlements.SettlementRepository,
+    private val receipts: ReceiptStore,
     private val categoryRulesWriter: com.ivy.data.db.dao.write.WriteCategoryRuleDao,
 ) {
     suspend fun exportToFile(
         zipFileUri: Uri
     ) {
-        val json = generateJsonBackup()
+        // Shrink images first so the archive stays within the attachment size limits.
+        receipts.optimizeAll()
+        val (jsonString, attachments) = backupTransactionRunner.run {
+            val completeData = readCompleteData()
+            val attachments = completeData.settlements.flatMap { settlement ->
+                receipts.list(settlement.id).map { receipt ->
+                    BackupReceiptAttachment(
+                        claimId = settlement.id,
+                        receiptId = receipt.id,
+                        name = receipt.name,
+                        byteCount = receipts.byteSize(settlement.id, receipt),
+                    )
+                }
+            }
+            val exportData = completeData.copy(
+                jvyBackupVersion = JVY_BACKUP_VERSION,
+                reimbursementReceipts = attachments,
+            )
+            // Fail before the destination is opened (and truncated) when the metadata is invalid.
+            validateWalletBackupReceiptMetadata(exportData)
+            json.encodeToString(exportData) to attachments
+        }
         val output = checkNotNull(context.contentResolver.openOutputStream(zipFileUri, "wt"))
-        writeWalletBackupArchive(output, json)
+        // Stream each receipt straight into the archive; never load all attachments into memory.
+        writeWalletBackupArchive(output, jsonString, attachments) { attachment, stream ->
+            receipts.copy(
+                claimId = attachment.claimId,
+                receipt = ClaimReceipt(attachment.receiptId, attachment.name),
+                output = stream,
+            )
+        }
     }
 
     suspend fun generateJsonBackup(): String {
+        // JSON-only export: receipt attachments are part of the ZIP archive, not this payload.
         // Read linked collections from one consistent Room snapshot.
-        return backupTransactionRunner.run { generateJsonBackupInTransaction() }
+        return backupTransactionRunner.run { json.encodeToString(readCompleteData()) }
     }
 
-    private suspend fun generateJsonBackupInTransaction(): String {
+    private suspend fun readCompleteData(): IvyWalletCompleteData {
         return withContext(dispatchersProvider.io) {
             val accounts = async { accountDao.findAll() }
             val budgets = async { budgetDao.findAll() }
@@ -140,7 +173,7 @@ class BackupDataUseCase @Inject constructor(
                 categoryRules = categoryRulesReader.findAll(),
             )
 
-            json.encodeToString(completeData)
+            completeData
         }
     }
 
@@ -163,43 +196,78 @@ class BackupDataUseCase @Inject constructor(
 
     /** Read and validate a backup without changing the wallet. The confirmation imports these same bytes. */
     suspend fun prepareWalletBackup(uri: Uri): WalletBackupPreview = withContext(dispatchersProvider.io) {
-        val (payload, format) = readBackupPayload(uri) {}
+        val backup = readBackupPayload(uri) {}
             ?: error("The selected file is not a readable wallet backup.")
-        val data = json.decodeFromString<IvyWalletCompleteData>(payload)
-        require(data.hasImportableData()) { "The backup contains no accounts, transactions, or settings to import." }
-        data.wealth?.let(wealthRepository::validate)
-        validatePlanningData(data)
-        val currencies = data.settings.map { it.currency.uppercase(java.util.Locale.ROOT) }.distinct()
-        require(currencies.size <= 1) { "The backup has conflicting wallet currencies." }
-        WalletBackupPreview(
-            payload = payload, format = format, transactions = data.transactions.size,
-            accounts = data.accounts.size, categories = data.categories.size, currency = currencies.singleOrNull(),
-            settlements = data.settlements.size, plannedPayments = data.plannedPaymentRules.size, budgets = data.budgets.size,
-            goals = data.goals.size, loans = data.loans.size, netWorthItems = data.wealth?.items.orEmpty().size,
-            tags = data.tags.size, savedReports = data.savedAnalytics.size,
-        )
+        try {
+            val data = json.decodeFromString<IvyWalletCompleteData>(backup.payload)
+            require(data.hasImportableData()) { "The backup contains no accounts, transactions, or settings to import." }
+            data.wealth?.let(wealthRepository::validate)
+            validatePlanningData(data)
+            val currencies = data.settings.map { it.currency.uppercase(java.util.Locale.ROOT) }.distinct()
+            require(currencies.size <= 1) { "The backup has conflicting wallet currencies." }
+            // ZIP metadata was validated while staging; plain JSON with metadata was refused.
+            if (data.reimbursementReceipts.isNotEmpty()) validateWalletBackupReceiptMetadata(data)
+            WalletBackupPreview(
+                payload = backup.payload, format = backup.format, transactions = data.transactions.size,
+                accounts = data.accounts.size, categories = data.categories.size, currency = currencies.singleOrNull(),
+                settlements = data.settlements.size, plannedPayments = data.plannedPaymentRules.size, budgets = data.budgets.size,
+                goals = data.goals.size, loans = data.loans.size, netWorthItems = data.wealth?.items.orEmpty().size,
+                tags = data.tags.size, savedReports = data.savedAnalytics.size,
+                reimbursementReceipts = backup.receiptImports.size,
+                reimbursementReceiptBytes = backup.receiptImports.sumOf { it.expectedBytes },
+                receiptImports = backup.receiptImports,
+                stagingDirectory = backup.stagingDirectory,
+            )
+        } catch (error: Exception) {
+            backup.stagingDirectory?.deleteRecursively()
+            throw error
+        }
     }
 
     suspend fun importBackupFile(
         backupFileUri: Uri,
         onProgress: suspend (progressPercent: Double) -> Unit
-    ): ImportResult = importBackup(onProgress) { progress ->
-        readBackupPayload(backupFileUri, progress)?.first
-            ?: error("The selected file is not a readable wallet backup.")
+    ): ImportResult {
+        var loaded: LoadedBackup? = null
+        try {
+            return importBackup(onProgress) { progress ->
+                readBackupPayload(backupFileUri, progress)?.also {
+                    // Preflight before the Room restore; nothing is written when a receipt is invalid.
+                    if (it.receiptImports.isNotEmpty()) receipts.validateImport(it.receiptImports)
+                    loaded = it
+                } ?: error("The selected file is not a readable wallet backup.")
+            }
+        } finally {
+            loaded?.stagingDirectory?.deleteRecursively()
+        }
     }
 
     suspend fun importBackupPreview(
         preview: WalletBackupPreview,
         onProgress: suspend (Double) -> Unit,
-    ): ImportResult = importBackup(onProgress) { preview.payload }
+    ): ImportResult = try {
+        importBackup(onProgress) { _ ->
+            // Preflight before the Room restore; nothing is written when a receipt is invalid.
+            if (preview.receiptImports.isNotEmpty()) receipts.validateImport(preview.receiptImports)
+            LoadedBackup(
+                payload = preview.payload,
+                format = preview.format,
+                receiptImports = preview.receiptImports,
+                stagingDirectory = preview.stagingDirectory,
+            )
+        }
+    } finally {
+        preview.discard()
+    }
 
     private suspend fun importBackup(
         onProgress: suspend (Double) -> Unit,
-        payload: suspend (suspend (Double) -> Unit) -> String,
+        load: suspend (suspend (Double) -> Unit) -> LoadedBackup,
     ): ImportResult = withContext(dispatchersProvider.io) {
         var imported = false
         return@withContext try {
-            importJson(payload(onProgress), onProgress).also {
+            val backup = load(onProgress)
+            importBackupPayload(backup.payload, backup.receiptImports, onProgress).also {
                 imported = it.errorMessage == null
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -224,29 +292,40 @@ class BackupDataUseCase @Inject constructor(
     private suspend fun readBackupPayload(
         backupFileUri: Uri,
         onProgress: suspend (progressPercent: Double) -> Unit,
-    ): Pair<String, WalletBackupFormat>? {
+    ): LoadedBackup? {
         val zipped = try {
             extractAndReadBackupZip(backupFileUri, onProgress)
         } catch (error: com.ivy.base.legacy.UnsafeArchiveException) {
             throw error // Never retry an unsafe archive as plain text.
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
+        } catch (error: IllegalArgumentException) {
+            throw error // Receipt metadata problems are reported, never retried as plain text.
         } catch (_: Exception) { null }
-        if (!zipped.isNullOrBlank()) return zipped to WalletBackupFormat.ZIP
+        if (zipped != null) return zipped
 
         return fileSystem.readAutoBounded(backupFileUri).fold({ throw it.e }, { payload ->
-            payload.takeIf(String::isNotBlank)?.let { it to WalletBackupFormat.JSON }
+            payload.takeIf(String::isNotBlank)?.let {
+                val data = json.decodeFromString<IvyWalletCompleteData>(it)
+                require(data.reimbursementReceipts.isEmpty()) {
+                    "Choose the wallet backup ZIP to restore receipt attachments."
+                }
+                LoadedBackup(payload = it, format = WalletBackupFormat.JSON)
+            }
         })
     }
 
     private suspend fun extractAndReadBackupZip(
         backupFileUri: Uri,
         onProgress: suspend (progressPercent: Double) -> Unit
-    ): String? {
+    ): LoadedBackup? {
         val cacheFolderPath = java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(), "backup-").toFile()
+        var stagingDirectory: File? = null
 
         return try {
-            unzip(context, backupFileUri, cacheFolderPath)
+            val input = context.contentResolver.openInputStream(backupFileUri)
+                ?: throw java.io.FileNotFoundException("Could not open the selected file.")
+            input.use { unzip(it, cacheFolderPath) }
 
             onProgress(0.05)
 
@@ -259,11 +338,80 @@ class BackupDataUseCase @Inject constructor(
             val jsonFile = filesList.singleOrNull()
                 ?: error("The backup archive must contain exactly one JSON data file.")
 
-            fileSystem.readAutoBounded(jsonFile.toUri()).fold({ throw it.e }, { it })
+            val payload = fileSystem.readAutoBounded(jsonFile.toUri()).fold({ throw it.e }, { it })
+            val data = json.decodeFromString<IvyWalletCompleteData>(payload)
+            val attachments = validateWalletBackupReceiptMetadata(data)
+            val staged = if (attachments.isEmpty()) null else stageReceipts(cacheFolderPath, attachments)
+            stagingDirectory = staged?.second
+            LoadedBackup(
+                payload = payload,
+                format = WalletBackupFormat.ZIP,
+                receiptImports = staged?.first.orEmpty(),
+                stagingDirectory = stagingDirectory,
+            )
+        } catch (error: Exception) {
+            stagingDirectory?.deleteRecursively()
+            throw error
         } finally {
             cacheFolderPath.deleteRecursively()
         }
     }
+
+    /**
+     * Copies the archive receipts into a fresh staging directory so the preview and the
+     * confirmation read the same bytes even after the extraction folder is deleted.
+     */
+    private fun stageReceipts(
+        extractedRoot: File,
+        attachments: List<BackupReceiptAttachment>,
+    ): Pair<List<ReceiptImport>, File> {
+        val paths = attachments.map { walletBackupReceiptPath(it.claimId, it.receiptId, it.name) }
+        val receiptsPrefix = paths.first().substringBefore('/') + "/"
+        val extractedReceipts = extractedRoot.walkTopDown()
+            .filter(File::isFile)
+            .map { it to it.relativeTo(extractedRoot).invariantSeparatorsPath }
+            .filter { (_, path) -> path.startsWith(receiptsPrefix) }
+            .toList()
+        require(extractedReceipts.all { (_, path) -> path in paths }) {
+            "The backup contains an unexpected receipt file."
+        }
+        val staging = java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(), "backup-receipts-").toFile()
+        try {
+            val imports = attachments.map { attachment ->
+                val path = walletBackupReceiptPath(attachment.claimId, attachment.receiptId, attachment.name)
+                val source = extractedReceipts.singleOrNull { (_, candidate) -> candidate == path }?.first
+                require(source != null && source.isFile) { "The backup is missing a receipt attachment." }
+                require(source.length() == attachment.byteCount) {
+                    "A receipt attachment is damaged or incomplete."
+                }
+                val directory = File(staging, attachment.claimId)
+                check(directory.isDirectory || directory.mkdirs()) { "Could not stage the receipt attachments." }
+                val destination = File(directory, "${attachment.receiptId}.${attachment.name.substringAfterLast('.')}")
+                source.copyTo(destination, overwrite = true)
+                require(destination.length() == attachment.byteCount) {
+                    "A receipt attachment could not be staged."
+                }
+                ReceiptImport(
+                    claimId = attachment.claimId,
+                    receiptId = attachment.receiptId,
+                    name = attachment.name,
+                    source = destination,
+                    expectedBytes = attachment.byteCount,
+                )
+            }
+            return imports to staging
+        } catch (error: Exception) {
+            staging.deleteRecursively()
+            throw error
+        }
+    }
+
+    private data class LoadedBackup(
+        val payload: String,
+        val format: WalletBackupFormat,
+        val receiptImports: List<ReceiptImport> = emptyList(),
+        val stagingDirectory: File? = null,
+    )
 
     suspend fun importJson(
         jsonString: String,
@@ -278,6 +426,46 @@ class BackupDataUseCase @Inject constructor(
         }
         // Validate original snapshot checksums before adapting source IDs to existing accounts.
         val originalData = json.decodeFromString<IvyWalletCompleteData>(jsonString)
+        // This entry point has no archive entries to restore the referenced attachments from.
+        require(originalData.reimbursementReceipts.isEmpty()) {
+            "Choose the wallet backup ZIP to restore receipt attachments."
+        }
+        return importDecodedData(originalData, receiptImports = emptyList(), onProgress, aiProfile)
+    }
+
+    /** ZIP/archive import: metadata is accepted only when it matches the staged files exactly. */
+    private suspend fun importBackupPayload(
+        jsonString: String,
+        receiptImports: List<ReceiptImport>,
+        onProgress: suspend (Double) -> Unit,
+    ): ImportResult {
+        require(jsonString.isNotBlank()) { "The backup file is empty." }
+        val originalData = json.decodeFromString<IvyWalletCompleteData>(jsonString)
+        val attachments = if (originalData.reimbursementReceipts.isNotEmpty() || receiptImports.isNotEmpty()) {
+            validateWalletBackupReceiptMetadata(originalData)
+        } else {
+            emptyList()
+        }
+        require(attachments.size == receiptImports.size) {
+            "The backup receipt attachments do not match the archive."
+        }
+        attachments.zip(receiptImports).forEach { (attachment, receiptImport) ->
+            require(
+                attachment.claimId == receiptImport.claimId &&
+                    attachment.receiptId == receiptImport.receiptId &&
+                    attachment.name == receiptImport.name &&
+                    attachment.byteCount == receiptImport.expectedBytes
+            ) { "The backup receipt attachments do not match the archive." }
+        }
+        return importDecodedData(originalData, receiptImports, onProgress, aiProfile = false)
+    }
+
+    private suspend fun importDecodedData(
+        originalData: IvyWalletCompleteData,
+        receiptImports: List<ReceiptImport>,
+        onProgress: suspend (Double) -> Unit,
+        aiProfile: Boolean,
+    ): ImportResult {
         originalData.wealth?.let(wealthRepository::validate)
         require(originalData.hasImportableData()) {
             "The backup contains no accounts, transactions, or settings to import."
@@ -309,6 +497,8 @@ class BackupDataUseCase @Inject constructor(
             applySharedPrefs(ivyWalletCompleteData.sharedPrefs)
             applyNetWorthSettings(ivyWalletCompleteData)
         }
+        // Restore the attachment files only after the database transaction succeeded.
+        if (receiptImports.isNotEmpty()) receipts.`import`(receiptImports)
         onProgress(1.0)
 
         return ImportResult(

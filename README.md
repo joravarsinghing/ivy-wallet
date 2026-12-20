@@ -183,7 +183,7 @@ For an unlisted app, **Other app / AI conversion** offers a copyable schema and 
 
 In **Settings**, use the available export/backup actions to save a **CSV ledger** or a **complete native Jvy/Ivy backup**. Native JSON/ZIP is the appropriate format for restoring the app's richer data; **CSV is not a complete backup**. Keep the original export until you've checked the import counts, accounts, transactions, transfers, goals, loans and net-worth values.
 
-**Receipt attachments** stay in private app storage and are excluded from native backups. Export a reimbursement ZIP before changing phones or clearing app data if you want to keep the files.
+**Receipt attachments** are included in native wallet ZIP backups. Images are optimized to WebP; PDFs are stored unchanged. Existing receipt images are optimized in the background when the app starts, and imported images are optimized during restore. The ZIP is unencrypted and only as private as the storage you choose, so treat it as sensitive. Older backups remain compatible, and a separate reimbursement ZIP is still available when you need claim-ready exports.
 
 **Important:** Native backup files are **not automatically encrypted**. Protect them in private or encrypted storage. Backups of financial data intentionally do **not** transfer your app PIN/recovery credentials.
 

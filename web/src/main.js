@@ -2,7 +2,7 @@ import { autoBackupDue, backupDay, backupDue, hasWalletData } from './backup-rem
 import './style.css';
 import googleMark from './google-mark.svg?raw';
 import { closeDriveSession, connectDrive, downloadDriveBackup, driveAccount, driveAvailable, listDriveBackups, prepareDrive, uploadWebBackup } from './drive.js';
-import { balances, blankWallet, isPosted, limit, minor, money, normalizeWallet, readWalletFile, supportedAccountCurrency } from './wallet.js';
+import { balances, blankWallet, decodeNativeReceipt, isPosted, limit, minor, money, nativeReceiptSummary, normalizeWallet, readWalletFile, supportedAccountCurrency } from './wallet.js';
 import { loadWallet, saveWallet as storeWallet, WalletChangedError } from './storage.js';
 import { browserInvite, equalLedger, finishUpload, heldProtectedTransactions, linkedDevices, linkBrowser, mergeLedger, missingLedgerReferences, prepareUpload, pullLedger, reassignLedgerReferences, registerBrowser, rejectedSyncAccounts, revokeBrowser, syncAvailable, walletWithLedger, webLedger } from './sync.js';
 import { icon } from './icons.js';
@@ -134,6 +134,13 @@ function going(key, id) {
   try { return route + '/' + encodeURIComponent(id); } catch { return route; }
 }
 const numeral = (value, currency) => format(decimalMinor(value), currency);
+const fileSize = bytes => {
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = Number.isFinite(bytes) ? Math.max(0, bytes) : 0;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+};
 
 
 function report(message, error = false) {
@@ -385,6 +392,7 @@ function claimCards(key) {
 function claimDetail(record, title) {
   if (!record) return `${heading(title)}<p class="quiet">This record is unavailable.</p>`;
   const lines = record.balances ?? [];
+  const receipts = record.web ? [] : wallet.nativeReceipts.filter(file => file.claimId === record.id);
   return `${heading(record.title, record.web ? iconButton('edit-claim', 'Edit claim', 'settings') : '')}
     ${record.web ? '' : snapshotNote()}
     <section class="panel inset account-balance"><p class="quiet">${route === 'splits' ? 'Bill total' : 'Claim total'} · ${safe(record.status)}</p>
@@ -398,7 +406,10 @@ function claimDetail(record, title) {
       </div><p class="quiet">Claim status changes do not post a transaction. Record money received in Transactions to update your balance.</p>` :
         `<h2>Payments</h2><div class="snapshot-list">${lines.filter(Boolean).map(balance => snapshotCard(
           `${balance.from ?? record.selfName ?? 'You'} pays ${balance.to ?? record.selfName ?? 'you'}`,
-          'Remaining', format(settlementMinor(outstanding(balance), record.currency), record.currency))).join('')}</div>`}
+          'Remaining', format(settlementMinor(outstanding(balance), record.currency), record.currency))).join('')}</div>
+        ${receipts.length ? `<h2>Receipt attachments</h2><div class="snapshot-list">${receipts.map(file => `<div class="panel snapshot-card evidence-row"><span>${safe(file.name)}</span>
+          ${iconButton('download-evidence', 'Download ' + safe(file.name), 'export', `data-id="${safe(file.receiptId)}"`)}
+        </div>`).join('')}</div><p class="quiet">Android receipt attachments are read-only here. Edit the claim in Android to change them.</p>` : ''}`}
     ${record.notes ? `<p class="record-note">${safe(record.notes)}</p>` : ''}`;
 }
 
@@ -469,8 +480,10 @@ function claimExport() {
   for (const item of filteredClaims('claims')) {
     const timestamp = sourceDate(item.date);
     const amount = item.amount === null ? '' : `${item.amount / 100000000n}.${String(item.amount % 100000000n).padStart(8, '0').replace(/0+$/, '') || '00'}`;
+    const attachments = [...(item.evidence ?? []).map(file => file.name),
+      ...wallet.nativeReceipts.filter(file => file.claimId === item.id).map(file => file.name)];
     rows.push([item.title, item.party, category(item.categoryId), timestamp === null ? '' : dateInput(new Date(timestamp)),
-      item.currency, amount, item.status, item.evidence?.map(file => file.name).join(' | ')]);
+      item.currency, amount, item.status, attachments.join(' | ')]);
   }
   download('\ufeff' + rows.map(row => row.map(csvCell).join(',')).join('\r\n'), 'Jvy_Wallet_Reimbursements.csv', 'text/csv;charset=utf-8');
 }
@@ -737,7 +750,7 @@ function backups() {
   return `<section class="panel inset dashboard-card">
       <h2>Wallet backups</h2>
       <div class="actions"><a class="secondary button-link" href="#drive">${googleMark} Google Drive backup</a></div>
-      <p class="quiet">Backups keep a copy outside this browser. Clearing Jvy’s site data can erase your local wallet.</p>
+      <p class="quiet">Backups keep a copy outside this browser, including imported Android receipt attachments. Clearing Jvy’s site data can erase your local wallet.</p>
       <label class="check"><input id="backup-exit-prompt" type="checkbox"${preferences.backupExitPrompt !== false ? ' checked' : ''}>
         Warn before closing with a newer wallet</label>
       ${navigator.storage?.persist ? button('backup-protect', 'Protect local storage', '', 'text') : ''}
@@ -807,11 +820,13 @@ async function runDrive(message, operation, focusAction) {
 
 function reviewImport(preview, filename) {
   if (syncState) throw new Error('Open backups in a separate browser profile while this wallet is linked.');
+  const receipts = nativeReceiptSummary(preview);
   dialog('Review backup', `<div class="record-body"><p>${safe(filename)}</p><dl>
     <dt>Accounts</dt><dd>${preview.accounts.length}</dd>
     <dt>Transactions</dt><dd>${preview.transactions.length}</dd>
     <dt>Web claims</dt><dd>${preview.claims.length}</dd>
     <dt>Claim attachments</dt><dd>${preview.claims.reduce((count, claim) => count + claim.evidence.length, 0)}</dd>
+    <dt>Android receipts</dt><dd>${receipts.count}${receipts.count ? ` · ${fileSize(receipts.bytes)}` : ''}</dd>
     <dt>Need review</dt><dd>${preview.transactions.filter(row => row.needsReview).length}</dd>
     </dl>${hasWalletData(wallet) ? '<p>This replaces this browser’s wallet.</p>' : ''}
     <div class="actions"><button type="button" class="primary" data-action="confirm-import">Open backup</button>
@@ -1069,6 +1084,7 @@ document.addEventListener('click', event => {
       <dt>Log a purchase</dt><dd>Open Transactions, add an expense, and choose the account that paid.</dd>
       <dt>Transfers</dt><dd>For different currencies, enter what left the first account and what arrived in the second.</dd>
       <dt>Backups and linked devices</dt><dd>A backup is a separate dated copy. Linked devices exchange ledger edits. Ask your Jvy host for a setup code, or ask the wallet owner for a one-time link code.</dd>
+      <dt>Android receipt attachments</dt><dd>Opening an Android wallet backup keeps its optimized receipt images and original PDFs. Web backups preserve them, and you can download them read-only from the claim. Edit them in Android.</dd>
     </dl></div>`);
   if (action === 'sync-setup' && !syncState) {
     if (!wallet.currency || !wallet.accounts.length) {
@@ -1127,7 +1143,7 @@ document.addEventListener('click', event => {
   }
   if (action === 'drive-upload-confirm' && driveAccount()) {
     dialog('Back up to Drive', `<div class="record-body">
-      <p>Save an unencrypted copy of this browser’s wallet to ${safe(driveAccount())}. It includes your browser reimbursement evidence and original Android backup data, if present.</p>
+      <p>Save an unencrypted copy of this browser’s wallet to ${safe(driveAccount())}. It includes your browser reimbursement evidence, imported Android receipt attachments, and original Android backup data, if present.</p>
       ${button('drive-upload', 'Back up to Drive', 'export', 'primary')}
     </div>`);
   }
@@ -1183,11 +1199,15 @@ document.addEventListener('click', event => {
   if (action === 'claim-export') claimExport();
   if (action === 'download-evidence' || action === 'rename-evidence') {
     const file = wallet.claims.find(row => row.id === detail)?.evidence.find(row => row.id === id);
-    if (!file) return;
     if (action === 'download-evidence') {
-      const bytes = Uint8Array.from(atob(file.data), char => char.charCodeAt(0));
-      download(bytes, file.name, file.mime);
-    } else {
+      if (file) {
+        const bytes = Uint8Array.from(atob(file.data), char => char.charCodeAt(0));
+        download(bytes, file.name, file.mime);
+      } else {
+        const receipt = wallet.nativeReceipts.find(row => row.claimId === detail && row.receiptId === id);
+        if (receipt) download(decodeNativeReceipt(receipt), receipt.name, receipt.mime);
+      }
+    } else if (file) {
       dialog('Rename evidence', `<form data-form="rename-evidence" data-id="${safe(id)}">
         <label>File name <input required maxlength="120" name="name" value="${safe(file.name)}"></label>
         <button class="primary" type="submit">Save name</button></form>`);

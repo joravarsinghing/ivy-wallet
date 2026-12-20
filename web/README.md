@@ -14,10 +14,10 @@ For a local server, run `python3 -m http.server 8080 --directory dist` after bui
 
 - Import an Android ZIP or JSON, or a Jvy web backup. Confirm the preview before replacing the current wallet.
 - Add accounts and record income, expenses, and transfers. Imported Android transactions remain available for review. Balances use the account currency and exclude future entries or unresolved transfers.
-- Create browser reimbursement claims, attach images or PDFs, and download evidence under its saved name. CSV exports use the current reimbursement filters and show the evidence filenames. A claim status change leaves the ledger balance untouched.
+- Create browser reimbursement claims, attach images or PDFs, and download evidence under its saved name. CSV exports use the current reimbursement filters and show web evidence plus imported Android receipt filenames. A claim status change leaves the ledger balance untouched.
 - Android budgets, payment rules, bill splits, savings goals, loans, and net-worth items open as read-only snapshots where included in the backup.
-- Save a web backup to keep browser edits and evidence. The original Android JSON can be downloaded separately. Browser edits do not write back to Android. Evidence stored on Android requires the separate reimbursement export from Android.
-- Local files and hosted origins may use different browser storage. Save a web backup before moving to a new copy. Optional linked-device sync uses the Jvy relay. A web-only user can enable it after creating a wallet, using a one-time setup code from the host operator. Setup, linking and revocation are available in web Settings. Claims and evidence stay in the browser or its backup. See [sync hosting](../sync/README.md).
+- Save a web backup to keep browser edits and evidence. The original Android JSON can be downloaded separately. Browser edits do not write back to Android. Android wallet backups preserve optimized receipt images and original PDFs. Opening one here keeps those receipts in your web wallet, web backups preserve them, and you can download them read-only from the claim. Native Android claims stay read-only. The separate reimbursement ZIP export from Android remains available.
+- Local files and hosted origins may use different browser storage. Save a web backup before moving to a new copy. Optional linked-device sync uses the Jvy relay. A web-only user can enable it after creating a wallet, using a one-time setup code from the host operator. Setup, linking and revocation are available in web Settings. Claims, evidence and imported Android receipts stay in the browser or its backup. See [sync hosting](../sync/README.md).
 
 ## Google Drive setup
 

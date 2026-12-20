@@ -12,6 +12,7 @@ import com.ivy.base.legacy.Theme
 import com.ivy.base.model.TransactionType
 import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.repository.LegalRepository
+import com.ivy.data.settlements.ReceiptStore
 import com.ivy.frp.test.TestIdlingResource
 import com.ivy.legacy.IvyWalletCtx
 import com.ivy.base.threading.DispatchersProvider
@@ -44,6 +45,7 @@ class RootViewModel @Inject constructor(
     private val dataStore: com.ivy.data.datastore.IvyDataStore,
     val screenCapturePreferences: com.ivy.security.ScreenCapturePreferences,
     private val routeValidator: RestoredRouteValidator,
+    private val receipts: ReceiptStore,
     private val dispatchers: DispatchersProvider,
 ) : ViewModel() {
 
@@ -116,6 +118,7 @@ class RootViewModel @Inject constructor(
             // Optional housekeeping cannot turn a usable wallet into a startup failure.
             optionalHousekeeping { transactionReminderLogic.scheduleReminder() }
             optionalHousekeeping { migrationsManager.executeMigrations() }
+            optionalHousekeeping { receipts.optimizeAll() }
         }
     }
 

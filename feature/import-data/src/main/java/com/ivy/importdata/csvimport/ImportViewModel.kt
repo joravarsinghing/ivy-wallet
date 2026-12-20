@@ -393,12 +393,19 @@ class ImportViewModel @Inject constructor(
     private fun resetState() {
         currentDriveReviewId = null
         _driveBackupName.value = null
+        _backupPreview.value?.discard()
         _backupPreview.value = null
         restoredCurrency = null
         _isWalletBackup.value = false
         _aiPreview.value = null
         _aiError.value = null
         _importStep.value = ImportStep.IMPORT_FROM
+    }
+
+    override fun onCleared() {
+        _backupPreview.value?.discard()
+        _backupPreview.value = null
+        super.onCleared()
     }
 
     private suspend fun hasCSVExtension(

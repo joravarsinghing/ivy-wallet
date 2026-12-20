@@ -13,7 +13,11 @@ class DriveWalletBackupReview @Inject constructor() {
 
     @Synchronized
     fun stage(name: String, preview: WalletBackupPreview): UUID =
-        UUID.randomUUID().also { pending = it to Entry(name, preview) }
+        UUID.randomUUID().also { id ->
+            // A replacement preview supersedes the pending one; discard its staging directory.
+            pending?.second?.preview?.discard()
+            pending = id to Entry(name, preview)
+        }
 
     @Synchronized
     fun take(id: UUID): Entry? {

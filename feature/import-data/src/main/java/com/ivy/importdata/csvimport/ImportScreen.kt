@@ -1,5 +1,6 @@
 package com.ivy.importdata.csvimport
 
+import android.text.format.Formatter
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
@@ -174,7 +175,18 @@ private fun BoxWithConstraintsScope.UI(
                     androidx.compose.material3.Text(stringResource(R.string.backup_review_effect),
                         style = com.ivy.design.system.JvyTypography.SectionTitle)
                     androidx.compose.material3.Text(stringResource(R.string.backup_review_merge))
-                    androidx.compose.material3.Text(stringResource(R.string.backup_review_receipts))
+                    if (preview.reimbursementReceipts > 0) {
+                        androidx.compose.material3.Text(
+                            stringResource(
+                                R.string.backup_review_receipts,
+                                preview.reimbursementReceipts,
+                                Formatter.formatShortFileSize(
+                                    LocalContext.current,
+                                    preview.reimbursementReceiptBytes,
+                                ),
+                            )
+                        )
+                    }
                 }
             }
         }

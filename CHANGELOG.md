@@ -4,6 +4,14 @@ Notable Jvy Wallet changes are recorded here. APK numbers identify successful
 builds; the milestones below were not all published as separate GitHub releases.
 The current distribution channel is **prerelease**, not device-certified stable.
 
+## Unreleased
+
+- Wallet ZIP backups now include reimbursement receipt attachments: images are
+  optimized to WebP and PDFs are stored unchanged, up to 32 MB in total. Older
+  backups remain readable, and a separate reimbursement ZIP is still available
+  for claim exports. Existing receipt images are optimized in the background on
+  app start, and image attachments restored from backups are optimized on import.
+
 ## 0.7.11 — 2026-12-10
 
 Android version code **243**.

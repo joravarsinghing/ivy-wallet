@@ -61,6 +61,19 @@ data class IvyWalletCompleteData(
     val wealth: com.ivy.data.model.wealth.WealthBackup? = null,
     @SerialName("settlements")
     val settlements: List<com.ivy.data.settlements.Settlement> = emptyList(),
+    @SerialName("jvyBackupVersion")
+    val jvyBackupVersion: Int = 0,
+    @SerialName("reimbursementReceipts")
+    val reimbursementReceipts: List<BackupReceiptAttachment> = emptyList(),
+)
+
+@Keep
+@Serializable
+data class BackupReceiptAttachment(
+    @SerialName("claimId") val claimId: String,
+    @SerialName("receiptId") val receiptId: String,
+    @SerialName("name") val name: String,
+    @SerialName("byteCount") val byteCount: Long = 0,
 )
 
 @Keep

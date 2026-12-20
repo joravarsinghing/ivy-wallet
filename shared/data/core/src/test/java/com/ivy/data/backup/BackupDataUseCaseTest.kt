@@ -2,6 +2,7 @@ package com.ivy.data.backup
 
 import com.ivy.base.TestDispatchersProvider
 import com.ivy.base.di.KotlinxSerializationModule
+import android.net.Uri
 import com.ivy.data.DataObserver
 import com.ivy.data.db.dao.fake.FakeAccountDao
 import com.ivy.data.db.dao.fake.FakeBudgetDao
@@ -27,21 +28,41 @@ import com.ivy.data.db.entity.CategoryRuleEntity
 import com.ivy.data.db.entity.GoalEntity
 import com.ivy.data.db.entity.GoalAllocationEntity
 import com.ivy.data.db.entity.GoalKind
+import com.ivy.data.file.FileSystem
 import com.ivy.data.repository.AccountRepository
 import com.ivy.data.repository.CurrencyRepository
 import com.ivy.data.repository.fake.fakeRepositoryMemoFactory
 import com.ivy.data.repository.mapper.AccountMapper
+import com.ivy.data.settlements.ClaimReceipt
+import com.ivy.data.settlements.ReceiptStore
+import com.ivy.data.settlements.Settlement
+import com.ivy.data.settlements.SettlementBalance
+import com.ivy.data.settlements.SettlementKind
+import com.ivy.data.settlements.SettlementRepository
 import com.ivy.data.testResource
+import arrow.core.Either
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
+import io.mockk.every
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.verify
 import com.ivy.base.legacy.SharedPrefs
 import kotlinx.serialization.encodeToString
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.OutputStream
+import java.nio.file.Files
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 class BackupDataUseCaseTest {
     @Test fun `restore remaps references without replacing UUIDs in user text or transaction IDs`() {
@@ -205,6 +226,10 @@ class BackupDataUseCaseTest {
         planning: PlanningStore = PlanningStore(),
         sharedPrefs: SharedPrefs = mockk(relaxed = true),
         wealthStore: com.ivy.data.repository.WealthRepository? = null,
+        context: android.content.Context = mockk(relaxed = true),
+        fileSystem: FileSystem = mockk(relaxed = true),
+        settlements: SettlementRepository = mockk(relaxed = true),
+        receipts: ReceiptStore = mockk(relaxed = true),
     ): BackupDataUseCase {
         val accountMapper = AccountMapper(
             CurrencyRepository(
@@ -238,11 +263,11 @@ class BackupDataUseCaseTest {
             loanRecordWriter = loanRecordDao,
             plannedPaymentRuleWriter = plannedPaymentDao,
 
-            context = mockk(relaxed = true),
+            context = context,
             sharedPrefs = sharedPrefs,
             json = KotlinxSerializationModule.provideJson(),
             dispatchersProvider = TestDispatchersProvider,
-            fileSystem = mockk(relaxed = true),
+            fileSystem = fileSystem,
             dataObserver = DataObserver(),
             backupTransactionRunner = object : BackupTransactionRunner {
                 override suspend fun <T> run(block: suspend () -> T): T = block()
@@ -253,7 +278,8 @@ class BackupDataUseCaseTest {
             tagAssociationWriter = tagAssociationDao,
             savedAnalyticsReader = mockk<SavedAnalyticsDao>(relaxed = true),
             savedAnalyticsWriter = mockk<WriteSavedAnalyticsDao>(relaxed = true),
-            settlements = mockk(relaxed = true),
+            settlements = settlements,
+            receipts = receipts,
             wealthRepository = wealthStore ?: mockk<com.ivy.data.repository.WealthRepository>(relaxed = true).also {
                 io.mockk.coEvery { it.read() } returns com.ivy.data.model.wealth.WealthBackup()
             },
@@ -463,5 +489,226 @@ class BackupDataUseCaseTest {
         verify(exactly = 0) { prefs.putBoolean(SharedPrefs.APP_LOCK_ENABLED, any()) }
         val exported = json.decodeFromString<IvyWalletCompleteData>(useCase.generateJsonBackup())
         exported.sharedPrefs.containsKey(SharedPrefs.APP_LOCK_ENABLED) shouldBe false
+    }
+
+    @Test
+    fun `ZIP export streams receipt metadata and entries while the JSON export stays unchanged`() = runTest {
+        val backup = ReceiptBackup()
+        val stored = ClaimReceipt(backup.receiptId, "receipt.pdf")
+        val receipts = mockk<ReceiptStore>(relaxed = true)
+        coEvery { receipts.list(backup.claimId) } returns listOf(stored)
+        coEvery { receipts.byteSize(backup.claimId, stored) } returns backup.bytes.size.toLong()
+        coEvery { receipts.copy(backup.claimId, stored, any()) } answers {
+            thirdArg<OutputStream>().write(backup.bytes)
+        }
+        val settlements = mockk<SettlementRepository>(relaxed = true)
+        coEvery { settlements.read() } returns listOf(backup.settlement)
+        val output = ByteArrayOutputStream()
+        mockAndroidBuildProperties()
+        try {
+            val resolver = mockk<android.content.ContentResolver>(relaxed = true)
+            every { resolver.openOutputStream(any(), any()) } returns output
+            val context = mockk<android.content.Context>(relaxed = true)
+            every { context.contentResolver } returns resolver
+            val useCase = newBackupDataUseCase(context = context, settlements = settlements, receipts = receipts)
+
+            useCase.exportToFile(mockk())
+
+            coVerify(exactly = 1) { receipts.optimizeAll() }
+            ZipInputStream(output.toByteArray().inputStream()).use { archive ->
+                archive.nextEntry.name shouldBe "JvyWallet_Backup.json"
+                val data = KotlinxSerializationModule.provideJson().decodeFromString<IvyWalletCompleteData>(
+                    archive.readBytes().toString(Charsets.UTF_16)
+                )
+                data.jvyBackupVersion shouldBe JVY_BACKUP_VERSION
+                data.reimbursementReceipts shouldBe listOf(backup.attachment)
+                archive.nextEntry.name shouldBe walletBackupReceiptPath(backup.claimId, backup.receiptId, "receipt.pdf")
+                archive.readBytes().toList() shouldBe backup.bytes.toList()
+            }
+            // The plain JSON export keeps the old contract: version 0 and no receipt metadata.
+            val plain = KotlinxSerializationModule.provideJson().decodeFromString<IvyWalletCompleteData>(
+                useCase.generateJsonBackup()
+            )
+            plain.jvyBackupVersion shouldBe 0
+            plain.reimbursementReceipts shouldBe emptyList()
+        } finally {
+            unmockAndroidBuildProperties()
+        }
+    }
+
+    @Test
+    fun `plain JSON import refuses receipt metadata before writing`() = runTest {
+        val data = IvyWalletCompleteData(
+            accounts = listOf(AccountEntity("Cash", "USD", 0)),
+            jvyBackupVersion = JVY_BACKUP_VERSION,
+            reimbursementReceipts = listOf(BackupReceiptAttachment(
+                UUID.randomUUID().toString(), UUID.randomUUID().toString(), "receipt.pdf", 3,
+            )),
+        )
+        val accounts = FakeAccountDao()
+        val failure = runCatching {
+            newBackupDataUseCase(accountDao = accounts).importJson(
+                KotlinxSerializationModule.provideJson().encodeToString(data)
+            )
+        }.exceptionOrNull()
+        failure?.message shouldBe "Choose the wallet backup ZIP to restore receipt attachments."
+        accounts.findAll().isEmpty() shouldBe true
+    }
+
+    @Test
+    fun `old backup without receipt metadata still imports through the preview path`() = runTest {
+        val account = AccountEntity("Cash", "USD", 0)
+        val payload = KotlinxSerializationModule.provideJson().encodeToString(
+            IvyWalletCompleteData(accounts = listOf(account))
+        )
+        val preview = WalletBackupPreview(
+            payload = payload, format = WalletBackupFormat.JSON, transactions = 0, accounts = 1,
+            categories = 0, currency = "USD", settlements = 0, plannedPayments = 0, budgets = 0,
+            goals = 0, loans = 0, netWorthItems = 0, tags = 0, savedReports = 0,
+        )
+        val accounts = FakeAccountDao()
+        val result = newBackupDataUseCase(accountDao = accounts).importBackupPreview(preview, onProgress = {})
+        result.errorMessage shouldBe null
+        accounts.findAll().single().id shouldBe account.id
+        preview.stagingDirectory shouldBe null
+    }
+
+    @Test
+    fun `ZIP preview stages receipt attachments and discard removes them`() = runTest {
+        val backup = ReceiptBackup()
+        withReceiptPreview(backup) { preview, cache ->
+            preview.format shouldBe WalletBackupFormat.ZIP
+            preview.reimbursementReceipts shouldBe 1
+            preview.reimbursementReceiptBytes shouldBe backup.bytes.size.toLong()
+            val staged = preview.receiptImports.single()
+            staged.claimId shouldBe backup.claimId
+            staged.receiptId shouldBe backup.receiptId
+            staged.name shouldBe "receipt.pdf"
+            staged.expectedBytes shouldBe backup.bytes.size.toLong()
+            staged.source.readBytes().toList() shouldBe backup.bytes.toList()
+            preview.stagingDirectory shouldBe staged.source.parentFile!!.parentFile
+            // The extraction folder is gone; only the staging folder remains.
+            cache.listFiles()!!.map { it.name }.single().startsWith("backup-receipts-") shouldBe true
+            preview.discard()
+            preview.stagingDirectory!!.exists() shouldBe false
+            cache.listFiles()!!.isEmpty() shouldBe true
+        }
+    }
+
+    @Test
+    fun `preview import validates and restores receipts after the database import`() = runTest {
+        val backup = ReceiptBackup()
+        withReceiptPreview(backup) { preview, _ ->
+            val receipts = mockk<ReceiptStore>(relaxed = true)
+            coEvery { receipts.validateImport(any()) } returns Unit
+            coEvery { receipts.`import`(any()) } returns listOf(ClaimReceipt(backup.receiptId, "receipt.pdf"))
+            val accounts = FakeAccountDao()
+            val result = newBackupDataUseCase(accountDao = accounts, receipts = receipts)
+                .importBackupPreview(preview, onProgress = {})
+
+            result.errorMessage shouldBe null
+            accounts.findAll().single().id shouldBe backup.account.id
+            coVerifyOrder {
+                receipts.validateImport(any())
+                receipts.`import`(any())
+            }
+            coVerify {
+                receipts.`import`(match { imports ->
+                    imports.single().let {
+                        it.claimId == backup.claimId && it.receiptId == backup.receiptId &&
+                            it.name == "receipt.pdf" && it.expectedBytes == backup.bytes.size.toLong()
+                    }
+                })
+            }
+            preview.stagingDirectory!!.exists() shouldBe false
+        }
+    }
+
+    @Test
+    fun `preview import receipt preflight failure writes nothing and cleans staging`() = runTest {
+        val backup = ReceiptBackup()
+        withReceiptPreview(backup) { preview, _ ->
+            val receipts = mockk<ReceiptStore>(relaxed = true)
+            coEvery { receipts.validateImport(any()) } throws IllegalArgumentException("The receipt is invalid.")
+            val accounts = FakeAccountDao()
+            val result = newBackupDataUseCase(accountDao = accounts, receipts = receipts)
+                .importBackupPreview(preview, onProgress = {})
+
+            result.errorMessage shouldBe "The receipt is invalid."
+            accounts.findAll().isEmpty() shouldBe true
+            coVerify(exactly = 0) { receipts.`import`(any()) }
+            preview.stagingDirectory!!.exists() shouldBe false
+        }
+    }
+
+    private class ReceiptBackup {
+        val claimId: String = UUID.randomUUID().toString()
+        val receiptId: String = UUID.randomUUID().toString()
+        val bytes = byteArrayOf(1, 2, 3)
+        val account = AccountEntity("Cash", "USD", 0)
+        val settlement = Settlement(
+            id = claimId, kind = SettlementKind.REIMBURSEMENT, title = "Claim", currency = "USD",
+            total = 100L, payer = null, balances = listOf(SettlementBalance("Employer", null, 100L)), createdAt = 1L,
+        )
+        val attachment = BackupReceiptAttachment(claimId, receiptId, "receipt.pdf", bytes.size.toLong())
+        val payload: String = KotlinxSerializationModule.provideJson().encodeToString(
+            IvyWalletCompleteData(
+                accounts = listOf(account),
+                settlements = listOf(settlement),
+                jvyBackupVersion = JVY_BACKUP_VERSION,
+                reimbursementReceipts = listOf(attachment),
+            )
+        )
+        val zip: ByteArray = ByteArrayOutputStream().also { output ->
+            ZipOutputStream(output).use { archive ->
+                archive.putNextEntry(ZipEntry("JvyWallet_Backup.json"))
+                archive.write(payload.toByteArray(Charsets.UTF_16))
+                archive.closeEntry()
+                archive.putNextEntry(ZipEntry(walletBackupReceiptPath(claimId, receiptId, "receipt.pdf")))
+                archive.write(bytes)
+                archive.closeEntry()
+            }
+        }.toByteArray()
+    }
+
+    private suspend fun withReceiptPreview(
+        backup: ReceiptBackup,
+        block: suspend (WalletBackupPreview, File) -> Unit,
+    ) {
+        val cache = Files.createTempDirectory("backup-test-").toFile()
+        val uri = mockk<Uri>()
+        mockAndroidBuildProperties()
+        mockkStatic(Uri::class)
+        try {
+            val resolver = mockk<android.content.ContentResolver>(relaxed = true)
+            every { resolver.openInputStream(uri) } returns backup.zip.inputStream()
+            val context = mockk<android.content.Context>(relaxed = true)
+            every { context.contentResolver } returns resolver
+            every { context.cacheDir } returns cache
+            val fileSystem = mockk<FileSystem>()
+            every { Uri.fromFile(any()) } returns mockk()
+            every { fileSystem.readAutoBounded(any(), any()) } returns Either.Right(backup.payload)
+            val preview = newBackupDataUseCase(context = context, fileSystem = fileSystem)
+                .prepareWalletBackup(uri)
+            block(preview, cache)
+        } finally {
+            unmockkStatic(Uri::class)
+            unmockAndroidBuildProperties()
+            cache.deleteRecursively()
+        }
+    }
+
+    /** MockK instantiates framework classes, whose static init reads native build properties on the JVM. */
+    private fun mockAndroidBuildProperties() {
+        mockkStatic(android.os.SystemProperties::class)
+        every { android.os.SystemProperties.get(any<String>(), any<String>()) } returns "35"
+        every { android.os.SystemProperties.get(any<String>()) } returns "35"
+        every { android.os.SystemProperties.getInt(any<String>(), any<Int>()) } returns 35
+        every { android.os.SystemProperties.getLong(any<String>(), any<Long>()) } returns 0L
+        every { android.os.SystemProperties.getBoolean(any<String>(), any<Boolean>()) } returns false
+    }
+
+    private fun unmockAndroidBuildProperties() {
+        unmockkStatic(android.os.SystemProperties::class)
     }
 }

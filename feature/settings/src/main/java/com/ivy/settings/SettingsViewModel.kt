@@ -20,6 +20,7 @@ import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.refreshWidget
 import com.ivy.data.backup.BackupDataUseCase
 import com.ivy.data.backup.DriveWalletBackupReview
+import com.ivy.data.backup.WalletBackupAttachmentsTooLargeException
 import java.util.UUID
 import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
@@ -464,6 +465,9 @@ class SettingsViewModel @Inject constructor(
                     notifyExport(com.ivy.ui.R.string.jvy_backup_saved)
                 } catch (error: kotlinx.coroutines.CancellationException) {
                     throw error
+                } catch (_: WalletBackupAttachmentsTooLargeException) {
+                    backupFailed = true
+                    notifyExport(com.ivy.ui.R.string.jvy_backup_attachments_too_large)
                 } catch (_: Exception) {
                     backupFailed = true
                     notifyExportFailure()

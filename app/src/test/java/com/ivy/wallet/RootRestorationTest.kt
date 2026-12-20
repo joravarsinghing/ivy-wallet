@@ -39,6 +39,7 @@ class RootRestorationTest {
     private val auth = mockk<AuthSessionController>()
     private val reminder = mockk<TransactionReminderLogic>(relaxed = true)
     private val migrations = mockk<MigrationsManager>(relaxed = true)
+    private val receipts = mockk<com.ivy.data.settlements.ReceiptStore>(relaxed = true)
     private val intent = mockk<Intent>(relaxed = true)
     private val nav = Navigation()
     private val locked = MutableStateFlow<Boolean?>(true)
@@ -56,7 +57,7 @@ class RootRestorationTest {
     @After fun teardown() { Dispatchers.resetMain() }
 
     private fun vm() = RootViewModel(context, nav, settings, prefs, reminder, migrations, legal,
-        auth, mockk(), mockk(), validator, dispatchers)
+        auth, mockk(), mockk(), validator, receipts, dispatchers)
     private fun saved(vararg screens: Screen): List<String> = Navigation().apply {
         screens.forEach(::navigateTo)
     }.saveState()!!
@@ -143,6 +144,7 @@ class RootRestorationTest {
 
     @Test fun `rotation and optional housekeeping failure do not reset the live wallet`() = runTest(dispatcher) {
         coEvery { migrations.executeMigrations() } throws IllegalStateException("Fictional failure")
+        coEvery { receipts.optimizeAll() } throws IllegalStateException("Fictional failure")
         val vm = vm()
         vm.start(false, intent, saved(MainScreen, ReportScreen))
         advanceUntilIdle()
@@ -153,5 +155,6 @@ class RootRestorationTest {
         assertEquals(entry, nav.currentEntryId)
         assertFalse(vm.startupError)
         coVerify(exactly = 1) { settings.findAll() }
+        coVerify(exactly = 1) { receipts.optimizeAll() }
     }
 }

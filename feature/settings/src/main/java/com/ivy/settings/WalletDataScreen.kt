@@ -50,7 +50,7 @@ fun WalletDataScreen(screen: WalletDataScreen) {
                 WalletSyncCard(vm.walletSync)
                 WalletDataCard(
                     title = stringResource(com.ivy.ui.R.string.import_data),
-                    description = if (syncStatus.enabled) "This wallet is linked. Open the backup in a separate unlinked installation or profile. Receipts need a separate reimbursement ZIP."
+                    description = if (syncStatus.enabled) "This wallet is linked. Backups can’t be imported into a linked wallet. Open the backup in a separate unlinked installation or profile."
                     else stringResource(R.string.wallet_data_import_help),
                 ) {
                     if (!syncStatus.enabled) JvyOutlinedButton({ nav.navigateTo(ImportScreen(launchedFromOnboarding = false)) }, enabled = !busy) {

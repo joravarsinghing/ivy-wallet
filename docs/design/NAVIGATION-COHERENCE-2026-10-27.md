@@ -8,7 +8,7 @@ This sweep chooses one navigation hierarchy: root destinations retain the existi
 
 ## Destination inventory
 
-All 27 destinations declared in `Screens.kt` are covered by the source contract test.
+All 28 destinations declared in `Screens.kt` are covered by the source contract test.
 
 | Destination | Navigation ownership |
 | --- | --- |
@@ -28,6 +28,7 @@ All 27 destinations declared in `Screens.kt` are covered by the source contract 
 | ReportScreen | Shared header; filter remains direct, Save/Export remain in an accessible action menu. Filter overlay has modal Close, not page Back. |
 | BudgetScreen | Existing shared header and in-flow action pattern retained. |
 | GoalsScreen | Existing shared header/form pattern retained. |
+| FinancialHealthScreen | Added 2026-12-20. More entry and optional Home card; overview, guide and Scenario Lab are saved visits using shared subsection Back. |
 | SecurityScreen | Shared settings header replaces text-only Back; credential state and authorization unchanged. |
 | NetWorthScreen | Standalone header uses Back and existing tools; embedded root tab has no Back. |
 | LoansScreen | Existing shared planning header/filters retained. |
@@ -42,6 +43,8 @@ All 27 destinations declared in `Screens.kt` are covered by the source contract 
 | PollScreen | Shared header; redundant voted-state footer Back removed and content respects header insets. |
 
 ## Shared implementation
+
+Financial Health (added 2026-12-20) opens from More or the optional Home card. The overview, guide and Scenario Lab are separate saved visits of `FinancialHealthScreen`; each uses `JvySubsectionScaffold` so Back returns to the actual previous visit. The debt worksheet is a tool within the guide. The root tab list is unchanged.
 
 - `JvyBackButton`, `JvyCloseButton`, `JvyTopAppBar` and `JvySubsectionScaffold` own chrome. The shared controls have no Navigation dependency and cannot silently save/discard or redirect to Home.
 - Legacy edit/statistic/back adapters use the same arrow and target. Legacy `IvyModal` has a persistent top-right Close and a separately scrolling body; its Back-handler registration and keyboard/dismiss callbacks remain intact. Report filters retain draft/apply semantics with modal Close at the top.

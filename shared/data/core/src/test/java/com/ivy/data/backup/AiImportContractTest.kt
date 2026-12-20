@@ -45,7 +45,7 @@ class AiImportContractTest {
         assertEquals("Published schema snapshot must match production", json.parseToJsonElement(AiImportContract.schema),
             json.parseToJsonElement(File(docs, "jvy-ai-import-v1.schema.json").readText()))
         assertEquals("Copyable guide snapshot must match production", AiImportContract.guide.trim(),
-            File(docs, "jvy-ai-conversion-guide-v1.md").readText().trim())
+            File(docs, "jvy-ai-conversion-guide-v1.md").readText().replace("\r\n", "\n").trim())
     }
     @Test fun `unknown fields and app preferences are rejected not ignored`() {
         reject { it["settings"] = JsonArray(emptyList()) }

@@ -29,6 +29,7 @@ enum class HomeDashboardCardId(
     ),
     ACCOUNT_SUMMARY("account_summary", "Account summary"),
     RECENT_ACTIVITY("recent_activity", "Recent activity"),
+    FINANCIAL_HEALTH("financial_health", "Financial health"),
 }
 
 @Immutable
@@ -41,7 +42,8 @@ data class HomeDashboardCardDefinition(
 val defaultHomeDashboardCards: List<HomeDashboardCardDefinition> =
     listOf(HomeDashboardCardId.MONEY_TRENDS, HomeDashboardCardId.SPENDING_BREAKDOWN,
         HomeDashboardCardId.RECENT_ACTIVITY, HomeDashboardCardId.ACCOUNT_SUMMARY, HomeDashboardCardId.SAFE_TO_SPEND,
-        HomeDashboardCardId.MONEY_COMING_UP, HomeDashboardCardId.SAVED_REPORTS).map(::HomeDashboardCardDefinition)
+         HomeDashboardCardId.MONEY_COMING_UP, HomeDashboardCardId.SAVED_REPORTS,
+         HomeDashboardCardId.FINANCIAL_HEALTH).map(::HomeDashboardCardDefinition)
 
 fun normalizedHomeCardOrder(stored: List<String>): List<HomeDashboardCardId> =
     (stored.mapNotNull { value -> HomeDashboardCardId.entries.firstOrNull { it.stableId == value } } +
@@ -53,9 +55,9 @@ fun moveHomeCard(order: List<HomeDashboardCardId>, card: HomeDashboardCardId, of
     return order.toMutableList().apply { add(from + offset, removeAt(from)) }
 }
 
-/** All supported cards are visible for a new user. */
+/** Financial health is opt-in; it does not change the initial dashboard density. */
 val defaultVisibleHomeDashboardCards: Set<HomeDashboardCardId> =
-    defaultHomeDashboardCards.mapTo(linkedSetOf()) { it.id }
+    defaultHomeDashboardCards.filter { it.id != HomeDashboardCardId.FINANCIAL_HEALTH }.mapTo(linkedSetOf()) { it.id }
 
 /** Pure toggle behavior for a future Home preference holder or ViewModel. */
 fun toggleHomeDashboardCard(

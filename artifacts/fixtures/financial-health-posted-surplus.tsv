@@ -1,0 +1,7 @@
+profile	income	expenses	surplus
+high-income-no-savings	18500.00	18500.00	0.00
+low-income-regular-surplus	510.75	420.40	90.35
+zero-income-with-expenses	0.00	100.00	-100.00
+monthly-deficit	2200.50	2300.25	-99.75
+fractional-amounts	0.30	0.10	0.20
+large-amounts	9007199254740.80	1.25	9007199254739.55

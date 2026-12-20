@@ -27,6 +27,7 @@ class NavigationLayoutContractTest {
         "BudgetScreen" to "feature/budgets/src/main/java/com/ivy/budgets/BudgetScreen.kt",
         "SettlementsScreen" to "feature/main/src/main/java/com/ivy/main/settlements/SettlementsScreen.kt",
         "GoalsScreen" to "feature/goals/src/main/java/com/ivy/goals/GoalsScreen.kt",
+        "FinancialHealthScreen" to "feature/home/src/main/java/com/ivy/home/financialhealth/FinancialHealthScreen.kt",
         "SecurityScreen" to "feature/security/src/main/java/com/ivy/security/ui/SecurityScreens.kt",
         "NetWorthScreen" to "feature/networth/src/main/java/com/ivy/networth/NetWorthScreen.kt",
         "LoansScreen" to "feature/loans/src/main/java/com/ivy/loans/loan/LoansScreen.kt",

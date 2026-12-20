@@ -2,6 +2,7 @@ plugins {
     id("ivy.feature")
     id("ivy.integration.testing")
     id("ivy.room")
+    id("ivy.kotlinx-serialization")
 }
 
 android {

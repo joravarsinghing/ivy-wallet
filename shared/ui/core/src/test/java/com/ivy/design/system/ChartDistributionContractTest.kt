@@ -8,13 +8,14 @@ import org.junit.Test
 class ChartDistributionContractTest {
     private val root = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
         .first { File(it, "settings.gradle.kts").isFile }
-    private val contextual = setOf("TransactionsScreen", "BalanceScreen", "PlannedPaymentsScreen", "ReportScreen", "BudgetScreen", "GoalsScreen", "NetWorthScreen", "LoansScreen", "LoanDetailsScreen", "SearchScreen")
+    private val contextual = setOf("TransactionsScreen", "BalanceScreen", "PlannedPaymentsScreen", "ReportScreen", "BudgetScreen", "GoalsScreen", "NetWorthScreen", "LoansScreen", "LoanDetailsScreen", "SearchScreen", "FinancialHealthScreen")
     private val existing = setOf("MainScreen", "PieChartStatisticScreen")
     private val taskOnly = mapOf(
         "OnboardingScreen" to "Setup, no personal history yet", "CSVScreen" to "Import mapping and validation",
         "EditTransactionScreen" to "Financial editor, not an analysis destination", "EditPlannedScreen" to "Schedule editor",
         "CategoriesScreen" to "Category management; category activity opens Transactions",
         "SettingsScreen" to "Preferences", "ImportScreen" to "Import preview and confirmation",
+        "WalletDataScreen" to "Drive backup/restore and wallet-data management, not an analysis destination",
         "SecurityScreen" to "Protected credentials, no financial visualization",
         "SettlementsScreen" to "Record-by-record settlement workflow with exact outstanding amounts",
         "ExchangeRatesScreen" to "Quote management; no stored comparable rate history",

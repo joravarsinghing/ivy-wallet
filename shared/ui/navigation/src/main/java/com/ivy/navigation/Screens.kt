@@ -136,6 +136,10 @@ data object BudgetScreen : Screen {
 
 data object GoalsScreen : Screen
 
+enum class FinancialHealthPage { OVERVIEW, GUIDE, SCENARIO, PROFILE }
+
+data class FinancialHealthScreen(val page: FinancialHealthPage = FinancialHealthPage.OVERVIEW) : Screen
+
 data object SecurityScreen : Screen
 
 data object NetWorthScreen : Screen

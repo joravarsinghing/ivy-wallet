@@ -24,8 +24,8 @@
     <string name="help_upcoming_example">Add rent before it is due. Record it as paid when it leaves your account.</string>
     <string name="help_upcoming_why">See which bills are still due and avoid treating expected income as cash you already have.</string>
     <string name="help_safe_title">What does Safe to spend mean?</string>
-    <string name="help_safe_body">Jvy starts with the current wallet balance and leaves out money set aside for goals or shared costs. Check any bills you still need to pay before spending.</string>
-    <string name="help_safe_example">If you have 500.00 AED and set aside 200.00 AED, that leaves 300.00 AED before other upcoming bills.</string>
+    <string name="help_safe_body">Available now leaves out money already set aside. Safe to spend is the lowest available balance over the next 30 days, or zero if it falls below zero. The estimate excludes expected deposits and bills you have not recorded.</string>
+    <string name="help_safe_example">If you have 500.00 AED, set aside 200.00 AED, and still owe a 100.00 AED bill, the safe-to-spend estimate is 200.00 AED.</string>
     <string name="help_safe_why">See what you might spend without dipping into money you put aside.</string>
     <string name="help_forecast_title">Could my balance run low?</string>
     <string name="help_forecast_body">Jvy estimates the next 30 days using the payments you entered and their dates. Lowest balance is the smallest amount the estimate leaves available after money set aside.</string>

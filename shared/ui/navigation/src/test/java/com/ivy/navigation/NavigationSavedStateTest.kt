@@ -70,6 +70,9 @@ class NavigationSavedStateTest {
     @Test fun `all simple destinations retain identity and type`() {
         listOf(MainScreen, OnboardingScreen, BalanceScreen, PlannedPaymentsScreen, CategoriesScreen, SettingsScreen,
             ReportScreen, BudgetScreen, GoalsScreen, SecurityScreen, NetWorthScreen, LoansScreen, SearchScreen,
+            FinancialHealthScreen(), FinancialHealthScreen(FinancialHealthPage.GUIDE),
+            FinancialHealthScreen(FinancialHealthPage.PROFILE),
+            FinancialHealthScreen(FinancialHealthPage.SCENARIO),
             ExchangeRatesScreen, FeaturesScreen, ReleasesScreen,
             DisclaimerScreen, PollScreen, CSVScreen(true), CSVScreen(false), ImportScreen(true), ImportScreen(false), ImportScreen(false, driveReviewId = UUID.randomUUID()),
             WalletDataScreen(), WalletDataScreen(restoreOnly = true),

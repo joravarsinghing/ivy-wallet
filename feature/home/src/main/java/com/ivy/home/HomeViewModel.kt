@@ -338,6 +338,7 @@ class HomeViewModel @Inject constructor(
                 HomeEvent.CloseDashboardEditor -> dashboardEditorVisible = false
                 is HomeEvent.SaveDashboard -> saveDashboard(event.order, event.visibleCards)
                 HomeEvent.OpenSavedReports -> nav.navigateTo(ReportScreen)
+                HomeEvent.OpenFinancialHealth -> nav.navigateTo(com.ivy.navigation.FinancialHealthScreen())
             }
         }
     }
@@ -398,6 +399,7 @@ class HomeViewModel @Inject constructor(
                     // All three cards must discard old-currency values before relabeling.
                     timelineGeneration.next()
                     accountBalances = persistentListOf()
+                    moneyComingUp = MoneyComingUpState()
                     trend = trend.copy(points = persistentListOf(), loading = true, window = null)
                     history = persistentListOf()
                     stats = IncomeExpensePair.zero()
@@ -583,11 +585,12 @@ class HomeViewModel @Inject constructor(
     private suspend fun loadMoneyComingUp(
         input: Pair<String, ClosedTimeRange>
     ): Pair<String, ClosedTimeRange> {
-        moneyComingUp = moneyComingUpAdapter.load(
-            openingBalance = balance,
+        val forecast = moneyComingUpAdapter.load(
             baseCurrency = input.first,
             accounts = baseData.accounts.toList(),
+            accountBalances = accountBalances,
         )
+        if (baseData.baseCurrency == input.first) moneyComingUp = forecast
         return input
     }
 

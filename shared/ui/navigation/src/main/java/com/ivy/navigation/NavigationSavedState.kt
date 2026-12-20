@@ -56,6 +56,7 @@ internal object NavigationSavedState {
         BalanceScreen -> listOf("balance"); PlannedPaymentsScreen -> listOf("planned")
         CategoriesScreen -> listOf("categories"); SettingsScreen -> listOf("settings")
         ReportScreen -> listOf("reports"); BudgetScreen -> listOf("budgets"); GoalsScreen -> listOf("goals")
+        is FinancialHealthScreen -> listOf("financial-health", screen.page.name)
         SecurityScreen -> listOf("security"); NetWorthScreen -> listOf("wealth"); LoansScreen -> listOf("loans")
         SearchScreen -> listOf("search"); ExchangeRatesScreen -> listOf("rates"); FeaturesScreen -> listOf("features")
         ReleasesScreen -> listOf("releases"); DisclaimerScreen -> listOf("disclaimer"); PollScreen -> listOf("retired-poll")
@@ -87,7 +88,7 @@ internal object NavigationSavedState {
         fun type(index: Int) = TransactionType.valueOf(required(index))
         val route = required(0)
         val count = when (route) {
-            "settlements" -> 4; "wallet-data" -> 3; "csv", "import", "loan" -> 2; "transaction" -> 5; "planned-editor", "history" -> 8; "pie" -> 6
+            "settlements" -> 4; "wallet-data" -> 3; "csv", "import", "loan", "financial-health" -> 2; "transaction" -> 5; "planned-editor", "history" -> 8; "pie" -> 6
             else -> 1
         }
         require(fields.size == count || route == "pie" && fields.size in 8..9 || route == "history" && fields.size == 11 ||
@@ -97,6 +98,7 @@ internal object NavigationSavedState {
             "wallet-data" -> WalletDataScreen(bool(1), bool(2))
             "planned" -> PlannedPaymentsScreen; "categories" -> CategoriesScreen; "settings" -> SettingsScreen
             "reports" -> ReportScreen; "budgets" -> BudgetScreen; "goals" -> GoalsScreen; "security" -> SecurityScreen
+            "financial-health" -> FinancialHealthScreen(FinancialHealthPage.valueOf(required(1)))
             "wealth" -> NetWorthScreen; "loans" -> LoansScreen; "search" -> SearchScreen; "rates" -> ExchangeRatesScreen
             "features" -> FeaturesScreen; "attributions" -> SettingsScreen; "contributors" -> SettingsScreen
             "releases" -> ReleasesScreen; "disclaimer" -> DisclaimerScreen; "retired-poll" -> PollScreen

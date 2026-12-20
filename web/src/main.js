@@ -293,7 +293,9 @@ function hub(isPlan) {
   items = [...new Set(items)].filter(key => key !== 'more' && key !== 'overview');
   return `${heading(isPlan ? 'Plan' : 'More', isPlan ? '' : iconButton('settings', 'Settings', 'settings'))}
     <div class="hub-list">${items.map(hubLink).join('')}</div>
-    ${isPlan ? '' : button('navigation', 'Edit navigation', 'settings', 'secondary')}`;
+    ${isPlan ? `<p class="quiet">Financial Health, the Financial Guide and Scenario Lab are available in the Android app.
+      ${wallet.androidSource ? 'Planning records shown here are read-only snapshots from your Android backup.' : ''}</p>`
+      : button('navigation', 'Edit navigation', 'settings', 'secondary')}`;
 }
 
 function accountsView() {

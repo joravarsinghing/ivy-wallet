@@ -91,6 +91,7 @@ fun BoxWithConstraintsScope.IvyNavGraph(screen: Screen?) {
         is BudgetScreen -> BudgetScreen(screen = screen)
         is com.ivy.navigation.SettlementsScreen -> com.ivy.main.settlements.SettlementsScreen(screen)
         is GoalsScreen -> GoalsScreen(screen = screen)
+        is com.ivy.navigation.FinancialHealthScreen -> com.ivy.home.financialhealth.FinancialHealthScreen(screen)
         com.ivy.navigation.SecurityScreen -> com.ivy.security.ui.SecuritySettingsScreen()
         com.ivy.navigation.NetWorthScreen -> com.ivy.networth.NetWorthScreen()
         is LoansScreen -> LoansScreen(screen = screen)

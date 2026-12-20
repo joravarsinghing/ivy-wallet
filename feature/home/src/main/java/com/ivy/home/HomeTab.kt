@@ -136,7 +136,6 @@ fun BoxWithConstraintsScope.HomeUi(
             },
             balance = uiState.balance,
             accountBalances = uiState.accountBalances,
-            protectedBuffer = uiState.buffer.amount + uiState.moneyComingUp.sharedReservations,
             visibleDashboardCards = uiState.visibleDashboardCards,
             dashboardOrder = uiState.dashboardOrder,
             spendingBreakdown = uiState.spendingBreakdown,
@@ -149,6 +148,7 @@ fun BoxWithConstraintsScope.HomeUi(
             onCloseTrendEditor = { onEvent(HomeEvent.CloseTrendEditor) },
             onOpenDashboardEditor = { onEvent(HomeEvent.OpenDashboardEditor) },
             onOpenSavedReports = { onEvent(HomeEvent.OpenSavedReports) },
+            onOpenFinancialHealth = { onEvent(HomeEvent.OpenFinancialHealth) },
             onBalanceClick = {
                 onEvent(HomeEvent.BalanceClick)
             },
@@ -251,7 +251,6 @@ fun HomeLazyColumn(
     upcoming: LegacyDueSection,
     overdue: LegacyDueSection,
     balance: BigDecimal,
-    protectedBuffer: BigDecimal,
     visibleDashboardCards: Set<HomeDashboardCardId>,
     spendingBreakdown: HomeSpendingBreakdownState,
     moneyComingUp: MoneyComingUpState,
@@ -272,6 +271,7 @@ fun HomeLazyColumn(
     onBalanceClick: () -> Unit,
     onOpenDashboardEditor: () -> Unit,
     onOpenSavedReports: () -> Unit,
+    onOpenFinancialHealth: () -> Unit = {},
 
     onPayOrGet: (Transaction) -> Unit,
     onDismiss: (CustomerJourneyCardModel) -> Unit,
@@ -367,11 +367,14 @@ fun HomeLazyColumn(
             androidx.compose.material3.Text(stringResource(R.string.jvy_home_today_upcoming),
                 Modifier.padding(horizontal = JvySpacing.PageGutter), style = com.ivy.design.system.JvyTypography.SectionTitle)
                 Spacer(Modifier.height(JvySpacing.Group))
-                SafeToSpendCard(balance, protectedBuffer, baseData.baseCurrency, hideBalance = hideBalance)
+                 SafeToSpendCard(moneyComingUp, baseData.baseCurrency, hideBalance = hideBalance)
         }
         HomeDashboardCardId.MONEY_COMING_UP -> item(key = "money-coming-up", contentType = "outlook") {
                 Spacer(Modifier.height(JvySpacing.Group))
-                MoneyComingUpCard(moneyComingUp, baseData.baseCurrency, hideBalance)
+                 MoneyComingUpCard(moneyComingUp, baseData.baseCurrency, hideBalance, hideIncome = hideIncome)
+        }
+        HomeDashboardCardId.FINANCIAL_HEALTH -> item(key = "financial-health", contentType = "outlook") {
+            FinancialHealthHomeCard(moneyComingUp, hideBalance, onOpenFinancialHealth)
         }
         HomeDashboardCardId.SAVED_REPORTS -> if (savedAnalytics.isNotEmpty())
             item(key = "saved_reports", contentType = "reports") {

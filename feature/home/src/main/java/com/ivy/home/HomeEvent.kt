@@ -44,4 +44,5 @@ sealed interface HomeEvent {
     data object CloseDashboardEditor : HomeEvent
     data class SaveDashboard(val order: List<HomeDashboardCardId>, val visibleCards: Set<HomeDashboardCardId>) : HomeEvent
     data object OpenSavedReports : HomeEvent
+    data object OpenFinancialHealth : HomeEvent
 }

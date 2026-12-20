@@ -579,6 +579,14 @@
     <string name="jvy_home_previous_period">Previous results still shown: %1$s</string>
     <string name="jvy_home_through_today">History is shown through today, not future dates.</string>
     <string name="jvy_home_today_upcoming">Today &amp; upcoming</string>
+    <string name="jvy_safe_to_spend">Safe to spend</string>
+    <string name="jvy_safe_to_spend_loading">Calculating the next 30 days…</string>
+    <string name="jvy_safe_to_spend_unavailable">There isn’t enough information for a safe-to-spend estimate. Check Money coming up.</string>
+    <string name="jvy_safe_to_spend_recorded">30-day estimate after recorded bills and money set aside. It excludes expected deposits and unrecorded spending.</string>
+    <string name="jvy_forecast_available_now">Available now</string>
+    <string name="jvy_forecast_shortfall_date">First shortfall: %1$s</string>
+    <string name="jvy_forecast_account_shortfall_date">First shortfall: %1$s · %2$s</string>
+    <string name="jvy_forecast_partial">Some amounts are missing. The figures below are partial.</string>
     <string name="home_chart_range_loading">Loading period…</string>
     <string name="home_spending_range_empty">No spending in this chart range.</string>
     <string name="jvy_track_shared_cost">Split or track reimbursement</string>

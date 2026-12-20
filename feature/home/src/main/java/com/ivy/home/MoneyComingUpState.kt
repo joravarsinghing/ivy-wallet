@@ -2,6 +2,7 @@ package com.ivy.home
 
 import androidx.compose.runtime.Immutable
 import com.ivy.domain.usecase.cashflow.PlannedCashflowType
+import com.ivy.domain.usecase.cashflow.CashflowForecast
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
@@ -32,5 +33,9 @@ data class MoneyComingUpState(
     val safeToSpend: BigDecimal = BigDecimal.ZERO,
     val events: ImmutableList<MoneyComingUpEvent> = persistentListOf(),
     val errorMessage: String? = null,
-    val sharedReservations: BigDecimal = BigDecimal.ZERO,
+    val firstShortfallDate: LocalDate? = null,
+    val shortfallAccount: String? = null,
+    val canEstimateSpendability: Boolean = true,
+    val disclosures: ImmutableList<String> = persistentListOf(),
+    val projection: CashflowForecast? = null,
 )

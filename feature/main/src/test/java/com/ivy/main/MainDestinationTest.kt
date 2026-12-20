@@ -22,6 +22,7 @@ class MainDestinationTest {
         assertTrue(planningDestinations.map { it.screen }.intersect(moreDestinations.map { it.screen }.toSet()).isEmpty())
         assertTrue(moreDestinations.any { it.screen == SecurityScreen })
         assertTrue(moreDestinations.any { it.screen == ReportScreen })
+        assertTrue(moreDestinations.any { it.screen == FinancialHealthScreen() })
         assertTrue(moreDestinations.any { it.screen == SettingsScreen })
     }
     @Test fun `every pinnable feature stays reachable from the directory`() {

@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -38,7 +39,8 @@ import com.ivy.design.system.JvyFinanceColors
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyTypography
-import com.ivy.wallet.ui.theme.wallet.AmountCurrencyB1
+import com.ivy.design.system.LocalFinancialVisibility
+import com.ivy.ui.money.formatDecimalMoney
 import java.math.BigDecimal
 
 @Composable
@@ -47,8 +49,10 @@ internal fun MoneyComingUpCard(
     currency: String,
     hideBalance: Boolean,
     modifier: Modifier = Modifier,
+    hideIncome: Boolean = false,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val concealed = hideBalance || LocalFinancialVisibility.current.hidden
 
     Column(
         modifier = modifier
@@ -98,48 +102,49 @@ internal fun MoneyComingUpCard(
                 info = true,
             )
         }
+        if (!concealed && state.status in listOf(MoneyComingUpStatus.EMPTY, MoneyComingUpStatus.CONTENT)) {
+            if (!state.canEstimateSpendability) Message(stringResource(HelpStrings.string.jvy_forecast_partial))
+            state.disclosures.forEach { Message(it) }
+        }
         when (state.status) {
             MoneyComingUpStatus.LOADING -> Message("Loading forecast…")
             MoneyComingUpStatus.ERROR -> Message("Money coming up is unavailable")
             MoneyComingUpStatus.EMPTY -> {
                 SummaryRow(
-                    label = "Available after money set aside",
+                    label = stringResource(HelpStrings.string.jvy_forecast_available_now),
                     amount = state.currentAvailable,
                     currency = currency,
-                    hideBalance = hideBalance,
+                    hideBalance = concealed,
                 )
                 Message("Nothing is scheduled yet. Add a planned bill or income to improve this forecast.")
             }
             MoneyComingUpStatus.CONTENT -> {
                 SummaryRow(
+                    label = stringResource(HelpStrings.string.jvy_forecast_available_now),
+                    amount = state.currentAvailable,
+                    currency = currency,
+                    hideBalance = concealed,
+                )
+                SummaryRow(
                     label = "Income",
                     amount = state.upcomingIncome,
                     currency = currency,
-                    hideBalance = hideBalance,
+                    hideBalance = concealed || hideIncome,
                     amountColor = JvyFinanceColors.asset(),
                 )
                 SummaryRow(
                     label = "Expenses",
                     amount = state.upcomingExpenses,
                     currency = currency,
-                    hideBalance = hideBalance,
+                    hideBalance = concealed,
                     amountColor = MaterialTheme.colorScheme.error,
                 )
                 SummaryRow(
                     label = "Lowest balance",
                     amount = state.lowestProjectedAvailable,
                     currency = currency,
-                    hideBalance = hideBalance,
+                    hideBalance = concealed,
                 )
-                if (state.shortfall.signum() > 0) {
-                    SummaryRow(
-                        label = "Projected shortfall",
-                        amount = state.shortfall,
-                        currency = currency,
-                        hideBalance = hideBalance,
-                        amountColor = MaterialTheme.colorScheme.error,
-                    )
-                }
                 if (expanded) {
                     Spacer(Modifier.height(JvySpacing.Tight))
                     Text(
@@ -154,11 +159,22 @@ internal fun MoneyComingUpCard(
                         EventRow(
                             event = event,
                             currency = currency,
-                            hideBalance = hideBalance,
+                            hideBalance = concealed || (hideIncome && event.type == PlannedCashflowType.INCOME),
                         )
                     }
                 }
             }
+        }
+        val shortfallDate = state.firstShortfallDate
+        if (!concealed && shortfallDate != null) {
+            val dateLabel = shortfallDate.formatDateOnly()
+            Message(
+                state.shortfallAccount?.let {
+                    stringResource(HelpStrings.string.jvy_forecast_account_shortfall_date, dateLabel, it)
+                } ?: stringResource(HelpStrings.string.jvy_forecast_shortfall_date, dateLabel),
+            )
+            SummaryRow("Projected shortfall", state.shortfall, currency, hideBalance = false,
+                amountColor = MaterialTheme.colorScheme.error)
         }
         Spacer(Modifier.height(JvySpacing.Group))
     }
@@ -240,12 +256,7 @@ private fun HiddenAwareAmount(
             ),
         )
     } else {
-        AmountCurrencyB1(
-            amount = amount.toDouble(),
-            currency = currency,
-            textColor = color,
-            amountFontWeight = FontWeight.Bold,
-        )
+        Text(formatDecimalMoney(amount, currency), style = JvyTypography.AmountSmall, color = color)
     }
 }
 

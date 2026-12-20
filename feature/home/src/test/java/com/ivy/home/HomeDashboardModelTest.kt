@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 
 class HomeDashboardModelTest {
     @Test
-    fun defaultsExposeAllSupportedCardsInStableOrder() {
+    fun cardsAreInStableOrderAndFinancialHealthIsOptIn() {
         assertEquals(
             listOf(
                 HomeDashboardCardId.MONEY_TRENDS,
@@ -17,11 +17,12 @@ class HomeDashboardModelTest {
                 HomeDashboardCardId.SAFE_TO_SPEND,
                 HomeDashboardCardId.MONEY_COMING_UP,
                 HomeDashboardCardId.SAVED_REPORTS,
+                HomeDashboardCardId.FINANCIAL_HEALTH,
             ),
             defaultHomeDashboardCards.map { it.id },
         )
         assertEquals(
-            defaultHomeDashboardCards.map { it.id }.toSet(),
+            defaultHomeDashboardCards.map { it.id }.toSet() - HomeDashboardCardId.FINANCIAL_HEALTH,
             defaultVisibleHomeDashboardCards,
         )
     }
@@ -50,7 +51,7 @@ class HomeDashboardModelTest {
     }
     @Test fun `every optional card may be hidden without removing shared controls`() {
         var visible = defaultVisibleHomeDashboardCards
-        HomeDashboardCardId.entries.forEach { visible = toggleHomeDashboardCard(visible, it) }
+        defaultVisibleHomeDashboardCards.forEach { visible = toggleHomeDashboardCard(visible, it) }
         assertTrue(visible.isEmpty())
     }
 }

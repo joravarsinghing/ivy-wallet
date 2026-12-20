@@ -30,8 +30,15 @@ passed. Candidate render reports refreshed at `feature/home/build/reports/papara
 `feature/loans/build/reports/paparazzi/debug/index.html`,
 `feature/networth/build/reports/paparazzi/debug/index.html` and
 `feature/main/build/reports/paparazzi/debug/index.html`. No screenshot golden was
-promoted. Real-device TalkBack/IME/large-text and owner visual approval remain
-open; no APK, version or signing identity was changed in this pass.
+promoted.
+
+Official numbered release build completed for **0.9.2 / 254**:
+`artifacts/apk/Jvy_wallet_v0.9.2.apk`, package `com.ivy.wallet`, APK Signature
+Scheme v2 verified with the existing private release certificate
+(`bff19f0b61d05892d8fc01ba40eaf20623f441ab1ee92a9387e803e42ab99b53`).
+SHA-256: `4691890BD532E7E494116FA6FC0BA56E3D07515C9EB324E6C661284E6569EA09`.
+Real-device TalkBack/IME/large-text, in-place upgrade and owner visual approval
+remain open; this is a signed QA candidate, not hardware-certified.
 
 ## 2026-12-05 signed build
 

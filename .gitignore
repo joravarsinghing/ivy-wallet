@@ -111,3 +111,5 @@ node_modules/*
 /.idea/AndroidProjectSystem.xml
 /.idea/runConfigurations.xml
 .idea
+# Local signing environment (never commit credentials)
+.env

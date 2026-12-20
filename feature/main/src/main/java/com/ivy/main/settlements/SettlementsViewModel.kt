@@ -24,9 +24,12 @@ import com.ivy.data.settlements.*
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 
@@ -42,6 +45,11 @@ internal data class LedgerChoice(
 )
 
 internal data class PaymentAccount(val id: UUID, val name: String, val currency: String)
+
+internal data class SettlementHistory(
+    val records: List<Settlement>,
+    val linkedExpenseDates: Map<String, LocalDate>,
+)
 
 internal data class SettlementContext(
     val currency: String,
@@ -66,7 +74,9 @@ internal class SettlementsViewModel @Inject constructor(
     private val receipts: ReceiptStore,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
-    val records = repository.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val history = repository.observe()
+        .map { records -> SettlementHistory(records, linkedClaimExpenseDates(records)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     var context by mutableStateOf<SettlementContext?>(null)
         private set
     var receiptRevision by mutableStateOf(0)
@@ -144,14 +154,24 @@ internal class SettlementsViewModel @Inject constructor(
 
     suspend fun listReceipts(id: String) = receipts.list(id)
 
-    suspend fun claimCardInfo(record: Settlement): ClaimCardInfo =
-        ClaimCardInfo(linkedClaimExpenseDate(record), receipts.count(record.id))
+    suspend fun countReceipts(id: String) = receipts.count(id)
 
-    suspend fun linkedClaimExpenseDate(record: Settlement): java.time.LocalDate? {
-        if (record.kind != SettlementKind.REIMBURSEMENT || record.expenseDate != null) return null
-        val id = record.transactionId?.let(UUID::fromString) ?: return null
-        return transactions.findById(id)?.takeIf { !it.isDeleted && it.type == TransactionType.EXPENSE }
-            ?.dateTime?.atZone(java.time.ZoneId.systemDefault())?.toLocalDate()
+    private suspend fun linkedClaimExpenseDates(records: List<Settlement>): Map<String, LocalDate> {
+        val ids = records.asSequence()
+            .filter { it.kind == SettlementKind.REIMBURSEMENT && it.expenseDate == null }
+            .mapNotNull { it.transactionId?.let(UUID::fromString) }
+            .distinct()
+        val zone = ZoneId.systemDefault()
+        return buildMap {
+            // Keep each lookup below SQLite's bind parameter limit.
+            for (batch in ids.chunked(900)) {
+                for (transaction in transactions.findByIds(batch)) {
+                    if (!transaction.isDeleted && transaction.type == TransactionType.EXPENSE) {
+                        transaction.dateTime?.let { put(transaction.id.toString(), it.atZone(zone).toLocalDate()) }
+                    }
+                }
+            }
+        }
     }
 
     fun addReceipts(record: Settlement, uris: List<Uri>) = run("Couldn’t attach these files. Choose PDFs or supported images up to 15 MB each, with up to 20 files per claim.") {

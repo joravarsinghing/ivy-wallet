@@ -71,7 +71,9 @@ fun SettlementsScreen(route: SettlementsScreen) {
     val vm: SettlementsViewModel = screenScopedViewModel()
     val nav = navigation()
     val listState = rememberSaveableStateHolder()
-    val records by vm.records.collectAsState()
+    val history by vm.history.collectAsState()
+    val records = history?.records
+    val linkedExpenseDates = history?.linkedExpenseDates.orEmpty()
     val context = vm.context
     var create by rememberSaveable { mutableStateOf<String?>(null) }
     var editingStructure by rememberSaveable { mutableStateOf(false) }
@@ -206,9 +208,6 @@ fun SettlementsScreen(route: SettlementsScreen) {
                 },
             )
             selected != null -> {
-                val linkedExpenseDate by produceState<LocalDate?>(null, selected) {
-                    value = vm.linkedClaimExpenseDate(selected)
-                }
                 SettlementDetails(
                     selected, context, vm.busy, vm.error, vm::clearError, vm::submit, vm::search,
                     onPay = { index, payment, account, done -> vm.pay(selected, index, payment, account, done) },
@@ -224,7 +223,7 @@ fun SettlementsScreen(route: SettlementsScreen) {
                         val type = if (id == selected.transactionId) TransactionType.EXPENSE else TransactionType.INCOME
                         nav.navigateTo(EditTransactionScreen(UUID.fromString(id), type))
                     },
-                    linkedExpenseDate = linkedExpenseDate,
+                    linkedExpenseDate = selected.transactionId?.let(linkedExpenseDates::get),
                 )
             }
             else -> {
@@ -243,8 +242,9 @@ fun SettlementsScreen(route: SettlementsScreen) {
                         onExport = vm::exportClaims,
                         exportError = vm.error,
                         workspace = workspace,
+                        linkedExpenseDates = linkedExpenseDates,
                         claimInfoRevision = vm.receiptRevision,
-                        loadClaimInfo = vm::claimCardInfo,
+                        countReceipts = vm::countReceipts,
                     )
                 }
             }
@@ -269,8 +269,9 @@ internal fun SettlementList(
     onExport: ((List<String>, ClaimExportFormat, android.net.Uri) -> Unit)? = null,
     exportError: String? = null,
     workspace: SettlementWorkspace? = null,
+    linkedExpenseDates: Map<String, LocalDate> = emptyMap(),
     claimInfoRevision: Int = 0,
-    loadClaimInfo: (suspend (Settlement) -> ClaimCardInfo)? = null,
+    countReceipts: (suspend (String) -> Int)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedWorkspace by rememberSaveable {
@@ -284,7 +285,10 @@ internal fun SettlementList(
     var categoryFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var groupByPayer by rememberSaveable { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    val workspaceRecords = records.filter { it.kind == kind }
+    val workspaceRecords = remember(records, kind, linkedExpenseDates) {
+        val entries = records.filter { it.kind == kind }
+        if (claim) entries.byReimbursementExpenseDate(linkedExpenseDates) else entries
+    }
     val filterCount = listOf(tag != null, claim && payerFilter != null, claim && categoryFilter != null).count { it }
     val filtersActive = filterCount > 0 || claim && groupByPayer
     val matching = workspaceRecords.filter { record ->
@@ -418,11 +422,19 @@ internal fun SettlementList(
                 if (payer != null) item {
                     Text(payer, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 }
-                items(entries, key = { it.id }) { record ->
-                    val info by produceState<ClaimCardInfo?>(null, record, claimInfoRevision) {
-                        if (claim) value = loadClaimInfo?.invoke(record)
-                    }
-                    SettlementHistoryCard(record, context, info) { onSelect(record.id) }
+                items(entries, key = { it.id }, contentType = { it.kind }) { record ->
+                    val attachmentCount = if (claim && countReceipts != null) {
+                        produceState<Int?>(null, record.id, claimInfoRevision) {
+                            value = countReceipts(record.id)
+                        }.value
+                    } else null
+                    SettlementHistoryCard(
+                        record = record,
+                        context = context,
+                        linkedExpenseDate = record.transactionId?.let(linkedExpenseDates::get),
+                        attachmentCount = attachmentCount,
+                        onOpen = { onSelect(record.id) },
+                    )
                 }
             }
         }
@@ -457,7 +469,8 @@ private fun WorkspaceChip(selected: Boolean, label: String, onClick: () -> Unit,
 internal fun SettlementHistoryCard(
     record: Settlement,
     context: SettlementContext,
-    claimInfo: ClaimCardInfo?,
+    linkedExpenseDate: LocalDate?,
+    attachmentCount: Int?,
     onOpen: () -> Unit,
 ) {
     val claim = record.kind == SettlementKind.REIMBURSEMENT
@@ -479,16 +492,14 @@ internal fun SettlementHistoryCard(
                 }
             }
             if (claim) {
-                val expenseDate = record.reimbursementExpenseDate(claimInfo?.linkedExpenseDate)
+                val expenseDate = record.reimbursementExpenseDate(linkedExpenseDate)
                 val date = expenseDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-                    ?: if (record.transactionId == null || claimInfo != null) {
-                        stringResource(R.string.claim_created_date, record.historyDate())
-                    } else null
+                    ?: stringResource(R.string.claim_created_date, record.historyDate())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group),
                     verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
-                    Text(listOfNotNull(record.status(), date).joinToString(" · "),
+                    Text("${record.status()} · $date",
                         style = JvyTypography.Label, color = MaterialTheme.colorScheme.primary)
-                    claimInfo?.attachmentCount?.let { ClaimAttachmentCount(it) }
+                    attachmentCount?.let { ClaimAttachmentCount(it) }
                 }
             } else {
                 Text(record.status(), style = JvyTypography.Label, color = MaterialTheme.colorScheme.primary)
@@ -1245,10 +1256,20 @@ private fun AccountImpactNotice(linked: Boolean) {
 private val Settlement.reimbursementPayer: String?
     get() = balances.firstOrNull()?.from.takeIf { kind == SettlementKind.REIMBURSEMENT }
 
-internal data class ClaimCardInfo(val linkedExpenseDate: LocalDate?, val attachmentCount: Int)
-
 internal fun Settlement.reimbursementExpenseDate(linkedExpenseDate: LocalDate?): LocalDate? =
     expenseDate?.let(LocalDate::parse) ?: linkedExpenseDate
+
+internal fun List<Settlement>.byReimbursementExpenseDate(
+    linkedExpenseDates: Map<String, LocalDate>,
+    zone: ZoneId = ZoneId.systemDefault(),
+): List<Settlement> = map { record ->
+    val linkedExpenseDate = record.transactionId?.let(linkedExpenseDates::get)
+    val date = record.reimbursementExpenseDate(linkedExpenseDate)
+        ?: java.time.Instant.ofEpochMilli(record.createdAt).atZone(zone).toLocalDate()
+    record to date
+}.sortedWith(compareByDescending<Pair<Settlement, LocalDate>> { it.second }
+    .thenByDescending { it.first.createdAt })
+    .map { it.first }
 
 @Composable
 internal fun ClaimAttachmentCount(count: Int) {

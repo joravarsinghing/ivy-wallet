@@ -80,7 +80,7 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
 
     @Test fun claimCardWithAttachments() = render {
         Box(Modifier.padding(JvySpacing.PageGutter)) {
-            SettlementHistoryCard(claim, context, ClaimCardInfo(null, 2)) {}
+            SettlementHistoryCard(claim, context, linkedExpenseDate = null, attachmentCount = 2) {}
         }
     }
 

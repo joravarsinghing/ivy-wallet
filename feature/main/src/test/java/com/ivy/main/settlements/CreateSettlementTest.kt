@@ -6,6 +6,9 @@ import com.ivy.data.settlements.SettlementKind
 import com.ivy.data.settlements.SettlementPayment
 import com.ivy.data.settlements.SplitTransfer
 import kotlinx.serialization.json.Json
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -13,6 +16,29 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class CreateSettlementTest {
+    @Test
+    fun reimbursementHistoryOrdersByExpenseDateEvenWhenOlderExpensesWereAddedLater() {
+        val claim = createSettlement(SettlementKind.REIMBURSEMENT, "Lunch", "AED", "25.80", null,
+            emptyList(), null, "Company", false, "", emptySet(), null)
+        val backdated = claim.copy(title = "Fuel", expenseDate = "2026-12-15",
+            createdAt = Instant.parse("2026-12-19T12:00:00Z").toEpochMilli())
+        val newer = claim.copy(title = "Lunch", expenseDate = "2026-12-17",
+            createdAt = Instant.parse("2026-12-17T12:00:00Z").toEpochMilli())
+        val linked = claim.copy(title = "Linked legacy claim", transactionId = "linked-expense",
+            createdAt = Instant.parse("2026-12-18T12:00:00Z").toEpochMilli())
+        val undated = claim.copy(title = "Undated legacy claim",
+            createdAt = Instant.parse("2026-12-14T12:00:00Z").toEpochMilli())
+        val sameDay = newer.copy(title = "Same-day claim",
+            createdAt = Instant.parse("2026-12-17T10:00:00Z").toEpochMilli())
+
+        val ordered = listOf(backdated, linked, sameDay, newer, undated).byReimbursementExpenseDate(
+            linkedExpenseDates = mapOf("linked-expense" to LocalDate.parse("2026-12-16")),
+            zone = ZoneOffset.UTC,
+        )
+
+        assertEquals(listOf(newer, sameDay, linked, backdated, undated), ordered)
+    }
+
     @Test
     fun claimUsesItsExpenseDateAndFallsBackToTheLinkedExpenseForOlderRecords() {
         val claim = createSettlement(SettlementKind.REIMBURSEMENT, "Lunch", "AED", "25.80", null,

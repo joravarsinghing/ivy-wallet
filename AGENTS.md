@@ -18,6 +18,10 @@ Subsections use shared top-start Back; dialogs/sheets use top-right Close, outsi
 
 Public-release work must update the [execution ledger](docs/plans/004-public-release-readiness.md) and honor the [release gates](docs/releases/PUBLIC-RELEASE-CHECKLIST.md). Keep implemented, rendered, interaction-verified and owner-accepted separate. Do not certify hardware behavior from source checks or promote screenshot references without review. Never reintroduce automatic diagnostics, upstream paid surveys or a base-currency write bypass that reinterprets implicit financial records.
 
+## APK generation requires an explicit user request
+
+Never generate, build, sign, or version-bump an APK unless the user directly asks for an APK in the current request. Tests, compile/lint/verification tasks, release-readiness work, “continue” instructions, and implementing a plan do not authorize an APK build. When the user does request an APK, use only the official numbered build workflow below.
+
 ## APK versioning is mandatory
 
 For any APK intended for installation, sharing, QA, or release, use the official numbered build workflow:

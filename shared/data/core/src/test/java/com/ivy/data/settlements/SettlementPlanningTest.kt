@@ -58,6 +58,23 @@ class SettlementPlanningTest {
         assertEquals(emptyList<SettlementShare>(), restored.splitShares)
     }
 
+    @Test fun customOrderIsOptionalInStoredRecordsAndBackupsAndMustBeFinite() {
+        val json = KotlinxSerializationModule.provideJson()
+        val ordered = claim.copy(orderNum = 2.0).also(Settlement::validate)
+        val encoded = json.encodeToString(ordered)
+        assertEquals(ordered, json.decodeFromString<Settlement>(encoded).also(Settlement::validate))
+
+        val oldPayload = JsonObject(json.parseToJsonElement(encoded).jsonObject - "orderNum")
+        val restored = json.decodeFromString<Settlement>(oldPayload.toString()).also(Settlement::validate)
+        assertNull(restored.orderNum)
+
+        listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { invalid ->
+            assertThrows(IllegalArgumentException::class.java) {
+                ordered.copy(orderNum = invalid).validate()
+            }
+        }
+    }
+
     @Test fun overpaymentIsRejected() {
         val first = claim.balances.first()
         assertThrows(IllegalArgumentException::class.java) {

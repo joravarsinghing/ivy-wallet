@@ -15,11 +15,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,6 +39,8 @@ import com.ivy.data.db.entity.TagEntity
 import com.ivy.data.settlements.Settlement
 import com.ivy.design.system.JvyButton
 import com.ivy.design.system.JvyFormDialogFrame
+import com.ivy.design.system.JvyReorderFrame
+import com.ivy.design.system.JvyReorderRow
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyTypography
@@ -267,6 +271,163 @@ internal fun BulkTagDialog(
                     ClaimTagChip(tag)
                 }
             }
+            error?.let { Text(it, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+@Composable
+internal fun ReorderSettlementDialog(
+    claim: Boolean,
+    entries: List<SettlementEntry>,
+    context: SettlementContext,
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onSave: (List<String>) -> Unit,
+) {
+    val initialIds = remember(entries) { entries.map { it.record.id } }
+    var working by rememberSaveable(initialIds) { mutableStateOf(ArrayList(initialIds)) }
+    val byId = remember(entries) { entries.associateBy { it.record.id } }
+    val current = working.mapNotNull(byId::get)
+    val close = { if (!busy) onDismiss() }
+    Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
+        ReorderSettlementContent(
+            claim = claim,
+            entries = current,
+            context = context,
+            busy = busy,
+            error = error,
+            onDismiss = close,
+            onSave = { if (!busy) onSave(current.map { it.record.id }) },
+            onMove = { index, offset ->
+                val target = index + offset
+                if (target in current.indices) {
+                    val next = ArrayList(working)
+                    val moved = next.removeAt(index)
+                    next.add(target, moved)
+                    working = next
+                }
+            },
+        )
+    }
+}
+
+/** The dialog body is separate so the reorder layout can be rendered directly in preview tests. */
+@Composable
+internal fun ReorderSettlementContent(
+    claim: Boolean,
+    entries: List<SettlementEntry>,
+    context: SettlementContext,
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+    onMove: (Int, Int) -> Unit,
+) {
+    JvyReorderFrame(
+        title = if (claim) "Reorder claims" else "Reorder bill splits",
+        onClose = { if (!busy) onDismiss() },
+        onSave = { if (!busy) onSave() },
+    ) {
+        Text(
+            "Use the arrows to move a record. Only the records currently shown change position; others keep their place.",
+            style = JvyTypography.Supporting,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
+        )
+        if (entries.size <= 1) {
+            Text(
+                "At least two shown records are needed to change their order.",
+                style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
+            )
+        }
+        entries.forEachIndexed { index, entry ->
+            key(entry.record.id) {
+                val record = entry.record
+                JvyReorderRow(
+                    label = record.title,
+                    canMoveUp = index > 0,
+                    canMoveDown = index < entries.lastIndex,
+                    onMove = { offset -> onMove(index, offset) },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = JvySpacing.Tight),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            record.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val detail = listOfNotNull(
+                            if (record.kind == com.ivy.data.settlements.SettlementKind.REIMBURSEMENT) {
+                                record.balances.firstOrNull()?.from
+                            } else record.payer,
+                            money(record.total, record.currency, context.hideAmounts),
+                        ).joinToString(" · ")
+                        Text(
+                            detail,
+                            style = JvyTypography.Supporting,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+        error?.let {
+            Text(
+                it,
+                style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SaveSettlementViewDialog(
+    error: String?,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    val trimmed = name.trim()
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        JvyFormDialogFrame(
+            "Save current view",
+            onDismiss,
+            footer = {
+                JvyButton({ onSave(trimmed) }, Modifier.fillMaxWidth(), enabled = trimmed.isNotEmpty()) {
+                    Text("Save view")
+                }
+            },
+        ) {
+            Text(
+                "Saves the current search, status, filters, grouping and sort.",
+                style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(MAX_SETTLEMENT_VIEW_NAME_LENGTH) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("View name") },
+                supportingText = { Text("${trimmed.length} / $MAX_SETTLEMENT_VIEW_NAME_LENGTH") },
+                singleLine = true,
+                shape = JvyShapes.Control,
+            )
+            Text(
+                "Saved views stay on this device and are not included in wallet backups.",
+                style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             error?.let { Text(it, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.error) }
         }
     }

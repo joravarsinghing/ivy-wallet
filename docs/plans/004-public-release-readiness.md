@@ -21,20 +21,29 @@ backup/export contract, app identity, version or signing setup:
 - Claim receipt attachments show thumbnails, image tap opens a fit-to-screen preview
   with Save copy, PDFs stay generic tiles with Save copy, and derived thumbnails stay
   in memory rather than backups.
+- Custom order adds an optional, backup-compatible `orderNum` on settlement records,
+  a Custom order sort for claims and bill splits, and an accessible arrow-button
+  reorder dialog. Reordering a filtered subset keeps all hidden records in place;
+  edited claims keep their position, while new duplicates/repeats start unarranged.
+- Saved views persist named search/status/filter/group/sort presets locally per
+  workspace. Stale tag/category/month references are sanitized on apply; saved views
+  are explicitly excluded from wallet backups and can be overwritten by name or
+  deleted without changing current filters or records.
 
 Also carried the earlier uncommitted reimbursement fixes from this working pass:
 corrected header inset, shared neutral outlined icon controls, grouped filter panel,
 export-vs-backup guidance and completed-claim history/delete wording.
 
-Verification: `:feature:main:testDebugUnitTest` (including new list-model, repeat/clone
-and adaptive preview tests), settlement/backup tests in `:shared:data:core`, design
-usage and navigation contract tests, app release Kotlin compilation, and
-`git diff --check` passed. Candidate renders refreshed under
-`feature/main/build/reports/paparazzi/debug/index.html`; no screenshot golden was
-promoted. Custom manual order, saved views, claim templates and automatic recurring
-claims were intentionally deferred or rejected. No APK was built and no version or
-signing identity changed. Real-device TalkBack/long-press/IME/large-text checks and
-owner visual approval remain open.
+Verification: `:feature:main:testDebugUnitTest` (including list-model, repeat/clone,
+saved-view/custom-order, semantics-driven selection interaction and adaptive preview
+tests), settlement/backup tests in `:shared:data:core`, design usage and navigation
+contract tests, app release Kotlin compilation, and `git diff --check` passed.
+Candidate renders refreshed under `feature/main/build/reports/paparazzi/debug/index.html`
+including the reorder dialog body; no screenshot golden was promoted. Claim templates,
+automatic recurring claims and a calendar grid remain rejected as planned. No APK was
+built and no version or signing identity changed. Real-device TalkBack/IME, image
+memory, hardware long-press and owner visual approval remain open; no device or
+emulator is attached in this environment.
 
 ## 2026-12-20 wealth-building product pass
 

@@ -107,6 +107,7 @@ internal fun Settlement.asNewClaim(
         balances = balances.map { it.copy(payments = emptyList(), dueOn = null) },
         transactionId = null,
         submitted = false,
+        orderNum = null,
     )
     clone.validate()
     return clone

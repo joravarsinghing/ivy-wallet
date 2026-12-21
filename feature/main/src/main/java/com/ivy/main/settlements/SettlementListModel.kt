@@ -12,21 +12,85 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
+import kotlinx.serialization.Serializable
 
+@Serializable
 internal enum class SettlementSort(val label: String) {
     DATE_NEWEST("Expense date · newest"),
     DATE_OLDEST("Expense date · oldest"),
     NAME_AZ("Name · A to Z"),
     NAME_ZA("Name · Z to A"),
     RECENTLY_ADDED("Recently added"),
+    CUSTOM("Custom order"),
 }
 
+@Serializable
 internal enum class SettlementGroup(val label: String, val claimOnly: Boolean = false) {
     NONE("None"),
     MONTH("Calendar month"),
     WEEK("Calendar week"),
     PAYER("Payer", claimOnly = true),
 }
+
+/** Local list-view preferences; never part of settlement records or wallet backups. */
+@Serializable
+internal data class SettlementListView(
+    val id: String,
+    val name: String,
+    val claim: Boolean,
+    val query: String = "",
+    val tag: String? = null,
+    val payer: String? = null,
+    val category: String? = null,
+    val month: String? = null,
+    val group: SettlementGroup = SettlementGroup.NONE,
+    val sort: SettlementSort = SettlementSort.DATE_NEWEST,
+    val showSettled: Boolean = false,
+)
+
+internal const val MAX_SETTLEMENT_VIEW_NAME_LENGTH = 40
+
+internal fun SettlementListView.sanitized(
+    claim: Boolean,
+    tagIds: Set<String>,
+    categoryIds: Set<String>,
+    months: Set<YearMonth>,
+): SettlementListView {
+    val normalizedGroup = when {
+        sort == SettlementSort.CUSTOM -> SettlementGroup.NONE
+        !claim && group == SettlementGroup.PAYER -> SettlementGroup.NONE
+        else -> group
+    }
+    return copy(
+        claim = claim,
+        query = query.trim(),
+        tag = tag?.takeIf { it in tagIds },
+        payer = payer?.takeIf { claim },
+        category = category?.takeIf { claim && it in categoryIds },
+        month = month?.takeIf { runCatching { YearMonth.parse(it) }.getOrNull() in months },
+        group = normalizedGroup,
+    )
+}
+
+internal fun SettlementListView.matches(
+    claim: Boolean,
+    query: String,
+    tag: String?,
+    payer: String?,
+    category: String?,
+    month: String?,
+    group: SettlementGroup,
+    sort: SettlementSort,
+    showSettled: Boolean,
+): Boolean = this.claim == claim &&
+    this.query == query.trim() &&
+    this.tag == tag &&
+    this.payer == payer?.takeIf { claim } &&
+    this.category == category?.takeIf { claim } &&
+    this.month == month &&
+    this.group == group &&
+    this.sort == sort &&
+    this.showSettled == showSettled
 
 internal data class SettlementEntry(
     val record: Settlement,
@@ -124,6 +188,13 @@ internal fun sortSettlementEntries(
     val byName = Comparator<SettlementEntry> { left, right ->
         collator.compare(left.record.title.trim(), right.record.title.trim())
     }
+    if (sort == SettlementSort.CUSTOM) {
+        val arranged = entries.filter { it.record.orderNum != null }.sortedWith(
+            compareBy<SettlementEntry> { it.record.orderNum ?: Double.MAX_VALUE }.then(byDateNewest),
+        )
+        val unarranged = entries.filter { it.record.orderNum == null }.sortedWith(byDateNewest)
+        return arranged + unarranged
+    }
     return when (sort) {
         SettlementSort.DATE_NEWEST -> entries.sortedWith(byDateNewest)
         SettlementSort.DATE_OLDEST -> entries.sortedWith(compareBy<SettlementEntry> { it.effectiveDate }
@@ -131,7 +202,21 @@ internal fun sortSettlementEntries(
         SettlementSort.NAME_AZ -> entries.sortedWith(byName.then(byDateNewest))
         SettlementSort.NAME_ZA -> entries.sortedWith(byName.reversed().then(byDateNewest))
         SettlementSort.RECENTLY_ADDED -> entries.sortedWith(byRecent)
+        SettlementSort.CUSTOM -> error("Handled above")
     }
+}
+
+/**
+ * Reorders only the currently visible subset while every other record keeps its position.
+ * [baseOrder] and [visibleOrder] contain unique record IDs; visible IDs must be a subset.
+ */
+internal fun mergeCustomOrder(baseOrder: List<String>, visibleOrder: List<String>): List<String> {
+    require(baseOrder.distinct().size == baseOrder.size) { "Base order contains duplicate records." }
+    require(visibleOrder.distinct().size == visibleOrder.size) { "Visible order contains duplicate records." }
+    val visible = visibleOrder.toSet()
+    require(visible.all { it in baseOrder }) { "Visible order contains an unlisted record." }
+    val replacement = ArrayDeque(visibleOrder)
+    return baseOrder.map { id -> if (id in visible) replacement.removeFirst() else id }
 }
 
 internal fun availableGroups(claim: Boolean): List<SettlementGroup> =

@@ -56,10 +56,16 @@ internal fun ClaimCategoryPicker(categories: Map<String, String>, selected: Stri
 }
 
 @Composable
-internal fun ClaimFilterMenu(label: String, clear: String, options: List<Pair<String, String>>, onSelect: (String?) -> Unit) {
+internal fun ClaimFilterMenu(
+    label: String,
+    clear: String,
+    options: List<Pair<String, String>>,
+    onSelect: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
-        JvyOutlinedButton({ open = true }) { Text(label) }
+        JvyOutlinedButton({ open = true }, modifier) { Text(label) }
         DropdownMenu(open, { open = false }, Modifier.heightIn(max = 320.dp)) {
             DropdownMenuItem({ Text(clear) }, { onSelect(null); open = false })
             options.forEach { (id, name) ->

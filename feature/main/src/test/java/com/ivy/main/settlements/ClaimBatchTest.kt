@@ -70,6 +70,7 @@ class ClaimBatchTest {
         assertEquals(source.categoryId, copy.categoryId)
         assertEquals(source.merchant, copy.merchant)
         assertNull(copy.transactionId)
+        assertNull(copy.orderNum)
         assertFalse(copy.submitted)
         assertTrue(copy.balances.all { it.payments.isEmpty() && it.dueOn == null })
         assertFalse(copy.settled)

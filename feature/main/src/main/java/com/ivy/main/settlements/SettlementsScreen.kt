@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -295,10 +296,14 @@ fun SettlementsScreen(route: SettlementsScreen) {
                         onRepeat = { record -> vm.clearError(); repeatId = record.id },
                         onBulkDelete = vm::deleteMany,
                         onBulkTags = vm::updateTags,
+                        onReorder = vm::reorderSettlements,
                         loadAttachmentSummary = vm::attachmentSummary,
                         loadThumbnail = vm::attachmentThumbnail,
                         busy = vm.busy,
                         clearError = vm::clearError,
+                        savedViews = vm.savedViews,
+                        onSaveView = vm::saveView,
+                        onDeleteView = vm::deleteView,
                     )
                 }
             }
@@ -349,10 +354,14 @@ internal fun SettlementList(
     onRepeat: ((Settlement) -> Unit)? = null,
     onBulkDelete: ((List<Settlement>, () -> Unit) -> Unit)? = null,
     onBulkTags: ((List<Settlement>, String, Boolean, () -> Unit) -> Unit)? = null,
+    onReorder: ((List<String>, List<String>, () -> Unit) -> Unit)? = null,
     loadAttachmentSummary: (suspend (String) -> ClaimAttachmentSummary?)? = null,
     loadThumbnail: (suspend (String, ClaimReceipt, Int) -> Bitmap?)? = null,
     busy: Boolean = false,
     clearError: (() -> Unit)? = null,
+    savedViews: List<SettlementListView> = emptyList(),
+    onSaveView: ((SettlementListView) -> Unit)? = null,
+    onDeleteView: ((String) -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedWorkspace by rememberSaveable {
@@ -370,11 +379,18 @@ internal fun SettlementList(
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var reorderOpen by rememberSaveable { mutableStateOf(false) }
+    var activeViewId by rememberSaveable { mutableStateOf<String?>(null) }
+    var saveViewOpen by remember { mutableStateOf(false) }
+    var deleteViewId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val group = SettlementGroup.valueOf(groupName).let { if (!claim && it == SettlementGroup.PAYER) SettlementGroup.NONE else it }
     val sort = SettlementSort.valueOf(sortName)
     LaunchedEffect(claim) {
         if (!claim && groupName == SettlementGroup.PAYER.name) groupName = SettlementGroup.NONE.name
+    }
+    LaunchedEffect(sort, group) {
+        if (sort == SettlementSort.CUSTOM && group != SettlementGroup.NONE) groupName = SettlementGroup.NONE.name
     }
     val selectedMonth = selectedMonthText?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
     val entries = remember(records, linkedExpenseDates) { records.withEffectiveDates(linkedExpenseDates) }
@@ -404,9 +420,42 @@ internal fun SettlementList(
     val filtered = matching.filter { it.record.settled == showSettled }
     val ordered = sortSettlementEntries(filtered, sort)
     val sections = groupSettlementEntries(ordered, group, sort, claim)
+    val scopeEntries = entries.filter { it.record.kind == kind && it.record.settled == showSettled }
+    val baseCustomOrder = sortSettlementEntries(scopeEntries, SettlementSort.CUSTOM).map { it.record.id }
+    val customOrderActive = sort == SettlementSort.CUSTOM && group == SettlementGroup.NONE
+    val workspaceViews = savedViews.filter { it.claim == claim }
+    val activeView = workspaceViews.firstOrNull { it.id == activeViewId }
+    LaunchedEffect(activeViewId, activeView, claim, query, tag, payerFilter, categoryFilter,
+        selectedMonthText, group, sort, showSettled) {
+        if (activeViewId != null && activeView?.matches(
+                claim, query, tag, payerFilter.takeIf { claim }, categoryFilter.takeIf { claim },
+                selectedMonthText, group, sort, showSettled,
+            ) != true
+        ) {
+            activeViewId = null
+        }
+    }
+    val applyView: (SettlementListView) -> Unit = { view ->
+        val clean = view.sanitized(
+            claim = claim,
+            tagIds = context.tags.mapTo(HashSet()) { it.id.toString() },
+            categoryIds = context.categories.keys,
+            months = months.toSet(),
+        )
+        activeViewId = clean.id
+        query = clean.query
+        selectTag(clean.tag)
+        payerFilter = clean.payer
+        categoryFilter = clean.category
+        selectedMonthText = clean.month
+        groupName = clean.group.name
+        sortName = clean.sort.name
+        setShowSettled(clean.showSettled)
+    }
     val filteredIds = ordered.map { it.record.id }
     val selectedSet = selectedIds.toSet()
     val selectedRecords = ordered.map { it.record }.filter { it.id in selectedSet }
+    val selectionBarVisible = selectionMode && claim && selectedRecords.isNotEmpty()
     val selectedClaimIds = selectedRecords.map { it.id }
     val allSelected = filteredIds.isNotEmpty() && selectedClaimIds.size == filteredIds.size
     val matchingIds = matching.map { it.record.id }
@@ -443,7 +492,7 @@ internal fun SettlementList(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            if (selectionMode && claim) {
+            if (selectionBarVisible) {
                 ClaimSelectionBar(
                     modifier = Modifier.padding(horizontal = JvySpacing.PageGutter)
                         .padding(top = JvySpacing.ActionInset, bottom = JvySpacing.Related),
@@ -471,7 +520,7 @@ internal fun SettlementList(
                 contentPadding = PaddingValues(
                     start = JvySpacing.PageGutter,
                     end = JvySpacing.PageGutter,
-                    top = if (selectionMode && claim) 0.dp else JvySpacing.ActionInset,
+                    top = if (selectionBarVisible) 0.dp else JvySpacing.ActionInset,
                     bottom = JvySpacing.Section + LocalJvyBottomOverlay.current + JvyFloatingAddClearance,
                 ),
                 verticalArrangement = Arrangement.spacedBy(JvySpacing.Group),
@@ -516,6 +565,7 @@ internal fun SettlementList(
                                         verticalAlignment = Alignment.CenterVertically) {
                                         if (claim || context.tags.isNotEmpty()) JvyFilterButton(
                                             onClick = { showFilters = !showFilters },
+                                            modifier = Modifier.testTag("settlement_filter_button"),
                                             outlined = true,
                                             activeCount = filterCount,
                                         )
@@ -565,7 +615,7 @@ internal fun SettlementList(
                                             verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
                                         ) {
                                             ClaimFilterMenu(selectedMonth?.let { monthLabel(it) } ?: "All months",
-                                                "All months", monthOptions) { selectedMonthText = it }
+                                                "All months", monthOptions, onSelect = { selectedMonthText = it })
                                             if (claim) {
                                                 val payers = entries.filter { it.record.kind == kind }
                                                     .mapNotNull { it.record.reimbursementPayer }
@@ -586,13 +636,85 @@ internal fun SettlementList(
                                             verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
                                         ) {
                                             ClaimFilterMenu("Group · ${group.label}", SettlementGroup.NONE.label,
-                                                availableGroups(claim).map { it.name to it.label }) {
-                                                groupName = it ?: SettlementGroup.NONE.name
-                                            }
+                                                availableGroups(claim).map { it.name to it.label },
+                                                onSelect = {
+                                                    groupName = it ?: SettlementGroup.NONE.name
+                                                    if (groupName != SettlementGroup.NONE.name && sortName == SettlementSort.CUSTOM.name) {
+                                                        sortName = SettlementSort.DATE_NEWEST.name
+                                                    }
+                                                },
+                                                modifier = Modifier.testTag("settlement_group_menu"))
                                             ClaimFilterMenu("Sort · ${sort.label}", SettlementSort.DATE_NEWEST.label,
-                                                SettlementSort.entries.map { it.name to it.label }) {
-                                                sortName = it ?: SettlementSort.DATE_NEWEST.name
+                                                SettlementSort.entries.map { it.name to it.label },
+                                                onSelect = {
+                                                    sortName = it ?: SettlementSort.DATE_NEWEST.name
+                                                    if (sortName == SettlementSort.CUSTOM.name) {
+                                                        groupName = SettlementGroup.NONE.name
+                                                    }
+                                                },
+                                                modifier = Modifier.testTag("settlement_sort_menu"))
+                                        }
+                                        if (customOrderActive && onReorder != null) {
+                                            JvyOutlinedButton(
+                                                onClick = { clearError?.invoke(); reorderOpen = true },
+                                                modifier = Modifier.testTag("settlement_reorder_button"),
+                                                enabled = !busy && !selectionMode && ordered.size > 1,
+                                            ) {
+                                                Text(
+                                                    if (ordered.size > 1) "Reorder shown (${ordered.size})"
+                                                    else "Reorder shown · needs at least 2",
+                                                )
                                             }
+                                        }
+                                        if (onSaveView != null || workspaceViews.isNotEmpty()) {
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                            Text("Saved views", style = MaterialTheme.typography.titleSmall)
+                                            if (workspaceViews.isNotEmpty()) {
+                                                FlowRow(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                                    verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                                ) {
+                                                    workspaceViews.forEach { view ->
+                                                        FilterChip(
+                                                            selected = activeViewId == view.id,
+                                                            onClick = { applyView(view) },
+                                                            label = {
+                                                                Text(
+                                                                    view.name,
+                                                                    maxLines = 2,
+                                                                    overflow = TextOverflow.Ellipsis,
+                                                                )
+                                                            },
+                                                            modifier = Modifier.heightIn(min = JvySpacing.TouchTarget)
+                                                                .testTag("settlement_saved_view_${view.id}"),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                                verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                            ) {
+                                                if (onSaveView != null) {
+                                                    JvyOutlinedButton(
+                                                        onClick = { clearError?.invoke(); saveViewOpen = true },
+                                                        modifier = Modifier.testTag("settlement_save_view_button"),
+                                                        enabled = !busy,
+                                                    ) { Text("Save current view") }
+                                                }
+                                                if (activeView != null && onDeleteView != null) {
+                                                    JvyTextButton(
+                                                        onClick = { clearError?.invoke(); deleteViewId = activeView.id },
+                                                        enabled = !busy,
+                                                    ) { Text("Delete view") }
+                                                }
+                                            }
+                                            Text(
+                                                "Saved views stay on this device and are not included in wallet backups.",
+                                                style = JvyTypography.Supporting,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
                                         }
                                         if (filtersActive) JvyTextButton({
                                             selectTag(null)
@@ -678,10 +800,66 @@ internal fun SettlementList(
                 }
             }
         }
-        if (!selectionMode || !claim) {
+        if (!selectionBarVisible) {
             JvyFloatingAdd(if (claim) "Claim" else "Split", if (claim) "New claim" else "Split a bill", { onCreate(kind) },
                 Modifier.align(Alignment.BottomEnd).padding(bottom = LocalJvyBottomOverlay.current))
         }
+    }
+    if (reorderOpen && customOrderActive && onReorder != null) {
+        ReorderSettlementDialog(
+            claim = claim,
+            entries = ordered,
+            context = context,
+            busy = busy,
+            error = exportError,
+            onDismiss = { if (!busy) { clearError?.invoke(); reorderOpen = false } },
+            onSave = { visibleOrder ->
+                onReorder(baseCustomOrder, visibleOrder) { reorderOpen = false }
+            },
+        )
+    }
+    if (saveViewOpen && onSaveView != null) {
+        val newViewId = remember { UUID.randomUUID().toString() }
+        SaveSettlementViewDialog(
+            error = exportError,
+            onDismiss = { if (!busy) { clearError?.invoke(); saveViewOpen = false } },
+            onSave = { name ->
+                val view = SettlementListView(
+                    id = newViewId,
+                    name = name,
+                    claim = claim,
+                    query = query.trim(),
+                    tag = tag,
+                    payer = payerFilter.takeIf { claim },
+                    category = categoryFilter.takeIf { claim },
+                    month = selectedMonthText,
+                    group = group,
+                    sort = sort,
+                    showSettled = showSettled,
+                )
+                onSaveView(view)
+                activeViewId = view.id
+                saveViewOpen = false
+            },
+        )
+    }
+    val deletingView = workspaceViews.firstOrNull { it.id == deleteViewId }
+    if (deletingView != null && onDeleteView != null) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) deleteViewId = null },
+            title = { Text("Delete saved view “${deletingView.name}”?") },
+            text = {
+                Text("This removes the saved shortcut from this device. Current filters stay applied, and no claims or bill splits are changed.")
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    onDeleteView(deletingView.id)
+                    if (activeViewId == deletingView.id) activeViewId = null
+                    deleteViewId = null
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton({ deleteViewId = null }, enabled = !busy) { Text("Cancel") } },
+        )
     }
 }
 
@@ -734,7 +912,8 @@ private fun ClaimSelectionBar(
     var tagAction by remember { mutableStateOf<BulkTagAction?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val removable = tags.filter { tag -> selectedRecords.any { tag.id.toString() in it.tagIds } }
-    Surface(modifier = modifier.fillMaxWidth(), shape = JvyShapes.Card, color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(modifier = modifier.fillMaxWidth().testTag("claim_selection_bar"),
+        shape = JvyShapes.Card, color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                 Text("${selectedRecords.size} selected", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
@@ -744,7 +923,11 @@ private fun ClaimSelectionBar(
                 horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
                 verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
             ) {
-                JvyOutlinedButton(onToggleAll, enabled = !busy && visibleIds.isNotEmpty()) {
+                JvyOutlinedButton(
+                    onToggleAll,
+                    modifier = Modifier.testTag("claim_selection_all"),
+                    enabled = !busy && visibleIds.isNotEmpty(),
+                ) {
                     Text(if (allSelected) "Clear all" else "Select all")
                 }
                 if (onExport != null) {
@@ -760,7 +943,9 @@ private fun ClaimSelectionBar(
                 }
                 if (onBulkTags != null) {
                     Box {
-                        JvyOutlinedButton({ tagMenu = true }, enabled = !busy) { Text("Tags") }
+                        JvyOutlinedButton({ tagMenu = true }, Modifier.testTag("claim_selection_tags"), enabled = !busy) {
+                            Text("Tags")
+                        }
                         DropdownMenu(tagMenu, { tagMenu = false }) {
                             DropdownMenuItem(
                                 text = { Text("Add tag…") },
@@ -778,6 +963,7 @@ private fun ClaimSelectionBar(
                 if (onBulkDelete != null) {
                     JvyOutlinedButton(
                         onClick = { onClearError?.invoke(); confirmDelete = true },
+                        modifier = Modifier.testTag("claim_selection_delete"),
                         enabled = !busy && selectedRecords.isNotEmpty(),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     ) { Text("Delete") }
@@ -945,7 +1131,7 @@ internal fun SettlementHistoryCard(
         color = if (selected) colors.secondaryContainer else colors.surface,
         border = BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant),
     ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().then(interaction)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().then(interaction).testTag("settlement_row_${record.id}")) {
             val stackAmount = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.2f
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group, vertical = 12.dp),
@@ -1153,7 +1339,7 @@ internal fun SettlementForm(
                     SettlementSectionTitle("Who pays and who gets paid back")
                     PersonField("Company or person reimbursing this", company, savedPayers) { company = it }
                     if (savedPayers.isNotEmpty()) ClaimFilterMenu("Choose a saved payer", "Enter a new payer",
-                        savedPayers.map { it to it }) { company = it.orEmpty() }
+                        savedPayers.map { it to it }, onSelect = { company = it.orEmpty() })
                     if (linkedId == null) {
                         ChoiceRow("I paid for the expense", paidByMe) { paidByMe = it }
                         if (!paidByMe) PersonField("Who paid for the expense?", payer, people) { payer = it }

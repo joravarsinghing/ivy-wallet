@@ -24,6 +24,7 @@ import com.ivy.navigation.SettlementWorkspace
 import com.ivy.ui.testing.JvyAdaptivePreviewTest
 import com.ivy.ui.testing.JvyPreviewWindow
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -106,6 +107,25 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
                 hasPreviewImage = true,
             ) {}
         }
+    }
+
+    @Test fun reorderClaimsDialogContent() = render {
+        val entries = listOf(
+            SettlementEntry(claim.copy(title = "Toll — Sheikh Zayed Road"), LocalDate.of(2026, 12, 14)),
+            SettlementEntry(claim.copy(id = UUID.randomUUID().toString(), title = "Lunch — client meeting"),
+                LocalDate.of(2026, 12, 13)),
+            SettlementEntry(claim.copy(id = UUID.randomUUID().toString(), title = "Fuel"), LocalDate.of(2026, 12, 12)),
+        )
+        ReorderSettlementContent(
+            claim = true,
+            entries = entries,
+            context = context,
+            busy = false,
+            error = null,
+            onDismiss = {},
+            onSave = {},
+            onMove = { _, _ -> },
+        )
     }
 
     @Test fun attachmentTilesForImagePdfAndFallback() = render {

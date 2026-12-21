@@ -7,7 +7,11 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 import java.util.Locale
 import java.util.UUID
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -125,6 +129,64 @@ class SettlementListModelTest {
             weekStart(it, firstDay)
         })
         assertTrue(weeks.all { section -> section.entries.all { weekStart(it.effectiveDate, firstDay).toString() == section.key.removePrefix("week:") } })
+    }
+
+    @Test
+    fun customOrderPlacesArrangedRecordsFirstAndUnarrangedByDate() {
+        val first = claim("First", date = "2026-12-01").copy(orderNum = 2.0)
+        val second = claim("Second", date = "2026-12-02").copy(orderNum = 0.0)
+        val third = claim("Third", date = "2026-12-03").copy(orderNum = 1.0)
+        val newerUnarranged = claim("Newer unarranged", date = "2026-12-05")
+        val olderUnarranged = claim("Older unarranged", date = "2026-12-04")
+        val entries = listOf(first, second, third, olderUnarranged, newerUnarranged)
+            .withEffectiveDates(emptyMap(), zone)
+
+        val ordered = sortSettlementEntries(entries, SettlementSort.CUSTOM, Locale.US).map { it.record.id }
+        assertEquals(listOf(second.id, third.id, first.id, newerUnarranged.id, olderUnarranged.id), ordered)
+    }
+
+    @Test
+    fun reorderingFilteredSubsetKeepsOtherRecordsInTheirPositions() {
+        val base = listOf("a", "b", "c", "d", "e")
+        assertEquals(listOf("c", "b", "a", "d", "e"), mergeCustomOrder(base, listOf("c", "a")))
+        assertEquals(base, mergeCustomOrder(base, emptyList()))
+        assertEquals(listOf("b", "a", "c", "d", "e"), mergeCustomOrder(base, listOf("b", "a")))
+        assertTrue(runCatching { mergeCustomOrder(base, listOf("a", "a")) }.isFailure)
+        assertTrue(runCatching { mergeCustomOrder(base, listOf("missing")) }.isFailure)
+    }
+
+    @Test
+    fun savedViewRoundTripsAndSanitizesStaleReferences() {
+        val view = SettlementListView(
+            id = UUID.randomUUID().toString(), name = "Tolls this month", claim = true,
+            query = "  Toll  ", tag = "gone-tag", payer = "Company", category = "gone-category",
+            month = "2026-12", group = SettlementGroup.PAYER, sort = SettlementSort.CUSTOM, showSettled = true,
+        )
+        assertEquals(view, Json.decodeFromString<SettlementListView>(Json.encodeToString(view)))
+
+        val clean = view.sanitized(
+            claim = true,
+            tagIds = setOf("kept-tag"),
+            categoryIds = setOf("kept-category"),
+            months = setOf(YearMonth.of(2026, 12)),
+        )
+        assertEquals("Toll", clean.query)
+        assertNull(clean.tag)
+        assertNull(clean.category)
+        assertEquals("2026-12", clean.month)
+        assertEquals(SettlementGroup.NONE, clean.group)
+        assertEquals(SettlementSort.CUSTOM, clean.sort)
+        assertTrue(clean.matches(true, "Toll", null, "Company", null, "2026-12",
+            SettlementGroup.NONE, SettlementSort.CUSTOM, true))
+        assertTrue(!clean.matches(true, "Toll", null, "Company", null, "2026-12",
+            SettlementGroup.NONE, SettlementSort.CUSTOM, false))
+
+        val splits = view.copy(claim = false, group = SettlementGroup.PAYER, month = "2025-01", sort = SettlementSort.NAME_AZ)
+            .sanitized(false, emptySet(), emptySet(), setOf(YearMonth.of(2026, 12)))
+        assertEquals(SettlementGroup.NONE, splits.group)
+        assertNull(splits.payer)
+        assertNull(splits.month)
+        assertEquals(SettlementSort.NAME_AZ, splits.sort)
     }
 
     @Test

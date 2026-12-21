@@ -46,6 +46,8 @@ data class Settlement(
     val merchant: String? = null,
     val expenseDate: String? = null,
     val splitContributions: List<SettlementShare> = emptyList(),
+    /** User-defined custom list order; null keeps the default effective-date order. */
+    val orderNum: Double? = null,
 ) {
     val settled: Boolean get() = balances.all { it.outstanding == 0L }
 
@@ -59,6 +61,7 @@ data class Settlement(
         if (splitContributions.isEmpty()) require(balances.isNotEmpty())
         settlementCurrencyScale(currency)
         expenseDate?.let(java.time.LocalDate::parse)
+        orderNum?.let { require(it.isFinite()) { "Custom order must be a finite number." } }
         categoryId?.let { require(UUID.fromString(it).toString() == it) }
         require(payer == null || payer.isNotBlank())
         require(balances.all { it.from?.isNotBlank() != false && it.to?.isNotBlank() != false })

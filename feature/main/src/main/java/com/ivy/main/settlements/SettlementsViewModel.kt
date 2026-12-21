@@ -27,6 +27,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -72,6 +75,7 @@ internal class SettlementsViewModel @Inject constructor(
     private val preferences: SharedPrefs,
     private val categoryRepository: CategoryRepository,
     private val receipts: ReceiptStore,
+    private val json: Json,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
     val history = repository.observe()
@@ -89,7 +93,11 @@ internal class SettlementsViewModel @Inject constructor(
     var notice by mutableStateOf<String?>(null)
         private set
 
+    var savedViews by mutableStateOf<List<SettlementListView>>(emptyList())
+        private set
+
     fun load(purchaseId: UUID?) = run("Couldn’t open shared bills and reimbursements.") {
+        savedViews = readSavedViews()
         val base = settings.findFirstOrNull()?.currency ?: "USD"
         receipts.retryOrphanCleanup { repository.read().mapTo(mutableSetOf()) { it.id } }
         val selected = purchaseId?.let { transactions.findById(it) }?.takeIf {
@@ -141,7 +149,12 @@ internal class SettlementsViewModel @Inject constructor(
         run("Couldn’t update this record. Check its payments and try again.") {
             repository.update(original.id) { current ->
                 check(current == original && current.canEditStructure() && replacement.transactionId == null)
-                replacement.copy(id = current.id, createdAt = current.createdAt, submitted = current.submitted)
+                replacement.copy(
+                    id = current.id,
+                    createdAt = current.createdAt,
+                    submitted = current.submitted,
+                    orderNum = current.orderNum,
+                )
             }
             done()
         }
@@ -307,6 +320,47 @@ internal class SettlementsViewModel @Inject constructor(
             done()
         }
 
+    fun saveView(view: SettlementListView) {
+        val cleanName = view.name.trim().take(MAX_SETTLEMENT_VIEW_NAME_LENGTH)
+        if (cleanName.isEmpty()) return
+        val clean = view.copy(name = cleanName)
+        val replacing = savedViews.firstOrNull { it.id == clean.id || (it.claim == clean.claim && it.name.equals(clean.name, ignoreCase = true)) }
+        val withoutReplaced = savedViews.filterNot { it.id == clean.id || it.id == replacing?.id }
+        val updated = withoutReplaced + clean
+        error = null
+        savedViews = updated
+        preferences.putString(SETTLEMENT_VIEWS_KEY, json.encodeToString(updated))
+    }
+
+    fun deleteView(id: String) {
+        val updated = savedViews.filterNot { it.id == id }
+        if (updated.size == savedViews.size) return
+        error = null
+        savedViews = updated
+        preferences.putString(SETTLEMENT_VIEWS_KEY, json.encodeToString(updated))
+    }
+
+    private fun readSavedViews(): List<SettlementListView> = runCatching {
+        preferences.getString(SETTLEMENT_VIEWS_KEY, null)
+            ?.let { json.decodeFromString<List<SettlementListView>>(it) }
+            .orEmpty()
+            .filter { it.id.isNotBlank() && it.name.isNotBlank() }
+            .distinctBy { it.id }
+            .take(200)
+    }.getOrDefault(emptyList())
+
+    fun reorderSettlements(baseOrderIds: List<String>, visibleOrderIds: List<String>, done: () -> Unit) =
+        run("Couldn’t save this custom order. Try again.") {
+            val merged = mergeCustomOrder(baseOrderIds, visibleOrderIds)
+            require(merged.isNotEmpty()) { "There are no records to reorder." }
+            val positions = merged.withIndex().associate { (index, id) -> id to index.toDouble() }
+            repository.updateMany(merged) { current ->
+                current.copy(orderNum = positions.getValue(current.id))
+            }
+            notice = "Custom order saved."
+            done()
+        }
+
     fun updateTags(records: List<Settlement>, tagId: String, add: Boolean, done: () -> Unit) =
         run("Couldn’t update the tags on the selected claims. Try again.") {
             require(records.isNotEmpty() && records.all { it.kind == SettlementKind.REIMBURSEMENT })
@@ -350,6 +404,10 @@ internal class SettlementsViewModel @Inject constructor(
     }
 
     fun clearError() { error = null }
+
+    private companion object {
+        const val SETTLEMENT_VIEWS_KEY = "settlement_list_views_v1"
+    }
 
     private fun run(message: String, action: suspend () -> Unit) {
         if (busy) return

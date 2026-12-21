@@ -261,7 +261,7 @@ internal fun ClaimEvidence(
         val closePreview = { previewingId = null }
         Dialog(closePreview, DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                Column(Modifier.fillMaxSize().padding(JvySpacing.PageGutter)) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().padding(JvySpacing.PageGutter)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {

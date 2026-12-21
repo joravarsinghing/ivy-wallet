@@ -394,18 +394,20 @@ internal fun ReorderSettlementContent(
 @Composable
 internal fun SaveSettlementViewDialog(
     error: String?,
+    existingNames: Set<String> = emptySet(),
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     val trimmed = name.trim()
+    val replacing = trimmed.isNotEmpty() && existingNames.any { it.equals(trimmed, ignoreCase = true) }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         JvyFormDialogFrame(
             "Save current view",
             onDismiss,
             footer = {
                 JvyButton({ onSave(trimmed) }, Modifier.fillMaxWidth(), enabled = trimmed.isNotEmpty()) {
-                    Text("Save view")
+                    Text(if (replacing) "Replace view" else "Save view")
                 }
             },
         ) {
@@ -419,7 +421,12 @@ internal fun SaveSettlementViewDialog(
                 onValueChange = { name = it.take(MAX_SETTLEMENT_VIEW_NAME_LENGTH) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("View name") },
-                supportingText = { Text("${trimmed.length} / $MAX_SETTLEMENT_VIEW_NAME_LENGTH") },
+                supportingText = {
+                    Text(
+                        if (replacing) "A saved view with this name will be replaced."
+                        else "${trimmed.length} / $MAX_SETTLEMENT_VIEW_NAME_LENGTH",
+                    )
+                },
                 singleLine = true,
                 shape = JvyShapes.Control,
             )

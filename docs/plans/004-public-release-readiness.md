@@ -30,6 +30,11 @@ backup/export contract, app identity, version or signing setup:
   are explicitly excluded from wallet backups and can be overwritten by name or
   deleted without changing current filters or records.
 
+Workflow audit follow-up: duplicate, repeat, new-claim and deposit-breakdown saves now
+return to the In progress tab so a newly created record is immediately visible;
+overwriting a saved view by name is labelled as a replacement; and the full-screen
+attachment preview applies safe drawing insets.
+
 Also carried the earlier uncommitted reimbursement fixes from this working pass:
 corrected header inset, shared neutral outlined icon controls, grouped filter panel,
 export-vs-backup guidance and completed-claim history/delete wording.

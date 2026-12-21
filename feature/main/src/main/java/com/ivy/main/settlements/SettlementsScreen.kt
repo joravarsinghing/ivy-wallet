@@ -207,7 +207,12 @@ fun SettlementsScreen(route: SettlementsScreen) {
             }
             context.deposit != null && selected == null -> {
                 DepositBreakdownForm(context.deposit, context.purchaseTags, context.hideAmounts,
-                    vm.busy, vm.error) { record -> vm.saveDeposit(record) { selectedId = record.id } }
+                    vm.busy, vm.error) { record ->
+                    vm.saveDeposit(record) {
+                        selectedId = record.id
+                        showSettled = false
+                    }
+                }
             }
             kind != null -> {
                 val template = duplicateSource.takeIf { create == null && original == null }
@@ -236,6 +241,7 @@ fun SettlementsScreen(route: SettlementsScreen) {
                                 duplicateId = null
                                 create = null
                                 selectedId = record.id
+                                showSettled = false
                             }
                         }
                     } else null,
@@ -245,6 +251,7 @@ fun SettlementsScreen(route: SettlementsScreen) {
                             selectedId = record.id
                             create = null
                             duplicateId = null
+                            showSettled = false
                         }
                     },
                 )
@@ -327,7 +334,12 @@ fun SettlementsScreen(route: SettlementsScreen) {
             error = vm.error,
             hideAmounts = context?.hideAmounts == true,
             onDismiss = { if (!vm.busy) { vm.clearError(); repeatId = null } },
-            onConfirm = { dates -> vm.repeatClaim(repeatSource, dates) { repeatId = null } },
+            onConfirm = { dates ->
+                vm.repeatClaim(repeatSource, dates) {
+                    repeatId = null
+                    showSettled = false
+                }
+            },
         )
     }
 }
@@ -822,6 +834,7 @@ internal fun SettlementList(
         val newViewId = remember { UUID.randomUUID().toString() }
         SaveSettlementViewDialog(
             error = exportError,
+            existingNames = workspaceViews.map { it.name }.toSet(),
             onDismiss = { if (!busy) { clearError?.invoke(); saveViewOpen = false } },
             onSave = { name ->
                 val view = SettlementListView(

@@ -1,13 +1,17 @@
 package com.ivy.main.settlements
 
+import android.graphics.Bitmap
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.ivy.design.system.JvySpacing
 import androidx.core.app.ActivityOptionsCompat
 import com.google.testing.junit.testparameterinjector.TestParameter
@@ -19,6 +23,8 @@ import com.ivy.design.system.JvySubsectionScaffold
 import com.ivy.navigation.SettlementWorkspace
 import com.ivy.ui.testing.JvyAdaptivePreviewTest
 import com.ivy.ui.testing.JvyPreviewWindow
+import java.time.Instant
+import java.util.UUID
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -81,6 +87,36 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
     @Test fun claimCardWithAttachments() = render {
         Box(Modifier.padding(JvySpacing.PageGutter)) {
             SettlementHistoryCard(claim, context, linkedExpenseDate = null, attachmentCount = 2) {}
+        }
+    }
+
+    @Test fun compactClaimRowWithThumbnailAndTagColor() = render {
+        val tag = TagEntity(UUID.randomUUID(), "Toll", null, 0xFF00695C.toInt(), null, 0.0,
+            Instant.EPOCH, false, Instant.EPOCH)
+        val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(0xFFB0BEC5.toInt())
+        }
+        Box(Modifier.padding(JvySpacing.PageGutter)) {
+            SettlementHistoryCard(
+                record = claim.copy(title = "Toll — Sheikh Zayed Road", tagIds = setOf(tag.id.toString())),
+                context = context.copy(tags = listOf(tag)),
+                linkedExpenseDate = null,
+                attachmentCount = 2,
+                thumbnail = bitmap,
+                hasPreviewImage = true,
+            ) {}
+        }
+    }
+
+    @Test fun attachmentTilesForImagePdfAndFallback() = render {
+        Box(Modifier.padding(JvySpacing.PageGutter)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                ClaimThumbnailTile(bitmap = null, isImage = true, isPdf = false, size = 64.dp,
+                    description = "Receipt image")
+                ClaimThumbnailTile(bitmap = null, isImage = false, isPdf = true, size = 64.dp,
+                    description = "Receipt.pdf")
+                ClaimThumbnailTile(bitmap = null, isImage = false, isPdf = false, size = 64.dp)
+            }
         }
     }
 

@@ -1,0 +1,196 @@
+package com.ivy.main.settlements
+
+import com.ivy.data.settlements.Settlement
+import com.ivy.data.settlements.SettlementKind
+import com.ivy.data.settlements.SettlementPayment
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.UUID
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ClaimBatchTest {
+    private fun directClaim(
+        title: String = "Toll",
+        payer: String = "Company",
+        transactionId: String? = null,
+        submitted: Boolean = false,
+        paid: Long = 0L,
+    ): Settlement {
+        val id = UUID.randomUUID().toString()
+        val paymentId = UUID.randomUUID().toString()
+        val base = Settlement(
+            id = id,
+            kind = SettlementKind.REIMBURSEMENT,
+            title = title,
+            currency = "AED",
+            total = 1000L,
+            payer = null,
+            balances = listOf(com.ivy.data.settlements.SettlementBalance("Company", null, 1000L)),
+            createdAt = 1L,
+            submitted = submitted,
+            transactionId = transactionId,
+            expenseDate = "2026-12-01",
+        )
+        val withPayment = if (paid > 0) base.copy(
+            balances = base.balances.map { it.copy(payments = listOf(SettlementPayment(paid, paymentId))) },
+        ) else base
+        // A linked legacy expense has no explicit expense date until the link is resolved.
+        return (if (transactionId != null) withPayment.copy(expenseDate = null) else withPayment).also { it.validate() }
+    }
+
+    @Test
+    fun newClaimStripsPaymentsLinksAndSubmissionButKeepsDetails() {
+        val expenseId = UUID.randomUUID().toString()
+        val paymentId = UUID.randomUUID().toString()
+        val source = directClaim(transactionId = expenseId, submitted = true, paid = 300L).let { record ->
+            record.copy(
+                notes = "Client visit",
+                categoryId = UUID.randomUUID().toString(),
+                merchant = "Salik",
+                balances = record.balances.map { it.copy(payments = listOf(SettlementPayment(300L, paymentId))) },
+            )
+        }.also { it.validate() }
+        val before = System.currentTimeMillis()
+        val copy = source.asNewClaim("2026-12-02", createdAt = 1234L)
+
+        assertNotEquals(source.id, copy.id)
+        assertEquals(UUID.fromString(copy.id).toString(), copy.id)
+        assertEquals(1234L, copy.createdAt)
+        assertEquals("2026-12-02", copy.expenseDate)
+        assertEquals(source.title, copy.title)
+        assertEquals(source.total, copy.total)
+        assertEquals(source.currency, copy.currency)
+        assertEquals(source.notes, copy.notes)
+        assertEquals(source.categoryId, copy.categoryId)
+        assertEquals(source.merchant, copy.merchant)
+        assertNull(copy.transactionId)
+        assertFalse(copy.submitted)
+        assertTrue(copy.balances.all { it.payments.isEmpty() && it.dueOn == null })
+        assertFalse(copy.settled)
+        copy.validate()
+        assertTrue(before <= System.currentTimeMillis())
+    }
+
+    @Test
+    fun passThroughShapeAndPayerDirectionSurviveCopy() {
+        val passThrough = createSettlement(
+            SettlementKind.REIMBURSEMENT, "Supplies", "AED", "600", "Dad", emptyList(), null,
+            "Company", false, "", emptySet(), null,
+        )
+        val copy = passThrough.asNewClaim("2026-12-05", createdAt = 50L)
+        assertEquals(listOf("Company" to null, null to "Dad"), copy.balances.map { it.from to it.to })
+        assertEquals(60_000L, copy.total)
+        assertEquals("Dad", copy.payer)
+        copy.validate()
+
+        val direct = createSettlement(
+            SettlementKind.REIMBURSEMENT, "Supplies", "AED", "600", "Dad", emptyList(), null,
+            "Company", true, "", emptySet(), null,
+        )
+        val directCopy = direct.asNewClaim("2026-12-05", createdAt = 50L)
+        assertEquals(listOf("Company" to "Dad"), directCopy.balances.map { it.from to it.to })
+        directCopy.validate()
+    }
+
+    @Test
+    fun repeatDatesCoverDailyWeekdaysWeeklyAndMonthEnds() {
+        val start = LocalDate.of(2026, 12, 1)
+        val end = LocalDate.of(2026, 12, 31)
+        assertEquals(31, repeatDates(start, end, RepeatFrequency.DAILY).size)
+        val weekdays = repeatDates(start, end, RepeatFrequency.WEEKDAYS)
+        assertEquals(23, weekdays.size)
+        assertTrue(weekdays.none { it.dayOfWeek.value >= 6 })
+        assertEquals(
+            listOf(1, 8, 15, 22, 29).map { LocalDate.of(2026, 12, it) },
+            repeatDates(start, end, RepeatFrequency.WEEKLY),
+        )
+
+        val january = LocalDate.of(2027, 1, 31)
+        assertEquals(
+            listOf("2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30", "2027-05-31").map(LocalDate::parse),
+            repeatDates(january, LocalDate.of(2027, 5, 31), RepeatFrequency.MONTHLY),
+        )
+        val leap = LocalDate.of(2028, 1, 31)
+        assertEquals(
+            listOf("2028-01-31", "2028-02-29", "2028-03-31").map(LocalDate::parse),
+            repeatDates(leap, LocalDate.of(2028, 3, 31), RepeatFrequency.MONTHLY),
+        )
+        val february = LocalDate.of(2027, 2, 28)
+        assertEquals(
+            listOf("2027-02-28", "2027-03-28", "2027-04-28").map(LocalDate::parse),
+            repeatDates(february, LocalDate.of(2027, 4, 28), RepeatFrequency.MONTHLY),
+        )
+    }
+
+    @Test
+    fun repeatPlanValidatesRangeCapEmptySchedulesAndDuplicateWarnings() {
+        val source = directClaim()
+        val existing = listOf(
+            SettlementEntry(source.copy(id = UUID.randomUUID().toString(), title = "toll", expenseDate = "2026-12-02"), LocalDate.of(2026, 12, 2)),
+        )
+        val valid = repeatPlan(source, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 3),
+            RepeatFrequency.DAILY, existing)
+        assertTrue(valid.isValid)
+        assertEquals(listOf(LocalDate.of(2026, 12, 2)), valid.duplicateDates)
+
+        val reversed = repeatPlan(source, LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 1),
+            RepeatFrequency.DAILY, emptyList())
+        assertFalse(reversed.isValid)
+        assertNotNull(reversed.error)
+
+        // 2026-12-05 and 2026-12-06 are a Saturday and Sunday.
+        val weekend = repeatPlan(source, LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 6),
+            RepeatFrequency.WEEKDAYS, emptyList())
+        assertFalse(weekend.isValid)
+        assertTrue(weekend.dates.isEmpty())
+
+        val tooMany = repeatPlan(source, LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 2),
+            RepeatFrequency.DAILY, emptyList())
+        assertFalse(tooMany.isValid)
+        assertTrue(tooMany.dates.isEmpty())
+
+        val limit = repeatPlan(source, LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31),
+            RepeatFrequency.DAILY, emptyList())
+        assertTrue(limit.isValid)
+        assertEquals(365, limit.dates.size)
+    }
+
+    @Test
+    fun repeatBuildsIndependentValidClaimsInOrder() {
+        val source = directClaim(submitted = true, paid = 300L)
+        val dates = listOf("2026-12-01", "2026-12-02", "2026-12-03").map(LocalDate::parse)
+        val claims = buildRepeatClaims(source, dates, now = 10_000L)
+
+        assertEquals(3, claims.size)
+        assertEquals(3, claims.map { it.id }.toSet().size)
+        assertEquals(dates, claims.map { LocalDate.parse(it.expenseDate) })
+        assertEquals(listOf(10_000L, 10_001L, 10_002L), claims.map { it.createdAt })
+        claims.forEach { claim ->
+            claim.validate()
+            assertNotEquals(source.id, claim.id)
+            assertNull(claim.transactionId)
+            assertFalse(claim.submitted)
+            assertTrue(claim.balances.all { it.payments.isEmpty() && it.dueOn == null })
+        }
+    }
+
+    @Test
+    fun repeatRejectsEmptyDuplicateDatesAndInvalidSource() {
+        val source = directClaim()
+        listOf(emptyList(), listOf(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 1))).forEach { dates ->
+            try {
+                buildRepeatClaims(source, dates, now = 1L)
+                throw AssertionError("Expected invalid repeat dates to be rejected")
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+        assertEquals(2000L, repeatTotalMinor(source, 2))
+        assertNull(repeatTotalMinor(source.copy(total = Long.MAX_VALUE), 2))
+    }
+}

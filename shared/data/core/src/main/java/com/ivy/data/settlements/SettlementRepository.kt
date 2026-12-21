@@ -86,12 +86,29 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
 
     suspend fun create(record: Settlement) = db.withTransaction {
         check(dao.find(record.id) == null)
+        validateNewLink(record)
+        restore(listOf(record))
+    }
+
+    /** Inserts a batch atomically; any invalid or conflicting record saves nothing. */
+    suspend fun createMany(records: List<Settlement>) = db.withTransaction {
+        require(records.isNotEmpty()) { "Choose at least one record to add." }
+        require(records.map { it.id }.toSet().size == records.size) { "A record was added twice." }
+        val existingIds = read().mapTo(HashSet()) { it.id }
+        require(records.none { it.id in existingIds }) { "A record with this ID already exists." }
+        records.forEach { record ->
+            record.validate()
+            validateNewLink(record)
+        }
+        restore(records)
+    }
+
+    private suspend fun validateNewLink(record: Settlement) {
         record.transactionId?.let { id ->
             val original = postedLinkAmount(id, TransactionType.EXPENSE, record.currency)
             val valid = if (record.kind == SettlementKind.SHARED_BILL) original == record.total else original >= record.total
             if (!valid) throw SettlementLinkException("The expense amount changed. Select the expense again.")
         }
-        restore(listOf(record))
     }
 
     suspend fun update(id: String, change: (Settlement) -> Settlement) = db.withTransaction {
@@ -99,6 +116,18 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
         val updated = change(decode(current))
         check(updated.id == id)
         restore(listOf(updated))
+    }
+
+    /** Updates all [ids] in one transaction; every selected record must still exist. */
+    suspend fun updateMany(ids: List<String>, change: (Settlement) -> Settlement) = db.withTransaction {
+        val wanted = ids.distinct()
+        require(wanted.isNotEmpty()) { "Choose at least one record." }
+        val byId = read().associateBy { it.id }
+        val current = wanted.map { byId[it] ?: throw SettlementLinkException("A selected record is no longer available. Try again.") }
+        val updated = current.map { record ->
+            change(record).also { check(it.id == record.id) { "A record's ID cannot change during a bulk update." } }
+        }
+        restore(updated)
     }
 
     /** A settlement and any newly recorded ledger movement are committed together. */
@@ -181,6 +210,11 @@ class SettlementRepository @Inject constructor(private val db: IvyRoomDatabase, 
         currency?.takeUnless { it.isBlank() } ?: db.settingsDao.findFirstOrNull()?.currency ?: "USD"
 
     suspend fun delete(id: String) = dao.delete(id)
+
+    suspend fun deleteMany(ids: List<String>) = db.withTransaction {
+        // Keep each statement below SQLite's bind-parameter limit.
+        ids.distinct().chunked(900).forEach { batch -> dao.deleteMany(batch) }
+    }
 
     suspend fun clear() = dao.clear()
 

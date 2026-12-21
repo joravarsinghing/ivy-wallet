@@ -1,0 +1,127 @@
+package com.ivy.main.settlements
+
+import com.ivy.data.settlements.Settlement
+import com.ivy.data.settlements.SettlementKind
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.UUID
+
+internal enum class RepeatFrequency(val label: String) {
+    DAILY("Every day"),
+    WEEKDAYS("Weekdays"),
+    WEEKLY("Weekly"),
+    MONTHLY("Monthly"),
+}
+
+internal const val MAX_REPEAT_CLAIMS = 366
+
+internal data class RepeatPlan(
+    val dates: List<LocalDate>,
+    val duplicateDates: List<LocalDate>,
+    val error: String?,
+) {
+    val isValid: Boolean get() = error == null && dates.isNotEmpty()
+}
+
+/** Generates at most [cap] matching dates in [start]..[end], inclusive. */
+internal fun repeatDates(
+    start: LocalDate,
+    end: LocalDate,
+    frequency: RepeatFrequency,
+    cap: Int = MAX_REPEAT_CLAIMS + 1,
+): List<LocalDate> {
+    require(cap > 0)
+    if (end.isBefore(start)) return emptyList()
+    val result = ArrayList<LocalDate>()
+    var current = start
+    while (!current.isAfter(end) && result.size < cap) {
+        when (frequency) {
+            RepeatFrequency.DAILY -> {
+                result += current
+                current = current.plusDays(1)
+            }
+            RepeatFrequency.WEEKDAYS -> {
+                if (current.dayOfWeek != java.time.DayOfWeek.SATURDAY &&
+                    current.dayOfWeek != java.time.DayOfWeek.SUNDAY
+                ) result += current
+                current = current.plusDays(1)
+            }
+            RepeatFrequency.WEEKLY -> {
+                result += current
+                current = current.plusWeeks(1)
+            }
+            RepeatFrequency.MONTHLY -> {
+                result += current
+                val next = YearMonth.from(current).plusMonths(1)
+                current = next.atDay(minOf(start.dayOfMonth, next.lengthOfMonth()))
+            }
+        }
+    }
+    return result
+}
+
+internal fun repeatPlan(
+    source: Settlement,
+    start: LocalDate,
+    end: LocalDate,
+    frequency: RepeatFrequency,
+    existing: List<SettlementEntry>,
+): RepeatPlan {
+    if (end.isBefore(start)) {
+        return RepeatPlan(emptyList(), emptyList(), "End date must be on or after the start date.")
+    }
+    val generated = repeatDates(start, end, frequency)
+    if (generated.size > MAX_REPEAT_CLAIMS) {
+        return RepeatPlan(emptyList(), emptyList(), "Choose a range with $MAX_REPEAT_CLAIMS matching dates or fewer.")
+    }
+    if (generated.isEmpty()) {
+        return RepeatPlan(emptyList(), emptyList(), "No dates match this schedule.")
+    }
+    val title = source.title.trim()
+    val payer = source.reimbursementPayer?.trim()
+    val duplicates = generated.filter { date ->
+        existing.any { entry ->
+            val record = entry.record
+            record.kind == SettlementKind.REIMBURSEMENT &&
+                entry.effectiveDate == date &&
+                record.title.trim().equals(title, ignoreCase = true) &&
+                record.reimbursementPayer?.trim().equals(payer, ignoreCase = true)
+        }
+    }
+    return RepeatPlan(generated, duplicates, error = null)
+}
+
+/**
+ * A new independent reimbursement: no payments, due dates, transaction links, or submission
+ * state are carried over. The caller decides the initial expense date and creation time.
+ */
+internal fun Settlement.asNewClaim(
+    expenseDate: String? = this.expenseDate,
+    createdAt: Long = System.currentTimeMillis(),
+): Settlement {
+    require(kind == SettlementKind.REIMBURSEMENT) { "Only reimbursements can be copied here." }
+    val clone = copy(
+        id = UUID.randomUUID().toString(),
+        createdAt = createdAt,
+        expenseDate = expenseDate,
+        balances = balances.map { it.copy(payments = emptyList(), dueOn = null) },
+        transactionId = null,
+        submitted = false,
+    )
+    clone.validate()
+    return clone
+}
+
+internal fun buildRepeatClaims(
+    source: Settlement,
+    dates: List<LocalDate>,
+    now: Long = System.currentTimeMillis(),
+): List<Settlement> {
+    require(source.kind == SettlementKind.REIMBURSEMENT) { "Only reimbursements can be repeated here." }
+    require(dates.size in 1..MAX_REPEAT_CLAIMS) { "Choose between 1 and $MAX_REPEAT_CLAIMS dates." }
+    require(dates.distinct().size == dates.size) { "Each repeat date must be unique." }
+    return dates.mapIndexed { index, date -> source.asNewClaim(date.toString(), now + index) }
+}
+
+internal fun repeatTotalMinor(source: Settlement, count: Int): Long? =
+    runCatching { Math.multiplyExact(source.total, count.toLong()) }.getOrNull()

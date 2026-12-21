@@ -9,7 +9,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,7 +41,7 @@ fun JvyFilterButton(
             }
         }
     }
-    if (outlined) OutlinedIconButton(onClick, target, shape = JvyShapes.Control, content = content)
+    if (outlined) JvyOutlinedIconButton(onClick, target) { content() }
     else IconButton(onClick, target, content = content)
 }
 

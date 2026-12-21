@@ -1,5 +1,41 @@
 # Public release readiness — execution ledger
 
+## 2026-12-21 reimbursement workflow pass
+
+Implemented the approved reimbursement workflow scope without changing the wallet
+backup/export contract, app identity, version or signing setup:
+
+- Shared list model now owns effective claim dates, month/status/payer/query
+  filtering, expense-date/name/recent sorting, calendar month/week/payer grouping
+  and per-currency group totals. The organizing controls apply to bill splits too.
+- Claim and bill-split history cards are compact selectable rows; claim rows lazily
+  load a first-image thumbnail with PDF/receipt fallbacks, attachment counts and tag
+  color dots with labels.
+- Claim overflow/detail actions add **Duplicate claim** (prefilled New claim form;
+  payments, links and submission state reset; optional attachment copy with rollback)
+  and **Repeat claim…** (daily, weekdays, weekly or monthly; range preview, duplicate
+  warning, 366-claim cap, atomic creation of independent claims with no attachments).
+- Claim multi-select supports select all visible, selected export, bulk add/remove
+  existing tags and confirmed bulk delete. Selection exits on workspace/status/filter/
+  search changes so hidden claims cannot be changed.
+- Claim receipt attachments show thumbnails, image tap opens a fit-to-screen preview
+  with Save copy, PDFs stay generic tiles with Save copy, and derived thumbnails stay
+  in memory rather than backups.
+
+Also carried the earlier uncommitted reimbursement fixes from this working pass:
+corrected header inset, shared neutral outlined icon controls, grouped filter panel,
+export-vs-backup guidance and completed-claim history/delete wording.
+
+Verification: `:feature:main:testDebugUnitTest` (including new list-model, repeat/clone
+and adaptive preview tests), settlement/backup tests in `:shared:data:core`, design
+usage and navigation contract tests, app release Kotlin compilation, and
+`git diff --check` passed. Candidate renders refreshed under
+`feature/main/build/reports/paparazzi/debug/index.html`; no screenshot golden was
+promoted. Custom manual order, saved views, claim templates and automatic recurring
+claims were intentionally deferred or rejected. No APK was built and no version or
+signing identity changed. Real-device TalkBack/long-press/IME/large-text checks and
+owner visual approval remain open.
+
 ## 2026-12-20 wealth-building product pass
 
 Implemented the audit follow-up across existing surfaces rather than adding another

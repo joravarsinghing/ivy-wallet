@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="claim_created_date">Created %1$s</string>
+    <string name="claim_export_private_note">Exported files contain private financial details.</string>
+    <string name="claim_export_restore_note">These are claim-ready exports, not a restorable backup. To move claims and attachments to another device, use Wallet backup and Import data.</string>
+    <string name="claim_evidence_export_hint">Attach PDFs or images. Export a ZIP for a claim-ready copy; use Wallet backup to restore.</string>
+    <string name="claim_completed_history_note">Completed claims stay in your history. Open a claim to delete it or export your completed records.</string>
+    <string name="claim_delete_completed_action">Delete completed claim</string>
+    <string name="claim_delete_completed_title">Delete this completed claim?</string>
+    <string name="claim_delete_completed_text">This permanently removes the claim, its payment history and any receipt attachments stored in Jvy. Linked account transactions stay in your accounts and return to regular income and spending totals.</string>
+    <string name="claim_delete_record_action">Delete record</string>
+    <string name="claim_delete_record_title">Delete this record?</string>
+    <string name="claim_delete_record_text">This removes the record, its payment history, and any receipt attachments stored with it. Linked transactions stay in your accounts and return to the regular income and spending totals.</string>
     <plurals name="claim_attachment_count">
         <item quantity="one">%d attachment</item>
         <item quantity="other">%d attachments</item>

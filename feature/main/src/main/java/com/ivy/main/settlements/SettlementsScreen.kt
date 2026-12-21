@@ -1,10 +1,13 @@
 package com.ivy.main.settlements
 
 import com.ivy.ui.R as HelpStrings
+import android.graphics.Bitmap
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,6 +30,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -35,6 +39,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.ivy.main.R
 import java.time.LocalDate
+import java.time.YearMonth
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -42,6 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -77,6 +83,8 @@ fun SettlementsScreen(route: SettlementsScreen) {
     val context = vm.context
     var create by rememberSaveable { mutableStateOf<String?>(null) }
     var editingStructure by rememberSaveable { mutableStateOf(false) }
+    var duplicateId by rememberSaveable { mutableStateOf<String?>(null) }
+    var repeatId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedId by rememberSaveable { mutableStateOf(route.recordId?.toString()) }
     var tag by rememberSaveable { mutableStateOf(route.tagId?.toString()) }
     var showSettled by rememberSaveable { mutableStateOf(false) }
@@ -85,6 +93,8 @@ fun SettlementsScreen(route: SettlementsScreen) {
         records?.firstOrNull { id in it.transactionLinks }
     }
     val selected = records?.firstOrNull { it.id == selectedId } ?: sourceRecord.takeIf { create == null }
+    val duplicateSource = records?.firstOrNull { it.id == duplicateId && it.kind == SettlementKind.REIMBURSEMENT }
+    val repeatSource = records?.firstOrNull { it.id == repeatId && it.kind == SettlementKind.REIMBURSEMENT }
     val currentRecord = selected != null && (selected.id == route.recordId?.toString() || selected.id == sourceRecord?.id)
     val snackbarHost = remember { SnackbarHostState() }
     LaunchedEffect(vm.notice) {
@@ -93,30 +103,42 @@ fun SettlementsScreen(route: SettlementsScreen) {
     val back: () -> Unit = {
         vm.clearError()
         when {
+            repeatId != null -> repeatId = null
             editingStructure -> editingStructure = false
+            duplicateId != null -> duplicateId = null
             create != null -> create = null
             selectedId != null && !currentRecord && route.recordId == null -> selectedId = null
             else -> nav.back()
         }
     }
-    BackHandler(editingStructure || create != null || (selectedId != null && !currentRecord) || vm.busy && context != null) {
+    BackHandler(editingStructure || create != null || repeatId != null || duplicateId != null ||
+        (selectedId != null && !currentRecord) || vm.busy && context != null) {
         if (!vm.busy) back()
     }
     LaunchedEffect(route) { vm.load(route.purchaseId) }
 
     val workspace = route.workspace
     val original = selected?.takeIf { editingStructure && it.canEditStructure() }
-    val kind = original?.kind ?: create?.let(SettlementKind::valueOf)
+    val kind = original?.kind ?: create?.let(SettlementKind::valueOf) ?: duplicateSource?.kind
+    val duplicateAttachmentCount by produceState(0, duplicateSource?.id, vm.receiptRevision) {
+        value = duplicateSource?.let { vm.countReceipts(it.id) } ?: 0
+    }
+    val duplicateInitialDate = duplicateSource?.let { record ->
+        record.effectiveExpenseDate(
+            record.transactionId?.let(linkedExpenseDates::get), ZoneId.systemDefault(),
+        )
+    }
     JvySubsectionScaffold(
         title = when {
             original != null -> if (kind == SettlementKind.SHARED_BILL) "Edit split" else "Edit reimbursement"
+            duplicateSource != null && create == null -> "Duplicate claim"
             kind != null -> if (kind == SettlementKind.SHARED_BILL) "Split a bill" else "New claim"
             selected != null -> selected.title
             context?.deposit != null -> "Break down deposit"
             workspace != null -> workspace.title
             else -> "Shared costs"
         },
-        subtitle = if (selected != null) selected.kind.label() else null,
+        subtitle = if (selected != null && duplicateSource == null) selected.kind.label() else null,
         onBack = back,
         backEnabled = !vm.busy || context == null,
         showBackAtRoot = kind != null || selected != null,
@@ -186,27 +208,46 @@ fun SettlementsScreen(route: SettlementsScreen) {
                 DepositBreakdownForm(context.deposit, context.purchaseTags, context.hideAmounts,
                     vm.busy, vm.error) { record -> vm.saveDeposit(record) { selectedId = record.id } }
             }
-            kind != null -> SettlementForm(
-                kind = kind,
-                context = context.copy(purchase = context.purchase.takeIf { original == null && linkPurchase },
-                    purchaseTags = (if (linkPurchase) context.purchaseTags else emptySet()) + listOfNotNull(tag)),
-                people = records.orEmpty().flatMap { record ->
-                    listOfNotNull(record.payer) + record.balances.flatMap { listOfNotNull(it.from, it.to) }
-                }.distinctBy { it.lowercase() }.take(12),
-                busy = vm.busy,
-                error = vm.error,
-                search = vm::search,
-                editing = original,
-                savedPayers = records.orEmpty().mapNotNull { it.reimbursementPayer }
-                    .distinctBy { it.lowercase() }.sortedBy { it.lowercase() },
-                onSave = { record ->
-                    if (original != null) vm.editStructure(original, record) { editingStructure = false }
-                    else vm.save(record) {
-                        selectedId = record.id
-                        create = null
-                    }
-                },
-            )
+            kind != null -> {
+                val template = duplicateSource.takeIf { create == null && original == null }
+                SettlementForm(
+                    kind = kind,
+                    context = context.copy(
+                        purchase = context.purchase.takeIf { original == null && template == null && linkPurchase },
+                        purchaseTags = (if (linkPurchase && template == null) context.purchaseTags else emptySet()) +
+                            listOfNotNull(tag),
+                    ),
+                    people = records.orEmpty().flatMap { record ->
+                        listOfNotNull(record.payer) + record.balances.flatMap { listOfNotNull(it.from, it.to) }
+                    }.distinctBy { it.lowercase() }.take(12),
+                    busy = vm.busy,
+                    error = vm.error,
+                    search = vm::search,
+                    editing = original,
+                    savedPayers = records.orEmpty().mapNotNull { it.reimbursementPayer }
+                        .distinctBy { it.lowercase() }.sortedBy { it.lowercase() },
+                    template = template,
+                    templateExpenseDate = duplicateInitialDate?.toString(),
+                    templateAttachmentCount = if (template != null) duplicateAttachmentCount else 0,
+                    onDuplicateSave = if (template != null) {
+                        { record, copyAttachments ->
+                            vm.duplicateClaim(template, record, copyAttachments) {
+                                duplicateId = null
+                                create = null
+                                selectedId = record.id
+                            }
+                        }
+                    } else null,
+                    onSave = { record ->
+                        if (original != null) vm.editStructure(original, record) { editingStructure = false }
+                        else vm.save(record) {
+                            selectedId = record.id
+                            create = null
+                            duplicateId = null
+                        }
+                    },
+                )
+            }
             selected != null -> {
                 SettlementDetails(
                     selected, context, vm.busy, vm.error, vm::clearError, vm::submit, vm::search,
@@ -224,6 +265,12 @@ fun SettlementsScreen(route: SettlementsScreen) {
                         nav.navigateTo(EditTransactionScreen(UUID.fromString(id), type))
                     },
                     linkedExpenseDate = selected.transactionId?.let(linkedExpenseDates::get),
+                    onDuplicate = if (selected.kind == SettlementKind.REIMBURSEMENT) {
+                        { vm.clearError(); duplicateId = selected.id }
+                    } else null,
+                    onRepeat = if (selected.kind == SettlementKind.REIMBURSEMENT) {
+                        { vm.clearError(); repeatId = selected.id }
+                    } else null,
                 )
             }
             else -> {
@@ -244,13 +291,39 @@ fun SettlementsScreen(route: SettlementsScreen) {
                         workspace = workspace,
                         linkedExpenseDates = linkedExpenseDates,
                         claimInfoRevision = vm.receiptRevision,
-                        countReceipts = vm::countReceipts,
+                        onDuplicate = { record -> vm.clearError(); duplicateId = record.id },
+                        onRepeat = { record -> vm.clearError(); repeatId = record.id },
+                        onBulkDelete = vm::deleteMany,
+                        onBulkTags = vm::updateTags,
+                        loadAttachmentSummary = vm::attachmentSummary,
+                        loadThumbnail = vm::attachmentThumbnail,
+                        busy = vm.busy,
+                        clearError = vm::clearError,
                     )
                 }
             }
         }
         SnackbarHost(snackbarHost, Modifier.align(Alignment.BottomCenter).padding(bottom =
             if (kind == null && selected == null) LocalJvyBottomOverlay.current + JvyFloatingAddClearance else 0.dp))
+    }
+    if (repeatSource != null) {
+        val zone = ZoneId.systemDefault()
+        val repeatEntries = remember(records, linkedExpenseDates) {
+            records.orEmpty().withEffectiveDates(linkedExpenseDates, zone)
+        }
+        val initialDate = repeatSource.effectiveExpenseDate(
+            repeatSource.transactionId?.let(linkedExpenseDates::get), zone,
+        )
+        RepeatClaimDialog(
+            source = repeatSource,
+            initialDate = initialDate,
+            existing = repeatEntries,
+            busy = vm.busy,
+            error = vm.error,
+            hideAmounts = context?.hideAmounts == true,
+            onDismiss = { if (!vm.busy) { vm.clearError(); repeatId = null } },
+            onConfirm = { dates -> vm.repeatClaim(repeatSource, dates) { repeatId = null } },
+        )
     }
 }
 
@@ -272,6 +345,14 @@ internal fun SettlementList(
     linkedExpenseDates: Map<String, LocalDate> = emptyMap(),
     claimInfoRevision: Int = 0,
     countReceipts: (suspend (String) -> Int)? = null,
+    onDuplicate: ((Settlement) -> Unit)? = null,
+    onRepeat: ((Settlement) -> Unit)? = null,
+    onBulkDelete: ((List<Settlement>, () -> Unit) -> Unit)? = null,
+    onBulkTags: ((List<Settlement>, String, Boolean, () -> Unit) -> Unit)? = null,
+    loadAttachmentSummary: (suspend (String) -> ClaimAttachmentSummary?)? = null,
+    loadThumbnail: (suspend (String, ClaimReceipt, Int) -> Bitmap?)? = null,
+    busy: Boolean = false,
+    clearError: (() -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedWorkspace by rememberSaveable {
@@ -283,163 +364,508 @@ internal fun SettlementList(
     val kind = if (claim) SettlementKind.REIMBURSEMENT else SettlementKind.SHARED_BILL
     var payerFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var categoryFilter by rememberSaveable { mutableStateOf<String?>(null) }
-    var groupByPayer by rememberSaveable { mutableStateOf(false) }
+    var groupName by rememberSaveable { mutableStateOf(SettlementGroup.NONE.name) }
+    var sortName by rememberSaveable { mutableStateOf(SettlementSort.DATE_NEWEST.name) }
+    var selectedMonthText by rememberSaveable { mutableStateOf<String?>(null) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    val workspaceRecords = remember(records, kind, linkedExpenseDates) {
-        val entries = records.filter { it.kind == kind }
-        if (claim) entries.byReimbursementExpenseDate(linkedExpenseDates) else entries
-    }
-    val filterCount = listOf(tag != null, claim && payerFilter != null, claim && categoryFilter != null).count { it }
-    val filtersActive = filterCount > 0 || claim && groupByPayer
-    val matching = workspaceRecords.filter { record ->
-        (tag == null || tag in record.tagIds) &&
-            (!claim || payerFilter == null || record.reimbursementPayer.equals(payerFilter, ignoreCase = true)) &&
-            (!claim || categoryFilter == null || record.categoryId == categoryFilter) &&
-            (query.isBlank() || record.title.contains(query.trim(), ignoreCase = true) ||
-                record.merchant?.contains(query.trim(), ignoreCase = true) == true ||
-                record.editableSearchNames().any { it.contains(query.trim(), ignoreCase = true) })
-    }
-    val filtered = matching.filter { it.settled == showSettled }
-    val groups = if (groupByPayer && claim) {
-        filtered.groupBy { it.reimbursementPayer?.lowercase() }.values.map { it.first().reimbursementPayer to it }
-            .sortedBy { it.first?.lowercase() }
-    } else listOf(null to filtered)
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter,
-                top = JvySpacing.PageGutter, bottom = JvySpacing.Section + LocalJvyBottomOverlay.current + JvyFloatingAddClearance),
-            verticalArrangement = Arrangement.spacedBy(JvySpacing.Group),
-        ) {
-            if (workspace == null || fromPurchase) item {
-                Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                    if (workspace == null) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                            SettlementWorkspace.entries.forEach { option ->
-                                WorkspaceChip(activeWorkspace == option, option.title, onClick = {
-                                    selectedWorkspace = option
-                                    query = ""
-                                    setShowSettled(false)
-                                })
-                            }
-                        }
-                    }
-                    if (fromPurchase) Text("Track ${context.purchase?.title.orEmpty()}.", style = JvyTypography.Supporting)
+    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
 
-                }
+    val group = SettlementGroup.valueOf(groupName).let { if (!claim && it == SettlementGroup.PAYER) SettlementGroup.NONE else it }
+    val sort = SettlementSort.valueOf(sortName)
+    LaunchedEffect(claim) {
+        if (!claim && groupName == SettlementGroup.PAYER.name) groupName = SettlementGroup.NONE.name
+    }
+    val selectedMonth = selectedMonthText?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+    val entries = remember(records, linkedExpenseDates) { records.withEffectiveDates(linkedExpenseDates) }
+    val months = remember(entries, kind) { availableMonths(entries, kind) }
+    val monthOptions = months.map { it.toString() to monthLabel(it) }
+    LaunchedEffect(kind, months) {
+        if (selectedMonth != null && selectedMonth !in months) selectedMonthText = null
+    }
+    val filterCount = listOf(
+        tag != null,
+        claim && payerFilter != null,
+        claim && categoryFilter != null,
+        selectedMonth != null,
+    ).count { it }
+    val narrowed = filterCount > 0
+    val filtersActive = narrowed || group != SettlementGroup.NONE
+    val matching = filterSettlementEntries(
+        entries = entries,
+        kind = kind,
+        query = query,
+        tagId = tag,
+        payer = payerFilter.takeIf { claim },
+        categoryId = categoryFilter.takeIf { claim },
+        month = selectedMonth,
+        settled = null,
+    )
+    val filtered = matching.filter { it.record.settled == showSettled }
+    val ordered = sortSettlementEntries(filtered, sort)
+    val sections = groupSettlementEntries(ordered, group, sort, claim)
+    val filteredIds = ordered.map { it.record.id }
+    val selectedSet = selectedIds.toSet()
+    val selectedRecords = ordered.map { it.record }.filter { it.id in selectedSet }
+    val selectedClaimIds = selectedRecords.map { it.id }
+    val allSelected = filteredIds.isNotEmpty() && selectedClaimIds.size == filteredIds.size
+    val matchingIds = matching.map { it.record.id }
+    val visibleIds = filteredIds
+    val toggleSelection: (String) -> Unit = { id ->
+        val next = ArrayList(selectedIds).apply { if (!remove(id)) add(id) }
+        selectedIds = next
+        if (next.isEmpty()) selectionMode = false
+    }
+    val enterSelection: (String) -> Unit = { id ->
+        selectionMode = true
+        selectedIds = arrayListOf(id)
+    }
+    val closeSelection = {
+        selectionMode = false
+        selectedIds = arrayListOf()
+    }
+    val scopeKey = listOf(
+        activeWorkspace.name, showSettled, query, tag.orEmpty(), payerFilter.orEmpty(),
+        categoryFilter.orEmpty(), selectedMonthText.orEmpty(), fromPurchase,
+    ).joinToString("|")
+    LaunchedEffect(scopeKey) {
+        if (selectionMode) closeSelection()
+    }
+    LaunchedEffect(filteredIds) {
+        if (selectionMode) {
+            val visible = filteredIds.toSet()
+            val retained = selectedIds.filter { it in visible }
+            if (retained.size != selectedIds.size) selectedIds = ArrayList(retained)
+            if (retained.isEmpty()) selectionMode = false
+        }
+    }
+    BackHandler(selectionMode && claim) { closeSelection() }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            if (selectionMode && claim) {
+                ClaimSelectionBar(
+                    modifier = Modifier.padding(horizontal = JvySpacing.PageGutter)
+                        .padding(top = JvySpacing.ActionInset, bottom = JvySpacing.Related),
+                    selectedRecords = selectedRecords,
+                    visibleIds = visibleIds,
+                    matchingIds = matchingIds,
+                    allSelected = allSelected,
+                    tags = context.tags,
+                    error = exportError,
+                    busy = busy,
+                    showSettled = showSettled,
+                    onToggleAll = {
+                        selectedIds = if (allSelected) arrayListOf() else ArrayList(filteredIds)
+                        if (selectedIds.isEmpty()) selectionMode = false
+                    },
+                    onClose = closeSelection,
+                    onExport = onExport,
+                    onBulkTags = onBulkTags,
+                    onBulkDelete = onBulkDelete,
+                    onClearError = clearError,
+                )
             }
-            if (!claim && !fromPurchase && workspaceRecords.isNotEmpty()) {
-                item { SplitSummaryCard(workspaceRecords, context.hideAmounts) }
-            }
-            if (workspaceRecords.isNotEmpty() || query.isNotBlank() || filtersActive) {
-                item {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    start = JvySpacing.PageGutter,
+                    end = JvySpacing.PageGutter,
+                    top = if (selectionMode && claim) 0.dp else JvySpacing.ActionInset,
+                    bottom = JvySpacing.Section + LocalJvyBottomOverlay.current + JvyFloatingAddClearance,
+                ),
+                verticalArrangement = Arrangement.spacedBy(JvySpacing.Group),
+            ) {
+                if (workspace == null || fromPurchase) item {
                     Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
-                            label = { Text(if (claim) "Search claims" else "Search bill splits") },
-                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                            trailingIcon = if (query.isNotEmpty()) {
-                                { IconButton({ query = "" }) { Icon(Icons.Outlined.Close, "Clear search") } }
-                            } else null,
-                            singleLine = true, shape = JvyShapes.Control)
-                        val controls: @Composable ((@Composable () -> Unit)?) -> Unit = { exportButton ->
-                            val tools: @Composable () -> Unit = {
-                                Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    if (claim || context.tags.isNotEmpty()) JvyFilterButton(
-                                        onClick = { showFilters = !showFilters },
-                                        outlined = true,
-                                        activeCount = filterCount,
-                                    )
-                                    exportButton?.invoke()
-                                }
-                            }
-                            val activeLabel = if (claim) "In progress" else "Open"
-                            val settledLabel = if (claim) "Completed" else "Settled"
-                            BoxWithConstraints {
-                                if (maxWidth < 288.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) {
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
-                                        verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                                        WorkspaceChip(!showSettled, activeLabel, { setShowSettled(false) })
-                                        WorkspaceChip(showSettled, settledLabel, { setShowSettled(true) })
-                                        tools()
-                                    }
-                                } else {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        WorkspaceChip(!showSettled, activeLabel, { setShowSettled(false) }, Modifier.weight(1f))
-                                        WorkspaceChip(showSettled, settledLabel, { setShowSettled(true) }, Modifier.weight(1f))
-                                        tools()
-                                    }
-                                }
-                            }
-                        }
-                        if (claim && onExport != null) {
-                            ClaimExportActions(matching.map { it.id }, filtered.map { it.id }, onExport) { button ->
-                                controls(button)
-                            }
-                        } else {
-                            controls(null)
-                        }
-                        if (showFilters) {
+                        if (workspace == null) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                                if (claim) {
-                                    val payers = workspaceRecords.mapNotNull { it.reimbursementPayer }
-                                        .distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
-                                    ClaimFilterMenu(payerFilter ?: "All payers", "All payers",
-                                        payers.map { it to it }, { payerFilter = it })
-                                    ClaimFilterMenu(categoryFilter?.let { context.categories[it] } ?: "All categories",
-                                        "All categories", context.categories.toList(), { categoryFilter = it })
+                                SettlementWorkspace.entries.forEach { option ->
+                                    WorkspaceChip(activeWorkspace == option, option.title, onClick = {
+                                        selectedWorkspace = option
+                                        query = ""
+                                        setShowSettled(false)
+                                        selectTag(null)
+                                        payerFilter = null
+                                        categoryFilter = null
+                                        selectedMonthText = null
+                                        groupName = SettlementGroup.NONE.name
+                                    })
                                 }
-                                if (context.tags.isNotEmpty()) ClaimFilterMenu(
-                                    context.tags.firstOrNull { it.id.toString() == tag }?.name ?: "All tags",
-                                    "All tags", context.tags.map { it.id.toString() to it.name }, selectTag,
-                                )
                             }
-                            if (claim) ChoiceRow("Group by payer", groupByPayer) { groupByPayer = it }
-                            if (filtersActive) JvyTextButton({
-                                selectTag(null)
-                                payerFilter = null
-                                categoryFilter = null
-                                groupByPayer = false
-                            }) { Text("Clear filters") }
                         }
-                        if (claim) exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        if (fromPurchase) Text("Track ${context.purchase?.title.orEmpty()}.", style = JvyTypography.Supporting)
                     }
                 }
-            }
-            if (filtered.isEmpty()) item {
-                Text(when {
-                    query.isNotBlank() || filtersActive -> "No matching records."
-                    workspaceRecords.isEmpty() && claim -> "No reimbursements yet. Add a claim to track what someone will pay back."
-                    workspaceRecords.isEmpty() -> "No bill splits yet. Add a bill to track everyone’s share."
-                    claim && showSettled -> "No completed claims yet."
-                    claim -> "No claims in progress. Add a claim when someone agrees to pay you back."
-                    showSettled -> "No settled bill splits yet."
-                    else -> "No open bill splits. Add a bill to track each person’s share."
-                }, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            groups.forEach { (payer, entries) ->
-                if (payer != null) item {
-                    Text(payer, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                if (!claim && !fromPurchase && entries.any { it.record.kind == SettlementKind.SHARED_BILL }) {
+                    item { SplitSummaryCard(records.filter { it.kind == SettlementKind.SHARED_BILL }, context.hideAmounts) }
                 }
-                items(entries, key = { it.id }, contentType = { it.kind }) { record ->
-                    val attachmentCount = if (claim && countReceipts != null) {
-                        produceState<Int?>(null, record.id, claimInfoRevision) {
-                            value = countReceipts(record.id)
-                        }.value
-                    } else null
-                    SettlementHistoryCard(
-                        record = record,
-                        context = context,
-                        linkedExpenseDate = record.transactionId?.let(linkedExpenseDates::get),
-                        attachmentCount = attachmentCount,
-                        onOpen = { onSelect(record.id) },
+                if (entries.any { it.record.kind == kind } || query.isNotBlank() || filtersActive) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+                                label = { Text(if (claim) "Search claims" else "Search bill splits") },
+                                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                trailingIcon = if (query.isNotEmpty()) {
+                                    { IconButton({ query = "" }) { Icon(Icons.Outlined.Close, "Clear search") } }
+                                } else null,
+                                singleLine = true, shape = JvyShapes.Control)
+                            val controls: @Composable ((@Composable () -> Unit)?) -> Unit = { exportButton ->
+                                val tools: @Composable () -> Unit = {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        if (claim || context.tags.isNotEmpty()) JvyFilterButton(
+                                            onClick = { showFilters = !showFilters },
+                                            outlined = true,
+                                            activeCount = filterCount,
+                                        )
+                                        exportButton?.invoke()
+                                    }
+                                }
+                                val activeLabel = if (claim) "In progress" else "Open"
+                                val settledLabel = if (claim) "Completed" else "Settled"
+                                BoxWithConstraints {
+                                    if (maxWidth < 288.dp || LocalDensity.current.fontScale > 1.2f) {
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                            verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                                            WorkspaceChip(!showSettled, activeLabel, { setShowSettled(false) })
+                                            WorkspaceChip(showSettled, settledLabel, { setShowSettled(true) })
+                                            tools()
+                                        }
+                                    } else {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                            verticalAlignment = Alignment.CenterVertically) {
+                                            WorkspaceChip(!showSettled, activeLabel, { setShowSettled(false) }, Modifier.weight(1f))
+                                            WorkspaceChip(showSettled, settledLabel, { setShowSettled(true) }, Modifier.weight(1f))
+                                            tools()
+                                        }
+                                    }
+                                }
+                            }
+                            if (claim && onExport != null && !selectionMode) {
+                                ClaimExportActions(matchingIds, visibleIds, onExport) { button ->
+                                    controls(button)
+                                }
+                            } else {
+                                controls(null)
+                            }
+                            if (showFilters) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = JvyShapes.Card,
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(JvySpacing.Group),
+                                        verticalArrangement = Arrangement.spacedBy(JvySpacing.Group),
+                                    ) {
+                                        FlowRow(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                            verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                        ) {
+                                            ClaimFilterMenu(selectedMonth?.let { monthLabel(it) } ?: "All months",
+                                                "All months", monthOptions) { selectedMonthText = it }
+                                            if (claim) {
+                                                val payers = entries.filter { it.record.kind == kind }
+                                                    .mapNotNull { it.record.reimbursementPayer }
+                                                    .distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+                                                ClaimFilterMenu(payerFilter ?: "All payers", "All payers",
+                                                    payers.map { it to it }, { payerFilter = it })
+                                                ClaimFilterMenu(categoryFilter?.let { context.categories[it] } ?: "All categories",
+                                                    "All categories", context.categories.toList(), { categoryFilter = it })
+                                            }
+                                            if (context.tags.isNotEmpty()) ClaimFilterMenu(
+                                                context.tags.firstOrNull { it.id.toString() == tag }?.name ?: "All tags",
+                                                "All tags", context.tags.map { it.id.toString() to it.name }, selectTag,
+                                            )
+                                        }
+                                        FlowRow(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                            verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                                        ) {
+                                            ClaimFilterMenu("Group · ${group.label}", SettlementGroup.NONE.label,
+                                                availableGroups(claim).map { it.name to it.label }) {
+                                                groupName = it ?: SettlementGroup.NONE.name
+                                            }
+                                            ClaimFilterMenu("Sort · ${sort.label}", SettlementSort.DATE_NEWEST.label,
+                                                SettlementSort.entries.map { it.name to it.label }) {
+                                                sortName = it ?: SettlementSort.DATE_NEWEST.name
+                                            }
+                                        }
+                                        if (filtersActive) JvyTextButton({
+                                            selectTag(null)
+                                            payerFilter = null
+                                            categoryFilter = null
+                                            selectedMonthText = null
+                                            groupName = SettlementGroup.NONE.name
+                                        }, Modifier.align(Alignment.Start)) { Text("Clear filters") }
+                                    }
+                                }
+                            }
+                            if (claim) exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                }
+                if (claim && showSettled && ordered.isNotEmpty()) item(key = "completed-history-note", contentType = "note") {
+                    Text(
+                        stringResource(R.string.claim_completed_history_note),
+                        style = JvyTypography.Supporting,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (ordered.isEmpty()) item {
+                    Text(when {
+                        query.isNotBlank() || narrowed -> "No matching records."
+                        entries.none { it.record.kind == kind } && claim -> "No reimbursements yet. Add a claim to track what someone will pay back."
+                        entries.none { it.record.kind == kind } -> "No bill splits yet. Add a bill to track everyone’s share."
+                        claim && showSettled -> "No completed claims yet."
+                        claim -> "No claims in progress. Add a claim when someone agrees to pay you back."
+                        showSettled -> "No settled bill splits yet."
+                        else -> "No open bill splits. Add a bill to track each person’s share."
+                    }, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                sections.forEach { section ->
+                    if (section.title != null) {
+                        item(key = "group-header:${section.key}", contentType = "header") {
+                            SettlementGroupHeader(section, claim, context.hideAmounts)
+                        }
+                    }
+                    items(section.entries, key = { it.record.id }, contentType = { it.record.kind }) { entry ->
+                        val record = entry.record
+                        val summaryState by produceState<ClaimAttachmentSummary?>(null, record.id, claimInfoRevision) {
+                            value = if (claim) {
+                                loadAttachmentSummary?.invoke(record.id)
+                                    ?: countReceipts?.let { count -> ClaimAttachmentSummary(count(record.id), null, false) }
+                            } else null
+                        }
+                        val summary = summaryState
+                        val thumbnail by produceState<Bitmap?>(null, record.id, summary?.preview?.id,
+                            summary?.preview?.name, claimInfoRevision) {
+                            val preview = summary?.preview
+                            value = if (preview != null) loadThumbnail?.invoke(record.id, preview, 144) else null
+                        }
+                        SettlementHistoryCard(
+                            record = record,
+                            context = context,
+                            linkedExpenseDate = record.transactionId?.let(linkedExpenseDates::get),
+                            attachmentCount = summary?.count,
+                            thumbnail = thumbnail,
+                            hasPreviewImage = summary?.preview != null,
+                            hasPdf = summary?.hasPdf == true,
+                            onOpen = { onSelect(record.id) },
+                            selected = claim && record.id in selectedSet,
+                            selectionMode = selectionMode && claim,
+                            onLongClick = if (claim) {
+                                { if (!selectionMode) enterSelection(record.id) }
+                            } else null,
+                            onToggleSelect = if (claim) {
+                                { toggleSelection(record.id) }
+                            } else null,
+                            actions = if (claim && !selectionMode && (onDuplicate != null || onRepeat != null)) {
+                                {
+                                    SettlementRowMenu(
+                                        record = record,
+                                        onDuplicate = onDuplicate,
+                                        onRepeat = onRepeat,
+                                        onSelect = { enterSelection(record.id) },
+                                    )
+                                }
+                            } else null,
+                        )
+                    }
                 }
             }
         }
-        JvyFloatingAdd(if (claim) "Claim" else "Split", if (claim) "New claim" else "Split a bill", { onCreate(kind) },
-            Modifier.align(Alignment.BottomEnd).padding(bottom = LocalJvyBottomOverlay.current))
+        if (!selectionMode || !claim) {
+            JvyFloatingAdd(if (claim) "Claim" else "Split", if (claim) "New claim" else "Split a bill", { onCreate(kind) },
+                Modifier.align(Alignment.BottomEnd).padding(bottom = LocalJvyBottomOverlay.current))
+        }
+    }
+}
+
+@Composable
+private fun SettlementGroupHeader(section: SettlementGroupSection, claim: Boolean, hideAmounts: Boolean) {
+    val count = section.entries.size
+    val noun = when {
+        claim && count == 1 -> "claim"
+        claim -> "claims"
+        count == 1 -> "bill split"
+        else -> "bill splits"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(section.title.orEmpty(), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        val totals = section.totals.joinToString(" · ") { money(it.amount, it.currency, hideAmounts) }
+        val totalLabel = if (claim) "Claim totals" else "Bill totals"
+        Text(
+            buildString {
+                append("$count $noun")
+                if (totals.isNotBlank()) append(" · $totalLabel: $totals")
+            },
+            style = JvyTypography.Supporting,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private enum class BulkTagAction { ADD, REMOVE }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ClaimSelectionBar(
+    modifier: Modifier = Modifier,
+    selectedRecords: List<Settlement>,
+    visibleIds: List<String>,
+    matchingIds: List<String>,
+    allSelected: Boolean,
+    tags: List<com.ivy.data.db.entity.TagEntity>,
+    error: String?,
+    busy: Boolean,
+    showSettled: Boolean,
+    onToggleAll: () -> Unit,
+    onClose: () -> Unit,
+    onExport: ((List<String>, ClaimExportFormat, android.net.Uri) -> Unit)?,
+    onBulkTags: ((List<Settlement>, String, Boolean, () -> Unit) -> Unit)?,
+    onBulkDelete: ((List<Settlement>, () -> Unit) -> Unit)?,
+    onClearError: (() -> Unit)?,
+) {
+    var tagMenu by remember { mutableStateOf(false) }
+    var tagAction by remember { mutableStateOf<BulkTagAction?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val removable = tags.filter { tag -> selectedRecords.any { tag.id.toString() in it.tagIds } }
+    Surface(modifier = modifier.fillMaxWidth(), shape = JvyShapes.Card, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                Text("${selectedRecords.size} selected", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                IconButton(onClick = onClose, enabled = !busy) { Icon(Icons.Outlined.Close, "Exit selection") }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+            ) {
+                JvyOutlinedButton(onToggleAll, enabled = !busy && visibleIds.isNotEmpty()) {
+                    Text(if (allSelected) "Clear all" else "Select all")
+                }
+                if (onExport != null) {
+                    val selectedIds = selectedRecords.map { it.id }
+                    ClaimExportActions(
+                        claimIds = matchingIds,
+                        visibleClaimIds = visibleIds,
+                        export = onExport,
+                        selectedClaimIds = selectedIds,
+                        initialScope = ClaimExportScope.SELECTED,
+                        exportLabel = "Export selected claims",
+                    ) { button -> button() }
+                }
+                if (onBulkTags != null) {
+                    Box {
+                        JvyOutlinedButton({ tagMenu = true }, enabled = !busy) { Text("Tags") }
+                        DropdownMenu(tagMenu, { tagMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Add tag…") },
+                                onClick = { tagMenu = false; onClearError?.invoke(); tagAction = BulkTagAction.ADD },
+                                enabled = tags.isNotEmpty(),
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Remove tag…") },
+                                onClick = { tagMenu = false; onClearError?.invoke(); tagAction = BulkTagAction.REMOVE },
+                                enabled = removable.isNotEmpty(),
+                            )
+                        }
+                    }
+                }
+                if (onBulkDelete != null) {
+                    JvyOutlinedButton(
+                        onClick = { onClearError?.invoke(); confirmDelete = true },
+                        enabled = !busy && selectedRecords.isNotEmpty(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) { Text("Delete") }
+                }
+            }
+        }
+    }
+    tagAction?.let { action ->
+        BulkTagDialog(
+            add = action == BulkTagAction.ADD,
+            tags = if (action == BulkTagAction.ADD) tags else removable,
+            claimCount = selectedRecords.size,
+            busy = busy,
+            error = error,
+            onDismiss = { if (!busy) { onClearError?.invoke(); tagAction = null } },
+            onConfirm = { tagId ->
+                onBulkTags?.invoke(selectedRecords, tagId, action == BulkTagAction.ADD) { tagAction = null }
+            },
+        )
+    }
+    if (confirmDelete) {
+        val count = selectedRecords.size
+        AlertDialog(
+            onDismissRequest = { if (!busy) confirmDelete = false },
+            title = {
+                Text(
+                    when {
+                        showSettled && count == 1 -> "Delete this completed claim?"
+                        showSettled -> "Delete $count completed claims?"
+                        count == 1 -> "Delete this claim?"
+                        else -> "Delete $count claims?"
+                    },
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                    Text(
+                        if (showSettled) {
+                            "This permanently removes ${if (count == 1) "this claim" else "these $count claims"}, " +
+                                "their payment history and any receipt attachments stored in Jvy. Linked account " +
+                                "transactions stay in your accounts and return to regular income and spending totals."
+                        } else {
+                            "This removes ${if (count == 1) "this claim" else "these $count claims"}, " +
+                                "their payment history and any receipt attachments stored with them. Linked " +
+                                "transactions stay in your accounts and return to regular income and spending totals."
+                        },
+                    )
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        onBulkDelete?.invoke(selectedRecords) {
+                            confirmDelete = false
+                            onClose()
+                        }
+                    },
+                ) { Text("Delete") }
+            },
+            dismissButton = { TextButton({ confirmDelete = false }, enabled = !busy) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun SettlementRowMenu(
+    record: Settlement,
+    onDuplicate: ((Settlement) -> Unit)?,
+    onRepeat: ((Settlement) -> Unit)?,
+    onSelect: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(
+            onClick = { open = true },
+            modifier = Modifier.semantics { contentDescription = "Claim actions for ${record.title}" },
+        ) { Icon(Icons.Outlined.MoreVert, null) }
+        DropdownMenu(open, { open = false }) {
+            if (onDuplicate != null) {
+                DropdownMenuItem({ Text("Duplicate claim") }, { open = false; onDuplicate(record) })
+            }
+            if (onRepeat != null) {
+                DropdownMenuItem({ Text("Repeat claim…") }, { open = false; onRepeat(record) })
+            }
+            DropdownMenuItem({ Text("Select") }, { open = false; onSelect() })
+        }
     }
 }
 
@@ -464,54 +890,127 @@ private fun WorkspaceChip(selected: Boolean, label: String, onClick: () -> Unit,
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SettlementHistoryCard(
     record: Settlement,
     context: SettlementContext,
     linkedExpenseDate: LocalDate?,
     attachmentCount: Int?,
+    thumbnail: Bitmap? = null,
+    hasPreviewImage: Boolean = false,
+    hasPdf: Boolean = false,
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    onToggleSelect: (() -> Unit)? = null,
+    actions: (@Composable () -> Unit)? = null,
     onOpen: () -> Unit,
 ) {
     val claim = record.kind == SettlementKind.REIMBURSEMENT
     val personalBalances = record.balances.filter { it.from == null || it.to == null }
-    val outgoing = personalBalances.filter { it.from == null }.sumOf { it.outstanding }
-    val incoming = personalBalances.filter { it.to == null }.sumOf { it.outstanding }
+    val incoming = personalBalances.filter { it.from == null }.sumOf { it.outstanding }
+    val outgoing = personalBalances.filter { it.to == null }.sumOf { it.outstanding }
     val category = record.categoryId?.let(context.categories::get)
     val subtitle = if (claim) listOfNotNull(record.reimbursementPayer, category).joinToString(" · ")
     else "${record.splitPayerLabel()} · ${record.historyDate()}"
-    OutlinedCard(onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = JvyShapes.Card) {
-        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                Icon(if (claim) Icons.Outlined.ReceiptLong else Icons.Outlined.Group, null,
-                    tint = MaterialTheme.colorScheme.primary)
-                Column(Modifier.weight(1f)) {
-                    Text(record.title, style = MaterialTheme.typography.titleMedium)
-                    if (subtitle.isNotBlank()) Text(subtitle, style = JvyTypography.Supporting,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val passThrough = claim && incoming == 0L &&
+        record.balances.any { it.from != null && it.to != null && it.outstanding > 0L }
+    val recordTags = context.tags.filter { it.id.toString() in record.tagIds }
+    val amountLabel: String
+    val amountValue: Long
+    when {
+        incoming > 0L -> {
+            amountLabel = if (claim) "Expected back" else "You’re owed"
+            amountValue = incoming
+        }
+        outgoing > 0L -> {
+            amountLabel = "You owe"
+            amountValue = outgoing
+        }
+        else -> {
+            amountLabel = if (claim) "Claim total" else "Bill total"
+            amountValue = record.total
+        }
+    }
+    val colors = MaterialTheme.colorScheme
+    val interaction = if (selectionMode && onToggleSelect != null) {
+        Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggleSelect() })
+    } else {
+        Modifier.combinedClickable(onClick = onOpen, onLongClick = onLongClick, onClickLabel = "Open ${record.title}")
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = JvyShapes.Card,
+        color = if (selected) colors.secondaryContainer else colors.surface,
+        border = BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxWidth().then(interaction)) {
+            val stackAmount = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.2f
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (selectionMode) {
+                    Box(Modifier.size(JvySpacing.TouchTarget), contentAlignment = Alignment.Center) {
+                        Checkbox(checked = selected, onCheckedChange = null)
+                    }
+                } else if (claim && (attachmentCount ?: 0) > 0) {
+                    ClaimThumbnailTile(
+                        bitmap = thumbnail,
+                        isImage = hasPreviewImage,
+                        isPdf = hasPdf,
+                        size = 52.dp,
+                        description = "Receipt preview",
+                    )
+                } else {
+                    Surface(Modifier.size(52.dp), shape = JvyShapes.Control, color = colors.surfaceVariant) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                if (claim) Icons.Outlined.ReceiptLong else Icons.Outlined.Group,
+                                contentDescription = null,
+                                tint = colors.primary,
+                            )
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(record.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (subtitle.isNotBlank()) {
+                        Text(subtitle, style = JvyTypography.Supporting, color = colors.onSurfaceVariant,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                        verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight),
+                    ) {
+                        if (claim) {
+                            val expenseDate = record.reimbursementExpenseDate(linkedExpenseDate)
+                            val date = expenseDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                                ?: stringResource(R.string.claim_created_date, record.historyDate())
+                            Text("${record.status()} · $date", style = JvyTypography.Label, color = colors.primary)
+                            attachmentCount?.takeIf { it > 0 }?.let { ClaimAttachmentCount(it) }
+                            if (passThrough) {
+                                Text("Pays ${record.payer?.takeIf { it.isNotBlank() } ?: "payer"} directly",
+                                    style = JvyTypography.Supporting, color = colors.onSurfaceVariant)
+                            }
+                        } else {
+                            Text(record.status(), style = JvyTypography.Label, color = colors.primary)
+                        }
+                    }
+                    if (recordTags.isNotEmpty()) {
+                        ClaimTagChips(recordTags, modifier = Modifier.padding(top = JvySpacing.Tight), maxVisible = 2)
+                    }
+                    if (stackAmount) SettlementAmount(amountLabel, amountValue, record, context)
+                }
+                if (!stackAmount || actions != null) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (!stackAmount) SettlementAmount(amountLabel, amountValue, record, context)
+                        actions?.invoke()
+                    }
                 }
             }
-            if (claim) {
-                val expenseDate = record.reimbursementExpenseDate(linkedExpenseDate)
-                val date = expenseDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-                    ?: stringResource(R.string.claim_created_date, record.historyDate())
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group),
-                    verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
-                    Text("${record.status()} · $date",
-                        style = JvyTypography.Label, color = MaterialTheme.colorScheme.primary)
-                    attachmentCount?.let { ClaimAttachmentCount(it) }
-                }
-            } else {
-                Text(record.status(), style = JvyTypography.Label, color = MaterialTheme.colorScheme.primary)
-            }
-            if (incoming > 0) SettlementAmount(if (claim) "Expected back" else "You’re owed", incoming, record, context)
-            if (claim && incoming == 0L && record.balances.any { it.from != null && it.to != null && it.outstanding > 0L }) {
-                Text("Reimbursement goes to the person who paid", style = JvyTypography.Supporting)
-            }
-            if (outgoing > 0) SettlementAmount("You owe", outgoing, record, context)
-            if (incoming == 0L && outgoing == 0L) SettlementAmount(
-                if (claim) "Claim total" else "Bill total", record.total, record, context,
-            )
         }
     }
 }
@@ -535,23 +1034,34 @@ internal fun SettlementForm(
     search: suspend (String, TransactionType) -> List<LedgerChoice>,
     editing: Settlement? = null,
     savedPayers: List<String> = emptyList(),
+    template: Settlement? = null,
+    templateExpenseDate: String? = null,
+    templateAttachmentCount: Int = 0,
+    onDuplicateSave: ((Settlement, Boolean) -> Unit)? = null,
     onSave: (Settlement) -> Unit,
 ) {
     val purchase = context.purchase
-    var linkedId by rememberSaveable { mutableStateOf(purchase?.id) }
-    var linkedAmount by rememberSaveable { mutableStateOf(purchase?.amount) }
+    val source = editing ?: template
+    var linkedId by rememberSaveable { mutableStateOf(if (template == null) purchase?.id else null) }
+    var linkedAmount by rememberSaveable { mutableStateOf(if (template == null) purchase?.amount else null) }
     val claim = kind == SettlementKind.REIMBURSEMENT
     val existingShares = editing?.takeUnless { claim }?.editableSplitShares()
-    var title by rememberSaveable { mutableStateOf(editing?.title ?: purchase?.title.orEmpty()) }
-    var categoryId by rememberSaveable { mutableStateOf(editing?.categoryId ?: purchase?.categoryId) }
-    var merchant by rememberSaveable { mutableStateOf(editing?.merchant.orEmpty()) }
-    var expenseDate by rememberSaveable { mutableStateOf(editing?.expenseDate ?: purchase?.date?.atZone(ZoneId.systemDefault())?.toLocalDate()?.toString()) }
-    var currency by rememberSaveable { mutableStateOf(editing?.currency ?: purchase?.currency ?: context.currency) }
+    var copyAttachments by rememberSaveable { mutableStateOf(false) }
+    var title by rememberSaveable { mutableStateOf(source?.title ?: purchase?.title.orEmpty()) }
+    var categoryId by rememberSaveable { mutableStateOf(source?.categoryId ?: purchase?.categoryId) }
+    var merchant by rememberSaveable { mutableStateOf(source?.merchant.orEmpty()) }
+    var expenseDate by rememberSaveable {
+        mutableStateOf(
+            templateExpenseDate ?: source?.expenseDate
+                ?: purchase?.date?.atZone(ZoneId.systemDefault())?.toLocalDate()?.toString(),
+        )
+    }
+    var currency by rememberSaveable { mutableStateOf(source?.currency ?: purchase?.currency ?: context.currency) }
     var amount by rememberSaveable { mutableStateOf(
-        editing?.let { decimal(it.total, it.currency) } ?: purchase?.let { decimal(it.amount, it.currency) }.orEmpty()
+        source?.let { decimal(it.total, it.currency) } ?: purchase?.let { decimal(it.amount, it.currency) }.orEmpty()
     ) }
-    var payer by rememberSaveable { mutableStateOf(editing?.payer.orEmpty()) }
-    var paidByMe by rememberSaveable { mutableStateOf(editing?.payer == null) }
+    var payer by rememberSaveable { mutableStateOf(source?.payer.orEmpty()) }
+    var paidByMe by rememberSaveable { mutableStateOf(source?.payer == null) }
     var participants by rememberSaveable { mutableStateOf(ArrayList(
         existingShares?.map { it.person ?: editing?.selfName.orEmpty() } ?: listOf("", "")
     )) }
@@ -571,10 +1081,10 @@ internal fun SettlementForm(
     )) }
     var calculator by rememberSaveable { mutableStateOf<String?>(null) }
     val showContributions = !claim && linkedId == null && multiPaid
-    var company by rememberSaveable { mutableStateOf(if (claim) editing?.balances?.firstOrNull()?.from.orEmpty() else "") }
-    var direct by rememberSaveable { mutableStateOf(claim && editing?.payer != null && editing.balances.size == 1) }
-    var notes by rememberSaveable { mutableStateOf(editing?.notes.orEmpty()) }
-    var tags by rememberSaveable { mutableStateOf(ArrayList(editing?.tagIds ?: context.purchaseTags)) }
+    var company by rememberSaveable { mutableStateOf(if (claim) source?.balances?.firstOrNull()?.from.orEmpty() else "") }
+    var direct by rememberSaveable { mutableStateOf(claim && source?.payer != null && source.balances.size == 1) }
+    var notes by rememberSaveable { mutableStateOf(source?.notes.orEmpty()) }
+    var tags by rememberSaveable { mutableStateOf(ArrayList(source?.tagIds ?: context.purchaseTags)) }
     var pick by rememberSaveable { mutableStateOf(false) }
     var showMore by rememberSaveable { mutableStateOf(notes.isNotBlank()) }
     var validation by rememberSaveable { mutableStateOf<String?>(null) }
@@ -600,7 +1110,25 @@ internal fun SettlementForm(
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(JvySpacing.PageGutter),
                 verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                 SettlementSectionTitle(if (claim) "Expense details" else "Bill details")
-                if (linkedId == null && editing == null && !showContributions) {
+                if (template != null) {
+                    Surface(shape = JvyShapes.Control, color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Column(Modifier.fillMaxWidth().padding(JvySpacing.Group),
+                            verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                            Text("Copying “${template.title}” into a new claim", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Payments, linked expense and submitted state are not copied. This claim starts in progress and unpaid.",
+                                style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (templateAttachmentCount > 0) {
+                                ChoiceRow(
+                                    "Copy $templateAttachmentCount ${if (templateAttachmentCount == 1) "attachment" else "attachments"}",
+                                    copyAttachments,
+                                ) { copyAttachments = it }
+                            }
+                        }
+                    }
+                }
+                if (linkedId == null && editing == null && template == null && !showContributions) {
                     JvyOutlinedButton({ pick = true }) { Text("Link existing expense") }
                 }
                 Field(if (claim) "What’s the claim for?" else "Bill name", title, { title = it })
@@ -788,7 +1316,16 @@ internal fun SettlementForm(
                             if (claim) ClaimDetails(title, notes, categoryId, merchant, expenseDate).applyTo(it) else it
                         }
                 }
-                result.fold(onSave) { validation = it.message ?: "Check the amounts and try again." }
+                result.fold(
+                    { record ->
+                        if (template != null && onDuplicateSave != null) {
+                            onDuplicateSave(record, templateAttachmentCount > 0 && copyAttachments)
+                        } else {
+                            onSave(record)
+                        }
+                    },
+                    { validation = it.message ?: "Check the amounts and try again." },
+                )
             }, enabled = !busy)
         }
         calculator?.let { target ->
@@ -850,6 +1387,8 @@ internal fun SettlementDetails(
     onEditStructure: (() -> Unit)? = null,
     onRemovePayment: ((Int, Int, () -> Unit) -> Unit)? = null,
     linkedExpenseDate: LocalDate? = null,
+    onDuplicate: (() -> Unit)? = null,
+    onRepeat: (() -> Unit)? = null,
 ) {
     var index by rememberSaveable { mutableStateOf<Int?>(null) }
     var delete by rememberSaveable { mutableStateOf(false) }
@@ -906,7 +1445,19 @@ internal fun SettlementDetails(
                                 { Text(if (record.kind == SettlementKind.SHARED_BILL) "Edit split" else "Edit claim") },
                                 { manage = false; onEditStructure() },
                             )
-                            DropdownMenuItem({ Text("Delete record", color = MaterialTheme.colorScheme.error) }, {
+                            if (onDuplicate != null) DropdownMenuItem({ Text("Duplicate claim") }, {
+                                manage = false; onDuplicate()
+                            })
+                            if (onRepeat != null) DropdownMenuItem({ Text("Repeat claim…") }, {
+                                manage = false; onRepeat()
+                            })
+                            DropdownMenuItem({
+                                Text(
+                                    stringResource(if (record.settled && record.kind == SettlementKind.REIMBURSEMENT)
+                                        R.string.claim_delete_completed_action else R.string.claim_delete_record_action),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }, {
                                 manage = false; delete = true
                             })
                         }
@@ -1024,8 +1575,13 @@ internal fun SettlementDetails(
             }
         }
         evidence?.invoke()
-        val labels = context.tags.filter { it.id.toString() in record.tagIds }.joinToString { it.name }
-        if (labels.isNotBlank()) Text("Tags: $labels", style = MaterialTheme.typography.bodyMedium)
+        val recordTags = context.tags.filter { it.id.toString() in record.tagIds }
+        if (recordTags.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                SettlementSectionTitle("Tags")
+                ClaimTagChips(recordTags)
+            }
+        }
         if (record.notes.isNotBlank()) {
             SettlementSectionTitle("Notes")
             Text(record.notes)
@@ -1082,11 +1638,14 @@ internal fun SettlementDetails(
             dismissButton = { TextButton(close, enabled = !busy) { Text("Cancel") } },
         )
     }
-    if (delete) AlertDialog(onDismissRequest = { if (!busy) delete = false },
-        title = { Text("Delete this record?") },
-        text = { Text("This removes the record, its payment history, and any receipt attachments stored with it. Linked transactions stay in your accounts and return to the regular income and spending totals.") },
-        confirmButton = { TextButton({ delete = false; onDelete() }, enabled = !busy) { Text("Delete") } },
-        dismissButton = { TextButton({ delete = false }, enabled = !busy) { Text("Cancel") } })
+    if (delete) {
+        val completedClaim = record.settled && record.kind == SettlementKind.REIMBURSEMENT
+        AlertDialog(onDismissRequest = { if (!busy) delete = false },
+            title = { Text(stringResource(if (completedClaim) R.string.claim_delete_completed_title else R.string.claim_delete_record_title)) },
+            text = { Text(stringResource(if (completedClaim) R.string.claim_delete_completed_text else R.string.claim_delete_record_text)) },
+            confirmButton = { TextButton({ delete = false; onDelete() }, enabled = !busy) { Text("Delete") } },
+            dismissButton = { TextButton({ delete = false }, enabled = !busy) { Text("Cancel") } })
+    }
 }
 
 @Composable
@@ -1253,24 +1812,6 @@ private fun AccountImpactNotice(linked: Boolean) {
     }
 }
 
-private val Settlement.reimbursementPayer: String?
-    get() = balances.firstOrNull()?.from.takeIf { kind == SettlementKind.REIMBURSEMENT }
-
-internal fun Settlement.reimbursementExpenseDate(linkedExpenseDate: LocalDate?): LocalDate? =
-    expenseDate?.let(LocalDate::parse) ?: linkedExpenseDate
-
-internal fun List<Settlement>.byReimbursementExpenseDate(
-    linkedExpenseDates: Map<String, LocalDate>,
-    zone: ZoneId = ZoneId.systemDefault(),
-): List<Settlement> = map { record ->
-    val linkedExpenseDate = record.transactionId?.let(linkedExpenseDates::get)
-    val date = record.reimbursementExpenseDate(linkedExpenseDate)
-        ?: java.time.Instant.ofEpochMilli(record.createdAt).atZone(zone).toLocalDate()
-    record to date
-}.sortedWith(compareByDescending<Pair<Settlement, LocalDate>> { it.second }
-    .thenByDescending { it.first.createdAt })
-    .map { it.first }
-
 @Composable
 internal fun ClaimAttachmentCount(count: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Tight),
@@ -1284,9 +1825,6 @@ internal fun ClaimAttachmentCount(count: Int) {
 
 private fun Settlement.historyDate(): String = java.time.Instant.ofEpochMilli(createdAt)
     .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-
-private fun Settlement.editableSearchNames(): List<String> =
-    listOfNotNull(selfName, payer) + balances.flatMap { listOfNotNull(it.from, it.to) } + splitShares.mapNotNull { it.person }
 
 @Composable
 private fun PersonField(label: String, value: String, people: List<String>, error: String? = null, change: (String) -> Unit) {
@@ -1351,7 +1889,7 @@ private fun SettlementBalance.label() = when {
 private fun decimal(amount: Long, currency: String) =
     BigDecimal.valueOf(amount, settlementCurrencyScale(currency)).toPlainString()
 
-private fun money(amount: Long, currency: String, hide: Boolean) =
+internal fun money(amount: Long, currency: String, hide: Boolean) =
     if (hide) "•••• $currency" else formatDecimalMoney(BigDecimal.valueOf(amount, settlementCurrencyScale(currency)), currency,
         maxOf(2, settlementCurrencyScale(currency)))
 

@@ -9,6 +9,7 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import android.util.LruCache
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.DataInputStream
 import java.io.File
@@ -28,7 +29,16 @@ data class ClaimReceipt(val id: String, val name: String) {
     val extension: String get() = name.substringAfterLast('.')
     val proofId: String get() = "P-$id"
     val exportName: String get() = "$proofId-$name"
+    val isImage: Boolean get() = extension.lowercase() in receiptNameExtensions - "pdf"
+    val isPdf: Boolean get() = extension.equals("pdf", ignoreCase = true)
 }
+
+/** Lightweight list-row data; [preview] is the first image attachment when one exists. */
+data class ClaimAttachmentSummary(
+    val count: Int,
+    val preview: ClaimReceipt?,
+    val hasPdf: Boolean,
+)
 
 /**
  * A receipt file from a backup that should be stored for [claimId] under [receiptId].
@@ -48,6 +58,9 @@ class ReceiptStore @Inject constructor(@ApplicationContext context: Context) {
     private val root = File(context.noBackupFilesDir, "reimbursement-receipts")
     private val resolver = context.contentResolver
     private val lock = Mutex()
+    private val thumbnailCache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
 
     suspend fun add(claimId: String, uris: List<Uri>): Unit = withContext(Dispatchers.IO) {
         lock.withLock {
@@ -115,8 +128,104 @@ class ReceiptStore @Inject constructor(@ApplicationContext context: Context) {
         lock.withLock { files(claimId).map { ClaimReceipt(it.name.substringBefore("--"), it.name.substringAfter("--")) } }
     }
 
+    suspend fun summary(claimId: String): ClaimAttachmentSummary = withContext(Dispatchers.IO) {
+        val receipts = lock.withLock {
+            files(claimId).map { ClaimReceipt(it.name.substringBefore("--"), it.name.substringAfter("--")) }
+        }
+        ClaimAttachmentSummary(
+            count = receipts.size,
+            preview = receipts.firstOrNull { it.isImage },
+            hasPdf = receipts.any { it.isPdf },
+        )
+    }
+
     suspend fun count(claimId: String): Int = withContext(Dispatchers.IO) {
         lock.withLock { files(claimId).size }
+    }
+
+    /**
+     * Decodes a sampled preview of an image receipt. Results are cached in memory only;
+     * derived thumbnails never enter the wallet backup or export format.
+     */
+    suspend fun thumbnail(claimId: String, receipt: ClaimReceipt, maxDimension: Int): Bitmap? =
+        withContext(Dispatchers.IO) {
+            require(maxDimension in 32..4096) { "Choose a supported preview size." }
+            if (!receipt.isImage) return@withContext null
+            val key = "$claimId:${receipt.id}:${receipt.name}:$maxDimension"
+            thumbnailCache.get(key)?.let { cached ->
+                if (!cached.isRecycled) return@withContext cached
+                thumbnailCache.remove(key)
+            }
+            val source = lock.withLock {
+                runCatching { file(claimId, receipt) }.getOrNull()
+            } ?: return@withContext null
+            val decoded = runCatching { previewBitmap(source, maxDimension) }.getOrNull() ?: return@withContext null
+            thumbnailCache.put(key, decoded)
+            decoded
+        }
+
+    private fun previewBitmap(source: File, maxDimension: Int): Bitmap? {
+        if (source.length() <= 0L) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(source.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = receiptSampleSize(bounds.outWidth, bounds.outHeight, maxDimension)
+        }
+        val decoded = BitmapFactory.decodeFile(source.path, options) ?: return null
+        val orientation = exifOrientation(source)
+        if (orientation == ExifInterface.ORIENTATION_NORMAL) return decoded
+        val matrix = orientationMatrix(orientation)
+        val rotated = orientation in ROTATED_ORIENTATIONS
+        val visualWidth = if (rotated) decoded.height else decoded.width
+        val visualHeight = if (rotated) decoded.width else decoded.height
+        val scale = receiptScale(visualWidth, visualHeight, maxDimension)
+        if (scale < 1f) matrix.postScale(scale, scale)
+        return try {
+            val oriented = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+            if (oriented !== decoded) decoded.recycle()
+            oriented
+        } catch (error: OutOfMemoryError) {
+            decoded.recycle()
+            null
+        }
+    }
+
+    /**
+     * Copies every attachment from one claim to a new claim ID with fresh receipt IDs.
+     * On failure the target directory is removed and the exception is rethrown.
+     */
+    suspend fun copyClaim(sourceClaimId: String, targetClaimId: String): Int = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val source = files(sourceClaimId)
+            if (source.isEmpty()) return@withLock 0
+            require(source.size <= MAX_RECEIPTS) { "A claim can hold up to $MAX_RECEIPTS attachments." }
+            val targetDirectory = directory(targetClaimId)
+            check(!targetDirectory.exists() || filesIn(targetDirectory).isEmpty()) {
+                "The new claim already has attachments."
+            }
+            check(targetDirectory.isDirectory || targetDirectory.mkdirs()) {
+                "Could not create the attachment folder."
+            }
+            val copied = mutableListOf<File>()
+            try {
+                val baseTime = source.maxOf { it.lastModified() }
+                source.forEachIndexed { index, original ->
+                    val receiptId = UUID.randomUUID().toString()
+                    val storedName = original.name.substringAfter("--")
+                    val destination = File(targetDirectory, "$receiptId--$storedName")
+                    original.inputStream().use { input ->
+                        destination.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    destination.setLastModified(baseTime + index)
+                    copied += destination
+                }
+                copied.size
+            } catch (error: Exception) {
+                targetDirectory.deleteRecursively()
+                throw error
+            }
+        }
     }
 
     suspend fun byteSize(claimId: String, receipt: ClaimReceipt): Long = withContext(Dispatchers.IO) {

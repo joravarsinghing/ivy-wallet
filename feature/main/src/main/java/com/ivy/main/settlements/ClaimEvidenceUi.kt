@@ -1,27 +1,38 @@
 package com.ivy.main.settlements
 
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import com.ivy.data.settlements.validReceiptStem
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.ivy.data.settlements.ClaimReceipt
 import com.ivy.data.settlements.Settlement
+import com.ivy.data.settlements.validReceiptStem
 import com.ivy.design.system.*
+import com.ivy.main.R
 import com.ivy.ui.time.JvyDateField
 import java.time.LocalDate
 
@@ -64,6 +75,65 @@ internal fun ClaimDate(date: String?, onChange: (String?) -> Unit) {
         optional = true, emptyLabel = "Choose expense date", clearLabel = "Clear expense date")
 }
 
+@Composable
+internal fun ClaimThumbnailTile(
+    bitmap: Bitmap?,
+    isImage: Boolean,
+    isPdf: Boolean,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    description: String = "",
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = JvyShapes.Control
+    val body: @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (bitmap != null && !bitmap.isRecycled) {
+                Image(
+                    bitmap.asImageBitmap(),
+                    contentDescription = description,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    when {
+                        isPdf -> Icons.Outlined.PictureAsPdf
+                        isImage -> Icons.Outlined.ReceiptLong
+                        else -> Icons.Outlined.AttachFile
+                    },
+                    contentDescription = if (onClick != null && description.isNotBlank()) "Preview $description" else null,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    }
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = modifier.size(size),
+            shape = shape,
+            color = colors.surfaceVariant,
+            content = body,
+        )
+    } else {
+        Surface(
+            modifier = modifier.size(size),
+            shape = shape,
+            color = colors.surfaceVariant,
+            content = body,
+        )
+    }
+}
+
+private sealed interface PreviewState {
+    data object Loading : PreviewState
+    data class Ready(val bitmap: Bitmap) : PreviewState
+    data object Failed : PreviewState
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ClaimEvidence(
@@ -77,6 +147,7 @@ internal fun ClaimEvidence(
     var downloadId by rememberSaveable(record.id) { mutableStateOf<String?>(null) }
     var removingId by rememberSaveable(record.id) { mutableStateOf<String?>(null) }
     var renamingId by rememberSaveable(record.id) { mutableStateOf<String?>(null) }
+    var previewingId by rememberSaveable(record.id) { mutableStateOf<String?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) vm.addReceipts(record, uris)
     }
@@ -95,21 +166,44 @@ internal fun ClaimEvidence(
                 Text("Receipt attachments", style = MaterialTheme.typography.titleMedium)
             }
             loadedReceipts?.let { ClaimAttachmentCount(it.size) }
-            Text("Attach PDFs or images. Export a ZIP to keep copies for another phone.",
+            Text(stringResource(R.string.claim_evidence_export_hint),
                 style = JvyTypography.Supporting)
             JvyOutlinedButton({ pick.launch(arrayOf("application/pdf", "image/*")) }, enabled = !vm.busy) { Text("Attach files") }
             receipts.forEach { receipt ->
-                HorizontalDivider()
-                Text(receipt.name, style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                    JvyTextButton({
-                        downloadId = receipt.id
-                        val launcher = if (receipt.name.endsWith(".pdf")) savePdf else save
-                        launcher.launch(receipt.name)
-                    }, enabled = !vm.busy) { JvyExportLabel("Save copy") }
-                    JvyTextButton({ vm.clearError(); renamingId = receipt.id }, enabled = !vm.busy) { Text("Rename") }
-                    JvyTextButton({ removingId = receipt.id }, enabled = !vm.busy) {
-                        Text("Remove", color = MaterialTheme.colorScheme.error)
+                key(receipt.id) {
+                    HorizontalDivider()
+                    val thumbnail by produceState<Bitmap?>(null, record.id, receipt.id, receipt.name, vm.receiptRevision) {
+                        value = if (receipt.isImage) vm.attachmentThumbnail(record.id, receipt, 192) else null
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                        verticalAlignment = Alignment.Top) {
+                        ClaimThumbnailTile(
+                            bitmap = thumbnail,
+                            isImage = receipt.isImage,
+                            isPdf = receipt.isPdf,
+                            size = 64.dp,
+                            description = receipt.name,
+                            onClick = if (receipt.isImage) {
+                                { vm.clearError(); previewingId = receipt.id }
+                            } else null,
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
+                            Text(receipt.name, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis)
+                            if (receipt.isPdf) Text("PDF · use Save copy to open it", style = JvyTypography.Supporting,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                                JvyTextButton({
+                                    downloadId = receipt.id
+                                    val launcher = if (receipt.isPdf) savePdf else save
+                                    launcher.launch(receipt.name)
+                                }, enabled = !vm.busy) { JvyExportLabel("Save copy") }
+                                JvyTextButton({ vm.clearError(); renamingId = receipt.id }, enabled = !vm.busy) { Text("Rename") }
+                                JvyTextButton({ removingId = receipt.id }, enabled = !vm.busy) {
+                                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -150,20 +244,75 @@ internal fun ClaimEvidence(
         confirmButton = { TextButton({ removingId = null; vm.removeReceipt(record, removing) }) { Text("Remove") } },
         dismissButton = { TextButton({ removingId = null }) { Text("Cancel") } },
     )
+    val previewing = receipts.firstOrNull { it.id == previewingId }
+    if (previewing != null) {
+        val preview by produceState<PreviewState>(PreviewState.Loading, record.id, previewing.id,
+            previewing.name, vm.receiptRevision) {
+            value = PreviewState.Loading
+            val bitmap = vm.attachmentThumbnail(record.id, previewing, 1600)
+            value = if (bitmap != null) PreviewState.Ready(bitmap) else PreviewState.Failed
+        }
+        val closePreview = { previewingId = null }
+        Dialog(closePreview, DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                Column(Modifier.fillMaxSize().padding(JvySpacing.PageGutter)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
+                            Text("Attachment preview", style = JvyTypography.Supporting,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(previewing.name, style = MaterialTheme.typography.titleMedium,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(closePreview) { Icon(Icons.Outlined.Close, "Close preview") }
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = JvySpacing.Group),
+                        contentAlignment = Alignment.Center) {
+                        when (val state = preview) {
+                            PreviewState.Loading -> CircularProgressIndicator()
+                            PreviewState.Failed -> Text(
+                                "This image can’t be previewed. Save a copy to open it.",
+                                style = JvyTypography.Supporting,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            is PreviewState.Ready -> Image(
+                                state.bitmap.asImageBitmap(),
+                                contentDescription = previewing.name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                    JvyOutlinedButton(onClick = {
+                        downloadId = previewing.id
+                        save.launch(previewing.name)
+                    }, enabled = !vm.busy) { JvyExportLabel("Save copy") }
+                }
+            }
+        }
+    }
 }
+
+internal enum class ClaimExportScope { ALL_MATCHING, CURRENT_STATUS, SELECTED }
 
 @Composable
 internal fun ClaimExportActions(
     claimIds: List<String>,
     visibleClaimIds: List<String>,
     export: (List<String>, ClaimExportFormat, Uri) -> Unit,
+    selectedClaimIds: List<String> = emptyList(),
+    initialScope: ClaimExportScope = ClaimExportScope.ALL_MATCHING,
+    exportLabel: String = "Export reimbursements",
     content: @Composable (exportButton: @Composable () -> Unit) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    var currentStatus by rememberSaveable { mutableStateOf(false) }
+    var scope by rememberSaveable { mutableStateOf(initialScope) }
     var pendingIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var pendingFormat by rememberSaveable { mutableStateOf<ClaimExportFormat?>(null) }
     val formats = ClaimExportFormat.entries
+    LaunchedEffect(selectedClaimIds.isEmpty()) {
+        if (scope == ClaimExportScope.SELECTED && selectedClaimIds.isEmpty()) scope = ClaimExportScope.ALL_MATCHING
+    }
     val launchers = formats.map { format ->
         key(format) {
             rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) { uri ->
@@ -173,24 +322,49 @@ internal fun ClaimExportActions(
             }
         }
     }
+    val hasScope = claimIds.isNotEmpty() || selectedClaimIds.isNotEmpty()
     content {
-        OutlinedIconButton(
-            onClick = { currentStatus = false; open = true },
-            modifier = Modifier.size(JvySpacing.TouchTarget).semantics { contentDescription = "Export reimbursements" },
-            enabled = claimIds.isNotEmpty(),
-            shape = JvyShapes.Control,
+        JvyOutlinedIconButton(
+            onClick = {
+                scope = if (initialScope == ClaimExportScope.SELECTED && selectedClaimIds.isNotEmpty()) {
+                    ClaimExportScope.SELECTED
+                } else {
+                    ClaimExportScope.ALL_MATCHING
+                }
+                open = true
+            },
+            modifier = Modifier.semantics { contentDescription = exportLabel },
+            enabled = hasScope,
         ) { JvyExportIcon() }
     }
     if (open) {
         val close = { open = false }
         Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
             JvyFormDialogFrame("Export matching claims", close) {
-                Text("Exported files contain private financial details.")
+                Text(stringResource(R.string.claim_export_private_note))
+                Text(
+                    stringResource(R.string.claim_export_restore_note),
+                    style = JvyTypography.Supporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Column {
-                    ExportScope("All matching claims (${claimIds.size})", !currentStatus) { currentStatus = false }
-                    ExportScope("Current status (${visibleClaimIds.size})", currentStatus) { currentStatus = true }
+                    if (selectedClaimIds.isNotEmpty()) {
+                        ExportScope("Selected claims (${selectedClaimIds.size})", scope == ClaimExportScope.SELECTED) {
+                            scope = ClaimExportScope.SELECTED
+                        }
+                    }
+                    ExportScope("All matching claims (${claimIds.size})", scope == ClaimExportScope.ALL_MATCHING) {
+                        scope = ClaimExportScope.ALL_MATCHING
+                    }
+                    ExportScope("Current status (${visibleClaimIds.size})", scope == ClaimExportScope.CURRENT_STATUS) {
+                        scope = ClaimExportScope.CURRENT_STATUS
+                    }
                 }
-                val selectedIds = if (currentStatus) visibleClaimIds else claimIds
+                val selectedIds = when (scope) {
+                    ClaimExportScope.ALL_MATCHING -> claimIds
+                    ClaimExportScope.CURRENT_STATUS -> visibleClaimIds
+                    ClaimExportScope.SELECTED -> selectedClaimIds
+                }
                 formats.forEachIndexed { index, format ->
                     JvyTextButton({
                         pendingIds = ArrayList(selectedIds)

@@ -156,6 +156,11 @@ internal class SettlementsViewModel @Inject constructor(
 
     suspend fun countReceipts(id: String) = receipts.count(id)
 
+    suspend fun attachmentSummary(id: String) = receipts.summary(id)
+
+    suspend fun attachmentThumbnail(claimId: String, receipt: ClaimReceipt, maxDimension: Int): android.graphics.Bitmap? =
+        receipts.thumbnail(claimId, receipt, maxDimension)
+
     private suspend fun linkedClaimExpenseDates(records: List<Settlement>): Map<String, LocalDate> {
         val ids = records.asSequence()
             .filter { it.kind == SettlementKind.REIMBURSEMENT && it.expenseDate == null }
@@ -268,6 +273,67 @@ internal class SettlementsViewModel @Inject constructor(
                 current.copy(balances = current.balances.mapIndexed { i, balance ->
                     if (i == index) balance.copy(dueOn = date?.toString()) else balance
                 })
+            }
+        }
+
+    fun duplicateClaim(
+        source: Settlement,
+        replacement: Settlement,
+        copyAttachments: Boolean,
+        done: () -> Unit,
+    ) = run("Couldn’t duplicate this claim. No copy was saved.") {
+        check(source.kind == SettlementKind.REIMBURSEMENT && replacement.kind == SettlementKind.REIMBURSEMENT)
+        check(replacement.id != source.id) { "The duplicate needs its own claim ID." }
+        repository.create(replacement)
+        if (copyAttachments) {
+            try {
+                receipts.copyClaim(source.id, replacement.id)
+            } catch (failure: Exception) {
+                runCatching { repository.delete(replacement.id) }
+                runCatching { receipts.deleteClaim(replacement.id) }
+                throw failure
+            }
+        }
+        receiptRevision++
+        notice = "Claim duplicated. Payments, links and submission state were not copied."
+        done()
+    }
+
+    fun repeatClaim(source: Settlement, dates: List<LocalDate>, done: () -> Unit) =
+        run("Couldn’t add these claims. No changes were saved.") {
+            val copies = buildRepeatClaims(source, dates)
+            repository.createMany(copies)
+            notice = "${copies.size} claims added."
+            done()
+        }
+
+    fun updateTags(records: List<Settlement>, tagId: String, add: Boolean, done: () -> Unit) =
+        run("Couldn’t update the tags on the selected claims. Try again.") {
+            require(records.isNotEmpty() && records.all { it.kind == SettlementKind.REIMBURSEMENT })
+            require(UUID.fromString(tagId).toString() == tagId) { "Choose a valid tag." }
+            repository.updateMany(records.map { it.id }) { current ->
+                current.copy(tagIds = if (add) current.tagIds + tagId else current.tagIds - tagId)
+            }
+            done()
+        }
+
+    fun deleteMany(records: List<Settlement>, done: () -> Unit) =
+        run("Couldn’t delete the selected claims. Try again.") {
+            require(records.isNotEmpty()) { "Choose at least one claim to delete." }
+            repository.deleteMany(records.map { it.id })
+            done()
+            var cleanupFailed = false
+            records.forEach { record ->
+                try {
+                    receipts.deleteClaim(record.id)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    cleanupFailed = true
+                }
+            }
+            if (cleanupFailed) {
+                notice = "Claims deleted. Jvy will retry removing their attachments next time you open this section."
             }
         }
 

@@ -46,9 +46,17 @@ contract tests, app release Kotlin compilation, and `git diff --check` passed.
 Candidate renders refreshed under `feature/main/build/reports/paparazzi/debug/index.html`
 including the reorder dialog body; no screenshot golden was promoted. Claim templates,
 automatic recurring claims and a calendar grid remain rejected as planned. No APK was
-built and no version or signing identity changed. Real-device TalkBack/IME, image
-memory, hardware long-press and owner visual approval remain open; no device or
-emulator is attached in this environment.
+built during the feature pass, and no version or signing identity changed then.
+Real-device TalkBack/IME, image memory, hardware long-press and owner visual approval
+remain open; no device or emulator is attached in this environment.
+
+Official numbered release build completed on explicit owner request for **0.9.3 / 255**:
+`artifacts/apk/Jvy_wallet_v0.9.3.apk`, package `com.ivy.wallet`, APK Signature Scheme
+v2 verified with the existing private release certificate
+(`bff19f0b61d05892d8fc01ba40eaf20623f441ab1ee92a9387e803e42ab99b53`).
+SHA-256: `55408C5FBAF589D2D27A01085DB3592F9D9749EBEDC12CC93F2A8B41D77B702B`.
+Manifest: `artifacts/apk/Jvy_wallet_v0.9.3.json`. This is a signed QA candidate, not
+hardware-certified.
 
 ## 2026-12-20 wealth-building product pass
 

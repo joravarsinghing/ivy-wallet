@@ -130,6 +130,46 @@ class ClaimBatchTest {
     }
 
     @Test
+    fun repeatSkipsTheOriginalClaimDateAndStillCountsTheCapAfterSkipping() {
+        val start = LocalDate.of(2026, 12, 1)
+        val daily = repeatDates(start, LocalDate.of(2026, 12, 31), RepeatFrequency.DAILY, excludeDate = start)
+        assertEquals(30, daily.size)
+        assertEquals(LocalDate.of(2026, 12, 2), daily.first())
+        val weekdays = repeatDates(start, LocalDate.of(2026, 12, 31), RepeatFrequency.WEEKDAYS, excludeDate = start)
+        assertEquals(22, weekdays.size)
+        assertTrue(start !in weekdays)
+
+        val monthly = repeatDates(
+            LocalDate.of(2027, 1, 31), LocalDate.of(2027, 4, 30),
+            RepeatFrequency.MONTHLY, excludeDate = LocalDate.of(2027, 1, 31),
+        )
+        assertEquals(listOf("2027-02-28", "2027-03-31", "2027-04-30").map(LocalDate::parse), monthly)
+
+        val source = directClaim().copy(expenseDate = "2026-12-01")
+        val existing = listOf(
+            SettlementEntry(source, LocalDate.of(2026, 12, 1)),
+            SettlementEntry(source.copy(id = UUID.randomUUID().toString()), LocalDate.of(2026, 12, 3)),
+        )
+        val plan = repeatPlan(source, start, LocalDate.of(2026, 12, 3), RepeatFrequency.DAILY,
+            existing, excludeDate = start)
+        assertTrue(plan.isValid)
+        assertEquals(listOf("2026-12-02", "2026-12-03").map(LocalDate::parse), plan.dates)
+        assertEquals(listOf(LocalDate.of(2026, 12, 3)), plan.duplicateDates)
+
+        val onlySourceDate = repeatPlan(source, start, start, RepeatFrequency.DAILY, existing, excludeDate = start)
+        assertFalse(onlySourceDate.isValid)
+        assertTrue(onlySourceDate.error?.contains("original claim") == true)
+
+        // 367 calendar days from Jan 1 2027 through Jan 2 2028; skipping the source date leaves 366.
+        val capped = repeatPlan(
+            source, LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 2),
+            RepeatFrequency.DAILY, emptyList(), excludeDate = LocalDate.of(2027, 1, 1),
+        )
+        assertTrue(capped.isValid)
+        assertEquals(366, capped.dates.size)
+    }
+
+    @Test
     fun repeatPlanValidatesRangeCapEmptySchedulesAndDuplicateWarnings() {
         val source = directClaim()
         val existing = listOf(

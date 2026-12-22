@@ -26,14 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ivy.base.legacy.Transaction
 import com.ivy.base.legacy.TransactionHistoryItem
 import com.ivy.base.model.TransactionType
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
 import com.ivy.legacy.data.AppBaseData
 import com.ivy.legacy.data.LegacyDueSection
 import com.ivy.navigation.EditTransactionScreen
@@ -69,9 +66,11 @@ fun HomeCompactActivity(
     Column(modifier = modifier.fillMaxWidth()) {
         if (showPlanned && planned.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter)
-                .clip(com.ivy.design.system.JvyShapes.Card).background(UI.colors.medium).padding(vertical = JvySpacing.Group)) {
+                .clip(com.ivy.design.system.JvyShapes.Card)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(vertical = JvySpacing.Group)) {
                 Text(stringResource(R.string.planned_payments_inline), Modifier.padding(horizontal = JvySpacing.Group),
-                    style = JvyTypography.SectionTitle, color = UI.colors.pureInverse)
+                    style = JvyTypography.SectionTitle)
                 Spacer(Modifier.height(JvySpacing.Related))
                 planned.take(3).forEach { transaction ->
                     CompactActivityRow(transaction = transaction, baseData = baseData, hideBalance = hideBalance,
@@ -86,7 +85,7 @@ fun HomeCompactActivity(
                 }
                 if (overdue.trns.isNotEmpty()) Text("Skip all overdue",
                     Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related).clickable { onSkipAllTransactions(overdue.trns) },
-                    style = UI.typo.c.style(UI.colors.gray, FontWeight.Bold))
+                    style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (showRecent) Spacer(Modifier.height(JvySpacing.Group))
         }
@@ -95,16 +94,16 @@ fun HomeCompactActivity(
                 .fillMaxWidth()
                 .padding(horizontal = JvySpacing.PageGutter)
                 .clip(com.ivy.design.system.JvyShapes.Card)
-                .background(UI.colors.medium)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
                 .padding(vertical = JvySpacing.Group),
         ) {
             HomeCardHeading(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group),
                 heading = {
-                    Text("Recent activity", style = JvyTypography.SectionTitle, color = UI.colors.pureInverse)
+                    Text("Recent activity", style = JvyTypography.SectionTitle)
                     Text(dateWindow?.let { stringResource(R.string.home_chart_range_caption, it.displayLabel()) }
                         ?: stringResource(R.string.home_chart_range_loading),
-                        style = JvyTypography.Supporting, color = UI.colors.gray)
+                        style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 },
                 action = {
                     IconButton(onClick = {
@@ -122,7 +121,7 @@ fun HomeCompactActivity(
                             Text(
                                 text = "${item.date.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${item.date.dayOfMonth}",
                                 modifier = Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
-                                style = UI.typo.c.style(UI.colors.gray, FontWeight.Bold),
+                                style = JvyTypography.Label, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         is Transaction -> CompactActivityRow(
@@ -138,7 +137,7 @@ fun HomeCompactActivity(
                 Text(
                     text = stringResource(R.string.home_activity_period_empty),
                     modifier = Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Group),
-                    style = JvyTypography.Supporting, color = UI.colors.gray,
+                    style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -168,15 +167,16 @@ internal fun CompactActivityRow(
 ) {
     val category = baseData.categories.firstOrNull { it.id.value == transaction.categoryId }
     val account = baseData.accounts.firstOrNull { it.id == transaction.accountId }
+    val surface = MaterialTheme.colorScheme.surfaceVariant
     val assignedColor = category?.color?.value ?: account?.color
     val color = assignedColor?.toComposeColor()?.takeIf { it.alpha > 0f }
-        ?.compositeOver(UI.colors.medium) ?: UI.colors.gray
+        ?.compositeOver(surface) ?: MaterialTheme.colorScheme.onSurfaceVariant
     val amountColor = com.ivy.design.system.readableAccent(
         when (transaction.type) {
             TransactionType.INCOME -> com.ivy.design.system.JvyFinanceColors.asset()
             TransactionType.EXPENSE -> com.ivy.design.system.JvyFinanceColors.debt()
-            TransactionType.TRANSFER -> UI.colors.pureInverse
-        }, UI.colors.medium, minimumContrast = 4.5f,
+            TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
+        }, surface, minimumContrast = 4.5f,
     )
     val sign = when (transaction.type) {
         TransactionType.EXPENSE -> "-"
@@ -214,13 +214,13 @@ internal fun CompactActivityRow(
                     text = transaction.title?.takeIf { it.isNotBlank() } ?: "Transaction",
                     maxLines = if (stacked || actionLabel != null) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = UI.typo.c.style(UI.colors.pureInverse, FontWeight.Bold),
+                    style = JvyTypography.Body, color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = account?.name ?: "Account",
                     maxLines = if (stacked || actionLabel != null) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = JvyTypography.Supporting, color = UI.colors.gray,
+                    style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (stacked) Text(amount, Modifier.padding(top = JvySpacing.Tight),
                     style = com.ivy.design.system.JvyTypography.AmountSmall, color = amountColor)

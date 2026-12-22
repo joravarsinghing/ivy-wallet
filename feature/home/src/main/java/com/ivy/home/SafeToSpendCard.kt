@@ -49,7 +49,6 @@ internal fun SafeToSpendCard(
                 stringResource(HelpStrings.string.jvy_safe_to_spend),
                 modifier = Modifier.weight(1f),
                 style = JvyTypography.SectionTitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             JvySectionHelp(
                 HelpStrings.string.help_safe_title, HelpStrings.string.help_safe_body,
@@ -58,9 +57,10 @@ internal fun SafeToSpendCard(
         }
         if (concealed || details == HelpStrings.string.jvy_safe_to_spend_recorded) {
             Text(
-                if (concealed) FinancialVisibility.REDACTED else formatDecimalMoney(forecast.safeToSpend, currency),
+                if (concealed) FinancialVisibility.REDACTED
+                else com.ivy.design.system.financialText(formatDecimalMoney(forecast.safeToSpend, currency)),
                 style = JvyTypography.Amount,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
         Text(stringResource(details), style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -29,31 +29,26 @@ internal fun repeatDates(
     end: LocalDate,
     frequency: RepeatFrequency,
     cap: Int = MAX_REPEAT_CLAIMS + 1,
+    excludeDate: LocalDate? = null,
 ): List<LocalDate> {
     require(cap > 0)
     if (end.isBefore(start)) return emptyList()
     val result = ArrayList<LocalDate>()
     var current = start
     while (!current.isAfter(end) && result.size < cap) {
-        when (frequency) {
-            RepeatFrequency.DAILY -> {
-                result += current
-                current = current.plusDays(1)
-            }
-            RepeatFrequency.WEEKDAYS -> {
-                if (current.dayOfWeek != java.time.DayOfWeek.SATURDAY &&
-                    current.dayOfWeek != java.time.DayOfWeek.SUNDAY
-                ) result += current
-                current = current.plusDays(1)
-            }
-            RepeatFrequency.WEEKLY -> {
-                result += current
-                current = current.plusWeeks(1)
-            }
+        val matched = when (frequency) {
+            RepeatFrequency.DAILY -> true
+            RepeatFrequency.WEEKDAYS -> current.dayOfWeek != java.time.DayOfWeek.SATURDAY &&
+                current.dayOfWeek != java.time.DayOfWeek.SUNDAY
+            RepeatFrequency.WEEKLY, RepeatFrequency.MONTHLY -> true
+        }
+        if (matched && current != excludeDate) result += current
+        current = when (frequency) {
+            RepeatFrequency.DAILY, RepeatFrequency.WEEKDAYS -> current.plusDays(1)
+            RepeatFrequency.WEEKLY -> current.plusWeeks(1)
             RepeatFrequency.MONTHLY -> {
-                result += current
                 val next = YearMonth.from(current).plusMonths(1)
-                current = next.atDay(minOf(start.dayOfMonth, next.lengthOfMonth()))
+                next.atDay(minOf(start.dayOfMonth, next.lengthOfMonth()))
             }
         }
     }
@@ -66,16 +61,27 @@ internal fun repeatPlan(
     end: LocalDate,
     frequency: RepeatFrequency,
     existing: List<SettlementEntry>,
+    excludeDate: LocalDate? = null,
 ): RepeatPlan {
     if (end.isBefore(start)) {
         return RepeatPlan(emptyList(), emptyList(), "End date must be on or after the start date.")
     }
-    val generated = repeatDates(start, end, frequency)
+    val generated = repeatDates(start, end, frequency, excludeDate = excludeDate)
     if (generated.size > MAX_REPEAT_CLAIMS) {
         return RepeatPlan(emptyList(), emptyList(), "Choose a range with $MAX_REPEAT_CLAIMS matching dates or fewer.")
     }
     if (generated.isEmpty()) {
-        return RepeatPlan(emptyList(), emptyList(), "No dates match this schedule.")
+        val matchedOnlyExcludedDate = excludeDate != null &&
+            !repeatDates(start, end, frequency, cap = 1).isEmpty()
+        return RepeatPlan(
+            emptyList(),
+            emptyList(),
+            if (matchedOnlyExcludedDate) {
+                "Only the original claim’s date matched. Choose a later end date."
+            } else {
+                "No dates match this schedule."
+            },
+        )
     }
     val title = source.title.trim()
     val payer = source.reimbursementPayer?.trim()

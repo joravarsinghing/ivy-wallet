@@ -120,11 +120,11 @@ internal fun RepeatClaimDialog(
     val frequency = RepeatFrequency.valueOf(frequencyName)
     val start = runCatching { LocalDate.parse(startText) }.getOrNull()
     val end = runCatching { LocalDate.parse(endText) }.getOrNull()
-    val plan = remember(start, end, frequency, source, existing) {
+    val plan = remember(start, end, frequency, source, existing, initialDate) {
         if (start == null || end == null) {
             RepeatPlan(emptyList(), emptyList(), "Choose a start and end date.")
         } else {
-            repeatPlan(source, start, end, frequency, existing)
+            repeatPlan(source, start, end, frequency, existing, excludeDate = initialDate)
         }
     }
     val close = { if (!busy) onDismiss() }
@@ -151,7 +151,8 @@ internal fun RepeatClaimDialog(
         ) {
             Text("Repeat “${source.title}”", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Creates separate claims. Later edits and deletions do not affect the others.",
+                "Creates separate claims. Later edits and deletions do not affect the others. " +
+                    "The original claim’s date (${initialDate.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))}) is skipped so it is not duplicated.",
                 style = JvyTypography.Supporting,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

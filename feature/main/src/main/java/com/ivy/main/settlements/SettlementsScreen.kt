@@ -84,6 +84,7 @@ fun SettlementsScreen(route: SettlementsScreen) {
     val context = vm.context
     var create by rememberSaveable { mutableStateOf<String?>(null) }
     var editingStructure by rememberSaveable { mutableStateOf(false) }
+    var editFromList by rememberSaveable { mutableStateOf(false) }
     var duplicateId by rememberSaveable { mutableStateOf<String?>(null) }
     var repeatId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedId by rememberSaveable { mutableStateOf(route.recordId?.toString()) }
@@ -105,7 +106,13 @@ fun SettlementsScreen(route: SettlementsScreen) {
         vm.clearError()
         when {
             repeatId != null -> repeatId = null
-            editingStructure -> editingStructure = false
+            editingStructure -> {
+                editingStructure = false
+                if (editFromList) {
+                    editFromList = false
+                    selectedId = null
+                }
+            }
             duplicateId != null -> duplicateId = null
             create != null -> create = null
             selectedId != null && !currentRecord && route.recordId == null -> selectedId = null
@@ -246,7 +253,13 @@ fun SettlementsScreen(route: SettlementsScreen) {
                         }
                     } else null,
                     onSave = { record ->
-                        if (original != null) vm.editStructure(original, record) { editingStructure = false }
+                        if (original != null) vm.editStructure(original, record) {
+                            editingStructure = false
+                            if (editFromList) {
+                                editFromList = false
+                                selectedId = null
+                            }
+                        }
                         else vm.save(record) {
                             selectedId = record.id
                             create = null
@@ -266,7 +279,7 @@ fun SettlementsScreen(route: SettlementsScreen) {
                     evidence = if (selected.kind == SettlementKind.REIMBURSEMENT) {
                         { ClaimEvidence(selected, vm) }
                     } else null,
-                    onEditStructure = { vm.clearError(); editingStructure = true },
+                    onEditStructure = { vm.clearError(); editFromList = false; editingStructure = true },
                     onRemovePayment = { balance, payment, done -> vm.removePayment(selected, balance, payment, done) },
                     onOpenTransaction = { id ->
                         val type = if (id == selected.transactionId) TransactionType.EXPENSE else TransactionType.INCOME
@@ -301,6 +314,16 @@ fun SettlementsScreen(route: SettlementsScreen) {
                         claimInfoRevision = vm.receiptRevision,
                         onDuplicate = { record -> vm.clearError(); duplicateId = record.id },
                         onRepeat = { record -> vm.clearError(); repeatId = record.id },
+                        onEditDetails = vm::editDetails,
+                        onEditStructure = { record ->
+                            if (record.canEditStructure()) {
+                                vm.clearError()
+                                selectedId = record.id
+                                editFromList = true
+                                editingStructure = true
+                            }
+                        },
+                        onDelete = { record, done -> vm.delete(record, done) },
                         onBulkDelete = vm::deleteMany,
                         onBulkTags = vm::updateTags,
                         onReorder = vm::reorderSettlements,
@@ -364,6 +387,9 @@ internal fun SettlementList(
     countReceipts: (suspend (String) -> Int)? = null,
     onDuplicate: ((Settlement) -> Unit)? = null,
     onRepeat: ((Settlement) -> Unit)? = null,
+    onEditDetails: ((Settlement, ClaimDetails, () -> Unit) -> Unit)? = null,
+    onEditStructure: ((Settlement) -> Unit)? = null,
+    onDelete: ((Settlement, () -> Unit) -> Unit)? = null,
     onBulkDelete: ((List<Settlement>, () -> Unit) -> Unit)? = null,
     onBulkTags: ((List<Settlement>, String, Boolean, () -> Unit) -> Unit)? = null,
     onReorder: ((List<String>, List<String>, () -> Unit) -> Unit)? = null,
@@ -395,6 +421,8 @@ internal fun SettlementList(
     var activeViewId by rememberSaveable { mutableStateOf<String?>(null) }
     var saveViewOpen by remember { mutableStateOf(false) }
     var deleteViewId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingDetailsId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val group = SettlementGroup.valueOf(groupName).let { if (!claim && it == SettlementGroup.PAYER) SettlementGroup.NONE else it }
     val sort = SettlementSort.valueOf(sortName)
@@ -797,13 +825,24 @@ internal fun SettlementList(
                             onToggleSelect = if (claim) {
                                 { toggleSelection(record.id) }
                             } else null,
-                            actions = if (claim && !selectionMode && (onDuplicate != null || onRepeat != null)) {
+                            actions = if (claim && !selectionMode && (
+                                    onEditDetails != null || onEditStructure != null || onDelete != null ||
+                                        onDuplicate != null || onRepeat != null
+                                    )
+                            ) {
                                 {
                                     SettlementRowMenu(
                                         record = record,
+                                        onEditDetails = if (onEditDetails != null) {
+                                            { editingDetailsId = record.id }
+                                        } else null,
+                                        onEditStructure = onEditStructure?.let { edit ->
+                                            if (record.canEditStructure()) { { edit(record) } } else null
+                                        },
                                         onDuplicate = onDuplicate,
                                         onRepeat = onRepeat,
                                         onSelect = { enterSelection(record.id) },
+                                        onDelete = onDelete?.let { { deletingId = record.id } },
                                     )
                                 }
                             } else null,
@@ -872,6 +911,40 @@ internal fun SettlementList(
                 }) { Text("Delete") }
             },
             dismissButton = { TextButton({ deleteViewId = null }, enabled = !busy) { Text("Cancel") } },
+        )
+    }
+    val editingRecord = editingDetailsId?.let { id -> records.firstOrNull { it.id == id } }
+    if (editingRecord != null && onEditDetails != null) {
+        ClaimDetailsDialog(
+            record = editingRecord,
+            context = context,
+            busy = busy,
+            error = exportError,
+            clearError = { clearError?.invoke() },
+            onDismiss = { editingDetailsId = null },
+            onSave = { details, done -> onEditDetails(editingRecord, details, done) },
+        )
+    }
+    val deletingRecord = deletingId?.let { id -> records.firstOrNull { it.id == id } }
+    if (deletingRecord != null && onDelete != null) {
+        val completedClaim = deletingRecord.settled && deletingRecord.kind == SettlementKind.REIMBURSEMENT
+        AlertDialog(
+            onDismissRequest = { if (!busy) deletingId = null },
+            title = {
+                Text(stringResource(if (completedClaim) R.string.claim_delete_completed_title else R.string.claim_delete_record_title))
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                    Text(stringResource(if (completedClaim) R.string.claim_delete_completed_text else R.string.claim_delete_record_text))
+                    exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    onDelete(deletingRecord) { deletingId = null }
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton({ deletingId = null }, enabled = !busy) { Text("Cancel") } },
         )
     }
 }
@@ -1046,9 +1119,12 @@ private fun ClaimSelectionBar(
 @Composable
 private fun SettlementRowMenu(
     record: Settlement,
+    onEditDetails: (() -> Unit)?,
+    onEditStructure: (() -> Unit)?,
     onDuplicate: ((Settlement) -> Unit)?,
     onRepeat: ((Settlement) -> Unit)?,
     onSelect: () -> Unit,
+    onDelete: (() -> Unit)?,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -1057,6 +1133,12 @@ private fun SettlementRowMenu(
             modifier = Modifier.semantics { contentDescription = "Claim actions for ${record.title}" },
         ) { Icon(Icons.Outlined.MoreVert, null) }
         DropdownMenu(open, { open = false }) {
+            if (onEditDetails != null) {
+                DropdownMenuItem({ Text("Edit claim details") }, { open = false; onEditDetails() })
+            }
+            if (onEditStructure != null) {
+                DropdownMenuItem({ Text("Edit claim") }, { open = false; onEditStructure() })
+            }
             if (onDuplicate != null) {
                 DropdownMenuItem({ Text("Duplicate claim") }, { open = false; onDuplicate(record) })
             }
@@ -1064,6 +1146,15 @@ private fun SettlementRowMenu(
                 DropdownMenuItem({ Text("Repeat claim…") }, { open = false; onRepeat(record) })
             }
             DropdownMenuItem({ Text("Select") }, { open = false; onSelect() })
+            if (onDelete != null) {
+                DropdownMenuItem({
+                    Text(
+                        stringResource(if (record.settled && record.kind == SettlementKind.REIMBURSEMENT)
+                            R.string.claim_delete_completed_action else R.string.claim_delete_record_action),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }, { open = false; onDelete() })
+            }
         }
     }
 }
@@ -1569,6 +1660,42 @@ internal fun SettlementForm(
 }
 
 @Composable
+private fun ClaimDetailsDialog(
+    record: Settlement,
+    context: SettlementContext,
+    busy: Boolean,
+    error: String?,
+    clearError: () -> Unit,
+    onDismiss: () -> Unit,
+    onSave: (ClaimDetails, () -> Unit) -> Unit,
+) {
+    var title by rememberSaveable(record.id) { mutableStateOf(record.title) }
+    var notes by rememberSaveable(record.id) { mutableStateOf(record.notes) }
+    var category by rememberSaveable(record.id) { mutableStateOf(record.categoryId) }
+    var merchant by rememberSaveable(record.id) { mutableStateOf(record.merchant.orEmpty()) }
+    var date by rememberSaveable(record.id) { mutableStateOf(record.expenseDate) }
+    val close = { if (!busy) { clearError(); onDismiss() } }
+    Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
+        JvyFormDialogFrame("Edit record details", close, closeEnabled = !busy, footer = {
+            JvyButton(
+                { onSave(ClaimDetails(title, notes, category, merchant, date)) { onDismiss() } },
+                Modifier.fillMaxWidth(),
+                enabled = title.isNotBlank() && !busy,
+            ) { Text("Save") }
+        }) {
+            Field("Name", title, { title = it })
+            if (record.kind == SettlementKind.REIMBURSEMENT) {
+                Field("Vendor (optional)", merchant, { merchant = it })
+                ClaimCategoryPicker(context.categories, category) { category = it }
+                ClaimDate(date) { date = it }
+            }
+            Field("Notes", notes, { notes = it }, singleLine = false)
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+@Composable
 internal fun SettlementDetails(
     record: Settlement,
     context: SettlementContext,
@@ -1797,27 +1924,15 @@ internal fun SettlementDetails(
         }
     }
     if (editDetails && onEditDetails != null) {
-        var title by rememberSaveable(record.id) { mutableStateOf(record.title) }
-        var notes by rememberSaveable(record.id) { mutableStateOf(record.notes) }
-        var category by rememberSaveable(record.id) { mutableStateOf(record.categoryId) }
-        var merchant by rememberSaveable(record.id) { mutableStateOf(record.merchant.orEmpty()) }
-        var date by rememberSaveable(record.id) { mutableStateOf(record.expenseDate) }
-        val close = { if (!busy) { clearError(); editDetails = false } }
-        Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
-            JvyFormDialogFrame("Edit record details", close, closeEnabled = !busy, footer = {
-                JvyButton({ onEditDetails(ClaimDetails(title, notes, category, merchant, date)) { editDetails = false } },
-                    Modifier.fillMaxWidth(), enabled = title.isNotBlank() && !busy) { Text("Save") }
-            }) {
-                Field("Name", title, { title = it })
-                if (record.kind == SettlementKind.REIMBURSEMENT) {
-                    Field("Vendor (optional)", merchant, { merchant = it })
-                    ClaimCategoryPicker(context.categories, category) { category = it }
-                    ClaimDate(date) { date = it }
-                }
-                Field("Notes", notes, { notes = it }, singleLine = false)
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        }
+        ClaimDetailsDialog(
+            record = record,
+            context = context,
+            busy = busy,
+            error = error,
+            clearError = clearError,
+            onDismiss = { editDetails = false },
+            onSave = onEditDetails,
+        )
     }
     val removing = record.balances.getOrNull(removeBalance)?.payments?.getOrNull(removePayment)
     if (removing != null && onRemovePayment != null) {

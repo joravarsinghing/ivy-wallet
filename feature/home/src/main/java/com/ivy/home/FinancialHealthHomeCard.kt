@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -29,12 +29,14 @@ internal fun SafetyNetHomeCard(
     open: () -> Unit,
 ) {
     val hidden = hideBalance || LocalFinancialVisibility.current.hidden
-    OutlinedCard(
+    Surface(
         onClick = open,
         modifier = Modifier.fillMaxWidth().padding(
             start = JvySpacing.PageGutter, end = JvySpacing.PageGutter, top = JvySpacing.Group,
         ),
         shape = JvyShapes.Card,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             Modifier.padding(JvySpacing.Group),

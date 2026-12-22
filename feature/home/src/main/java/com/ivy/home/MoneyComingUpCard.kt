@@ -29,17 +29,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
 import com.ivy.domain.usecase.cashflow.PlannedCashflowType
 import com.ivy.legacy.utils.formatDateOnly
+import com.ivy.design.system.FinancialVisibility
 import com.ivy.design.system.JvyFinanceColors
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyTypography
 import com.ivy.design.system.LocalFinancialVisibility
+import com.ivy.design.system.financialText
 import com.ivy.ui.money.formatDecimalMoney
 import java.math.BigDecimal
 
@@ -58,7 +57,7 @@ internal fun MoneyComingUpCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = JvySpacing.PageGutter)
-            .background(UI.colors.medium, JvyShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceVariant, JvyShapes.Card)
             .testTag("money_coming_up_card"),
     ) {
         Row(Modifier.padding(horizontal = JvySpacing.Group), verticalAlignment = Alignment.CenterVertically) {
@@ -83,7 +82,7 @@ internal fun MoneyComingUpCard(
                     Text(
                         text = "Next 30 days",
                         style = JvyTypography.Supporting,
-                        color = UI.colors.gray,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (state.status == MoneyComingUpStatus.CONTENT) {
@@ -150,10 +149,8 @@ internal fun MoneyComingUpCard(
                     Text(
                         modifier = Modifier.padding(horizontal = JvySpacing.Group),
                         text = "Events",
-                        style = UI.typo.c.style(
-                            color = UI.colors.gray,
-                            fontWeight = FontWeight.ExtraBold,
-                        ),
+                        style = JvyTypography.Supporting,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     state.events.forEach { event ->
                         EventRow(
@@ -186,7 +183,7 @@ private fun SummaryRow(
     amount: BigDecimal,
     currency: String,
     hideBalance: Boolean,
-    amountColor: androidx.compose.ui.graphics.Color = UI.colors.pureInverse,
+    amountColor: androidx.compose.ui.graphics.Color? = null,
 ) {
     Row(
         modifier = Modifier
@@ -198,13 +195,14 @@ private fun SummaryRow(
         Text(
             modifier = Modifier.weight(1f),
             text = label,
-            style = UI.typo.b2.style(fontWeight = FontWeight.Medium),
+            style = JvyTypography.Supporting,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         HiddenAwareAmount(
             amount = amount,
             currency = currency,
             hideBalance = hideBalance,
-            color = amountColor,
+            color = amountColor ?: MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -223,13 +221,15 @@ private fun EventRow(
     ) {
         Text(
             text = event.date.formatDateOnly(),
-            style = UI.typo.c.style(color = UI.colors.gray),
+            style = JvyTypography.Supporting,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.width(JvySpacing.Related))
         Text(
             modifier = Modifier.weight(1f),
             text = if (event.type == PlannedCashflowType.INCOME) "Income" else "Expense",
-            style = UI.typo.b2.style(fontWeight = FontWeight.Medium),
+            style = JvyTypography.Body,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         HiddenAwareAmount(
             amount = event.amount,
@@ -247,17 +247,11 @@ private fun HiddenAwareAmount(
     hideBalance: Boolean,
     color: androidx.compose.ui.graphics.Color,
 ) {
-    if (hideBalance) {
-        Text(
-            text = "••••",
-            style = UI.typo.b2.style(
-                color = color,
-                fontWeight = FontWeight.ExtraBold,
-            ),
-        )
-    } else {
-        Text(formatDecimalMoney(amount, currency), style = JvyTypography.AmountSmall, color = color)
-    }
+    Text(
+        text = if (hideBalance) FinancialVisibility.REDACTED else financialText(formatDecimalMoney(amount, currency)),
+        style = JvyTypography.AmountSmall,
+        color = color,
+    )
 }
 
 @Composable
@@ -265,9 +259,7 @@ private fun Message(text: String) {
     Text(
         modifier = Modifier.padding(horizontal = JvySpacing.Group),
         text = text,
-        style = UI.typo.b2.style(
-            color = UI.colors.gray,
-            fontWeight = FontWeight.Medium,
-        ),
+        style = JvyTypography.Supporting,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

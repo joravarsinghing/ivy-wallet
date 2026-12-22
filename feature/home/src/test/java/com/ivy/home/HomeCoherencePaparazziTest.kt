@@ -53,4 +53,29 @@ class HomeCoherencePaparazziTest(@TestParameter window: JvyPreviewWindow) : JvyA
             HomeUi(state().copy(dashboardOrder = normalizedHomeCardOrder(listOf("safe_to_spend"))), {})
         }
     }
+
+    @Test fun moneyOutlookCardsShareSurfaceAndFormat() = render {
+        val forecast = MoneyComingUpState(
+            status = MoneyComingUpStatus.CONTENT,
+            currentAvailable = BigDecimal("2000.00"),
+            upcomingIncome = BigDecimal("3000.00"),
+            upcomingExpenses = BigDecimal("1200.00"),
+            lowestProjectedAvailable = BigDecimal("800.00"),
+            safeToSpend = BigDecimal("800.00"),
+            events = persistentListOf(
+                MoneyComingUpEvent(LocalDate.of(2026, 10, 20),
+                    com.ivy.domain.usecase.cashflow.PlannedCashflowType.INCOME, BigDecimal("3000.00")),
+                MoneyComingUpEvent(LocalDate.of(2026, 10, 25),
+                    com.ivy.domain.usecase.cashflow.PlannedCashflowType.EXPENSE, BigDecimal("1200.00")),
+            ),
+            canEstimateSpendability = true,
+        )
+        IvyWalletPreview(if (window.amoled) Theme.AMOLED_DARK else if (window.dark) Theme.DARK else Theme.LIGHT) {
+            HomeUi(state().copy(
+                moneyComingUp = forecast,
+                dashboardOrder = listOf(HomeDashboardCardId.SAFE_TO_SPEND, HomeDashboardCardId.MONEY_COMING_UP),
+                visibleDashboardCards = setOf(HomeDashboardCardId.SAFE_TO_SPEND, HomeDashboardCardId.MONEY_COMING_UP),
+            ), {})
+        }
+    }
 }

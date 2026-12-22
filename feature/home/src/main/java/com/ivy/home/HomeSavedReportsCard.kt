@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvySpacing
 import androidx.compose.material3.MaterialTheme
 import com.ivy.design.system.JvyTypography
@@ -16,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ivy.data.db.entity.SavedAnalyticsEntity
-import com.ivy.design.l0_system.UI
 
 /** Home entry point; Reports remains the single owner of report behavior. */
 @Composable
@@ -29,7 +29,7 @@ fun HomeSavedReportsCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = JvySpacing.PageGutter)
-            .background(UI.colors.medium, UI.shapes.r3)
+            .background(MaterialTheme.colorScheme.surfaceVariant, JvyShapes.Card)
             .clickable(onClick = onOpenReports)
             .padding(horizontal = JvySpacing.PageGutter, vertical = 18.dp),
     ) {
@@ -41,14 +41,14 @@ fun HomeSavedReportsCard(
             )
             Text(
                 text = "Open reports",
-                style = MaterialTheme.typography.labelLarge, color = UI.colors.primary,
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
             )
         }
         Spacer(Modifier.height(8.dp))
         reports.take(3).forEach { report ->
             Text(
                 text = report.name,
-                style = JvyTypography.Supporting, color = UI.colors.pureInverse,
+                style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(3.dp))
         }

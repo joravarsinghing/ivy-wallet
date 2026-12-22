@@ -22,8 +22,18 @@
 Verification: `:feature:main:testDebugUnitTest` (including detail-edit preservation and
 unified edit-form preview tests), design/navigation contract tests and
 `:app:compileReleaseKotlin` passed. Candidate renders refreshed under
-`feature/main/build/reports/paparazzi/debug/index.html`; no golden promoted and no APK
-built.
+`feature/main/build/reports/paparazzi/debug/index.html`; no golden promoted. No APK
+was built during that pass.
+
+Official numbered release build completed on explicit owner request for **0.9.4 / 256**:
+`artifacts/apk/Jvy_wallet_v0.9.4.apk`, package `com.ivy.wallet`, APK Signature Scheme
+v2 verified with the existing private release certificate
+(`bff19f0b61d05892d8fc01ba40eaf20623f441ab1ee92a9387e803e42ab99b53`).
+SHA-256: `D1432ED07CF2312E21083D682111D9B914C77BBEA6031178EF2BBE26E6AA3855`.
+Manifest: `artifacts/apk/Jvy_wallet_v0.9.4.json`. Includes repeat day bubbles, compact
+selection bar, Home card uniformity, list/detail action parity, unified claim editor,
+post-creation tag editing and Iconoir icons. This is a signed QA candidate, not
+hardware-certified.
 
 ## 2026-12-22 repeat days, UI/UX pass and guardrails
 

@@ -104,7 +104,7 @@ class ClaimBatchTest {
         val start = LocalDate.of(2026, 12, 1)
         val end = LocalDate.of(2026, 12, 31)
         assertEquals(31, repeatDates(start, end, RepeatFrequency.DAILY).size)
-        val weekdays = repeatDates(start, end, RepeatFrequency.WEEKDAYS)
+        val weekdays = repeatDates(start, end, RepeatFrequency.SELECTED_DAYS, selectedDays = WEEKDAY_PRESET)
         assertEquals(23, weekdays.size)
         assertTrue(weekdays.none { it.dayOfWeek.value >= 6 })
         assertEquals(
@@ -132,12 +132,20 @@ class ClaimBatchTest {
     @Test
     fun repeatSkipsTheOriginalClaimDateAndStillCountsTheCapAfterSkipping() {
         val start = LocalDate.of(2026, 12, 1)
-        val daily = repeatDates(start, LocalDate.of(2026, 12, 31), RepeatFrequency.DAILY, excludeDate = start)
+        val end = LocalDate.of(2026, 12, 31)
+        val daily = repeatDates(start, end, RepeatFrequency.DAILY, excludeDate = start)
         assertEquals(30, daily.size)
         assertEquals(LocalDate.of(2026, 12, 2), daily.first())
-        val weekdays = repeatDates(start, LocalDate.of(2026, 12, 31), RepeatFrequency.WEEKDAYS, excludeDate = start)
+        val weekdays = repeatDates(start, end, RepeatFrequency.SELECTED_DAYS,
+            excludeDate = start, selectedDays = WEEKDAY_PRESET)
         assertEquals(22, weekdays.size)
         assertTrue(start !in weekdays)
+        val selected = repeatDates(start, end, RepeatFrequency.SELECTED_DAYS, selectedDays = WEEKEND_PRESET)
+        assertTrue(selected.all { it.dayOfWeek in WEEKEND_PRESET })
+        assertEquals(8, selected.size)
+        val custom = repeatDates(start, end, RepeatFrequency.SELECTED_DAYS,
+            selectedDays = setOf(java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.WEDNESDAY, java.time.DayOfWeek.FRIDAY))
+        assertEquals(listOf(2, 4, 7, 9, 11, 14, 16, 18, 21, 23, 25, 28, 30).map { LocalDate.of(2026, 12, it) }, custom)
 
         val monthly = repeatDates(
             LocalDate.of(2027, 1, 31), LocalDate.of(2027, 4, 30),
@@ -187,7 +195,7 @@ class ClaimBatchTest {
 
         // 2026-12-05 and 2026-12-06 are a Saturday and Sunday.
         val weekend = repeatPlan(source, LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 6),
-            RepeatFrequency.WEEKDAYS, emptyList())
+            RepeatFrequency.SELECTED_DAYS, emptyList(), selectedDays = WEEKDAY_PRESET)
         assertFalse(weekend.isValid)
         assertTrue(weekend.dates.isEmpty())
 
@@ -200,6 +208,11 @@ class ClaimBatchTest {
             RepeatFrequency.DAILY, emptyList())
         assertTrue(limit.isValid)
         assertEquals(365, limit.dates.size)
+
+        val noDays = repeatPlan(source, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31),
+            RepeatFrequency.SELECTED_DAYS, emptyList(), selectedDays = emptySet())
+        assertFalse(noDays.isValid)
+        assertTrue(noDays.error?.contains("at least one day") == true)
     }
 
     @Test

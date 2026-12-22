@@ -2,18 +2,30 @@ package com.ivy.main.settlements
 
 import com.ivy.data.settlements.Settlement
 import com.ivy.data.settlements.SettlementKind
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
 
 internal enum class RepeatFrequency(val label: String) {
     DAILY("Every day"),
-    WEEKDAYS("Weekdays"),
+    SELECTED_DAYS("Selected days"),
     WEEKLY("Weekly"),
     MONTHLY("Monthly"),
 }
 
 internal const val MAX_REPEAT_CLAIMS = 366
+
+internal val DEFAULT_SELECTED_DAYS: Set<DayOfWeek> = linkedSetOf(
+    DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY,
+    DayOfWeek.FRIDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY,
+)
+
+internal val WEEKDAY_PRESET: Set<DayOfWeek> = linkedSetOf(
+    DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY,
+)
+
+internal val WEEKEND_PRESET: Set<DayOfWeek> = linkedSetOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 
 internal data class RepeatPlan(
     val dates: List<LocalDate>,
@@ -30,6 +42,7 @@ internal fun repeatDates(
     frequency: RepeatFrequency,
     cap: Int = MAX_REPEAT_CLAIMS + 1,
     excludeDate: LocalDate? = null,
+    selectedDays: Set<DayOfWeek> = DEFAULT_SELECTED_DAYS,
 ): List<LocalDate> {
     require(cap > 0)
     if (end.isBefore(start)) return emptyList()
@@ -38,13 +51,12 @@ internal fun repeatDates(
     while (!current.isAfter(end) && result.size < cap) {
         val matched = when (frequency) {
             RepeatFrequency.DAILY -> true
-            RepeatFrequency.WEEKDAYS -> current.dayOfWeek != java.time.DayOfWeek.SATURDAY &&
-                current.dayOfWeek != java.time.DayOfWeek.SUNDAY
+            RepeatFrequency.SELECTED_DAYS -> current.dayOfWeek in selectedDays
             RepeatFrequency.WEEKLY, RepeatFrequency.MONTHLY -> true
         }
         if (matched && current != excludeDate) result += current
         current = when (frequency) {
-            RepeatFrequency.DAILY, RepeatFrequency.WEEKDAYS -> current.plusDays(1)
+            RepeatFrequency.DAILY, RepeatFrequency.SELECTED_DAYS -> current.plusDays(1)
             RepeatFrequency.WEEKLY -> current.plusWeeks(1)
             RepeatFrequency.MONTHLY -> {
                 val next = YearMonth.from(current).plusMonths(1)
@@ -62,17 +74,21 @@ internal fun repeatPlan(
     frequency: RepeatFrequency,
     existing: List<SettlementEntry>,
     excludeDate: LocalDate? = null,
+    selectedDays: Set<DayOfWeek> = DEFAULT_SELECTED_DAYS,
 ): RepeatPlan {
     if (end.isBefore(start)) {
         return RepeatPlan(emptyList(), emptyList(), "End date must be on or after the start date.")
     }
-    val generated = repeatDates(start, end, frequency, excludeDate = excludeDate)
+    if (frequency == RepeatFrequency.SELECTED_DAYS && selectedDays.isEmpty()) {
+        return RepeatPlan(emptyList(), emptyList(), "Choose at least one day of the week.")
+    }
+    val generated = repeatDates(start, end, frequency, excludeDate = excludeDate, selectedDays = selectedDays)
     if (generated.size > MAX_REPEAT_CLAIMS) {
         return RepeatPlan(emptyList(), emptyList(), "Choose a range with $MAX_REPEAT_CLAIMS matching dates or fewer.")
     }
     if (generated.isEmpty()) {
         val matchedOnlyExcludedDate = excludeDate != null &&
-            !repeatDates(start, end, frequency, cap = 1).isEmpty()
+            !repeatDates(start, end, frequency, cap = 1, selectedDays = selectedDays).isEmpty()
         return RepeatPlan(
             emptyList(),
             emptyList(),

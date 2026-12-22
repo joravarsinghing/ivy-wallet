@@ -1,5 +1,6 @@
 package com.ivy.main.settlements
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -31,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -43,10 +47,13 @@ import com.ivy.design.system.JvyReorderFrame
 import com.ivy.design.system.JvyReorderRow
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyTextButton
 import com.ivy.design.system.JvyTypography
 import com.ivy.ui.time.JvyDateField
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
@@ -101,6 +108,30 @@ internal fun ClaimTagChips(
     }
 }
 
+@Composable
+private fun DayBubble(day: DayOfWeek, selected: Boolean, onToggle: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        selected = selected,
+        onClick = onToggle,
+        modifier = Modifier.size(JvySpacing.TouchTarget).semantics {
+            contentDescription = day.getDisplayName(TextStyle.FULL, Locale.getDefault())
+        },
+        shape = CircleShape,
+        color = if (selected) colors.primary else colors.surface,
+        contentColor = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+        border = if (selected) null else BorderStroke(1.dp, colors.outline),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                day.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(3),
+                style = JvyTypography.Label,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RepeatClaimDialog(
@@ -114,18 +145,33 @@ internal fun RepeatClaimDialog(
     onConfirm: (List<LocalDate>) -> Unit,
 ) {
     val initialEnd = initialDate.withDayOfMonth(initialDate.lengthOfMonth())
-    var frequencyName by rememberSaveable(source.id) { mutableStateOf(RepeatFrequency.DAILY.name) }
+    var frequencyName by rememberSaveable(source.id) { mutableStateOf(RepeatFrequency.SELECTED_DAYS.name) }
     var startText by rememberSaveable(source.id) { mutableStateOf(initialDate.toString()) }
     var endText by rememberSaveable(source.id) { mutableStateOf(initialEnd.toString()) }
+    var selectedDayNames by rememberSaveable(source.id) {
+        mutableStateOf(ArrayList(DEFAULT_SELECTED_DAYS.map { it.name }))
+    }
     val frequency = RepeatFrequency.valueOf(frequencyName)
+    val selectedDays = selectedDayNames.mapNotNull { name ->
+        runCatching { DayOfWeek.valueOf(name) }.getOrNull()
+    }.toSet()
     val start = runCatching { LocalDate.parse(startText) }.getOrNull()
     val end = runCatching { LocalDate.parse(endText) }.getOrNull()
-    val plan = remember(start, end, frequency, source, existing, initialDate) {
+    val plan = remember(start, end, frequency, source, existing, initialDate, selectedDays) {
         if (start == null || end == null) {
             RepeatPlan(emptyList(), emptyList(), "Choose a start and end date.")
         } else {
-            repeatPlan(source, start, end, frequency, existing, excludeDate = initialDate)
+            repeatPlan(source, start, end, frequency, existing, excludeDate = initialDate, selectedDays = selectedDays)
         }
+    }
+    fun setPreset(days: Set<DayOfWeek>) {
+        selectedDayNames = ArrayList(days.map { it.name })
+        frequencyName = RepeatFrequency.SELECTED_DAYS.name
+    }
+    fun toggleDay(day: DayOfWeek) {
+        val next = if (day in selectedDays) selectedDays - day else selectedDays + day
+        selectedDayNames = ArrayList(next.map { it.name })
+        frequencyName = RepeatFrequency.SELECTED_DAYS.name
     }
     val close = { if (!busy) onDismiss() }
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
@@ -161,13 +207,37 @@ internal fun RepeatClaimDialog(
                 horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
                 verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
             ) {
-                RepeatFrequency.entries.forEach { option ->
+                listOf(
+                    RepeatFrequency.SELECTED_DAYS,
+                    RepeatFrequency.WEEKLY,
+                    RepeatFrequency.MONTHLY,
+                ).forEach { option ->
                     FilterChip(
                         selected = frequency == option,
                         onClick = { frequencyName = option.name },
                         label = { Text(option.label) },
                         modifier = Modifier.heightIn(min = JvySpacing.TouchTarget),
                     )
+                }
+            }
+            if (frequency == RepeatFrequency.SELECTED_DAYS) {
+                Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                    Text("Days", style = JvyTypography.Supporting,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                        verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                    ) {
+                        DayOfWeek.entries.forEach { day ->
+                            DayBubble(day = day, selected = day in selectedDays) { toggleDay(day) }
+                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
+                        JvyTextButton({ setPreset(DEFAULT_SELECTED_DAYS) }) { Text("Every day") }
+                        JvyTextButton({ setPreset(WEEKDAY_PRESET) }) { Text("Weekdays") }
+                        JvyTextButton({ setPreset(WEEKEND_PRESET) }) { Text("Weekends") }
+                    }
                 }
             }
             JvyDateField("Start date", start, { date -> date?.let { startText = it.toString() } })
@@ -204,7 +274,7 @@ internal fun RepeatClaimDialog(
                 }
             }
             Text(
-                "Monthly repeats use this day, or the month’s last day when it is shorter. Up to $MAX_REPEAT_CLAIMS claims can be added at once. Attachments are not copied.",
+                "Selected-day repeats use only the highlighted days. Monthly repeats use this day, or the month’s last day when it is shorter. Up to $MAX_REPEAT_CLAIMS claims can be added at once. Attachments are not copied.",
                 style = JvyTypography.Supporting,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

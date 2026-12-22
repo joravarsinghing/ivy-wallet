@@ -1,5 +1,36 @@
 # Public release readiness — execution ledger
 
+## 2026-12-22 repeat days, UI/UX pass and guardrails
+
+- Repeat claims now use selectable day-of-week bubbles with Every day / Weekdays /
+  Weekends shortcuts, custom day sets, an empty-selection error, and the original
+  claim date still skipped. Day rules live in the pure repeat helper and tests.
+- Reimbursement list overflow now matches the detail menu: Edit details, Edit claim
+  when structurally editable, Duplicate, Repeat, Select, Delete. Editing from the
+  list returns to the list.
+- The contextual selection bar is no longer a nested stack of outlined pills:
+  selection count / Select all / Close sit in a compact header row, with compact
+  Export, Tags and Delete text actions beneath; large text stacks cleanly without
+  breaking words. A candidate render covers Phone, SmallPhone, Fold, DeX, landscape,
+  AMOLED and large-text windows.
+- Home dashboard cards share `surfaceVariant`, `JvyShapes.Card`, Jvy typography and
+  `financialText(formatDecimalMoney(...))`. Safe to spend, Money coming up, Recent
+  activity, Saved reports and Safety net were migrated; existing trend, spending,
+  account and period-summary cards already matched. A dedicated Home render compares
+  Safe to spend and Money coming up together.
+- Impeccable native Android audit applied. `impeccable detect` scanned the web CSS
+  only and reported the project-mandated Open Sans stack as its sole anti-pattern;
+  Compose surfaces were reviewed with the native checklist and previews instead.
+- Guardrails added to `AGENTS.md`, `docs/design/JVY-DESIGN-LANGUAGE.md`, and a new
+  `DesignUsageContractTest` case that rejects legacy UI colors/type/shape in Home
+  dashboard cards and requires the shared surface. Standalone customer-journey promo
+  cards and unused legacy card components remain outside the dashboard rule.
+
+Verification: `:feature:main:testDebugUnitTest`, `:feature:home:testDebugUnitTest`,
+design/navigation contract tests and `:app:compileReleaseKotlin` passed. No APK was
+built in this pass. Physical-device TalkBack/IME/large-text and owner visual approval
+remain open.
+
 ## 2026-12-21 reimbursement workflow pass
 
 Implemented the approved reimbursement workflow scope without changing the wallet

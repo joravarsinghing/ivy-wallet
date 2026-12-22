@@ -30,4 +30,28 @@ class DesignUsageContractTest {
         }
         assertTrue(violations.joinToString("\n"), violations.isEmpty())
     }
+
+    @Test fun `home dashboard cards share Material surface and Jvy typography`() {
+        val root = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
+            .first { File(it, "settings.gradle.kts").isFile && File(it, "feature").isDirectory }
+        val home = File(root, "feature/home/src/main/java/com/ivy/home")
+        val cards = listOf(
+            "MoneyComingUpCard.kt", "SafeToSpendCard.kt", "HomeCompactActivity.kt",
+            "HomeSavedReportsCard.kt", "FinancialHealthHomeCard.kt", "HomeTrendCard.kt",
+            "HomeSpendingBreakdown.kt", "HomeAccountSummary.kt", "HomeTimelineControls.kt",
+        )
+        val violations = mutableListOf<String>()
+        cards.forEach { name ->
+            val file = File(home, name)
+            assertTrue("Missing Home card $name", file.isFile)
+            val text = file.readText()
+            if (Regex("""\bUI\.(?:colors|typo|shapes)\.""").containsMatchIn(text)) {
+                violations += "$name uses legacy UI colors/type/shapes"
+            }
+            if (!text.contains("surfaceVariant")) {
+                violations += "$name must use the shared surfaceVariant card surface"
+            }
+        }
+        assertTrue(violations.joinToString("\n"), violations.isEmpty())
+    }
 }

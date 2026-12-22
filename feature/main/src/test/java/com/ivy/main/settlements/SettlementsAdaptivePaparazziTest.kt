@@ -128,6 +128,36 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
         )
     }
 
+    @Test fun compactClaimSelectionBar() = render {
+        val registry = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(
+                    requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?,
+                ) = Unit
+            }
+        }
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides registry) {
+            Box(Modifier.padding(JvySpacing.PageGutter)) {
+                ClaimSelectionBar(
+                    selectedRecords = listOf(claim),
+                    visibleIds = listOf(claim.id, bill.id),
+                    matchingIds = listOf(claim.id, bill.id),
+                    allSelected = false,
+                    tags = context.tags,
+                    error = null,
+                    busy = false,
+                    showSettled = false,
+                    onToggleAll = {},
+                    onClose = {},
+                    onExport = { _, _, _ -> },
+                    onBulkTags = { _, _, _, _ -> },
+                    onBulkDelete = { _, _ -> },
+                    onClearError = {},
+                )
+            }
+        }
+    }
+
     @Test fun attachmentTilesForImagePdfAndFallback() = render {
         Box(Modifier.padding(JvySpacing.PageGutter)) {
             Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {

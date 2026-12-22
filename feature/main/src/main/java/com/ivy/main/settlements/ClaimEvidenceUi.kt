@@ -309,6 +309,7 @@ internal fun ClaimExportActions(
     selectedClaimIds: List<String> = emptyList(),
     initialScope: ClaimExportScope = ClaimExportScope.ALL_MATCHING,
     exportLabel: String = "Export reimbursements",
+    asTextButton: Boolean = false,
     content: @Composable (exportButton: @Composable () -> Unit) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -330,18 +331,31 @@ internal fun ClaimExportActions(
     }
     val hasScope = claimIds.isNotEmpty() || selectedClaimIds.isNotEmpty()
     content {
-        JvyOutlinedIconButton(
-            onClick = {
-                scope = if (initialScope == ClaimExportScope.SELECTED && selectedClaimIds.isNotEmpty()) {
-                    ClaimExportScope.SELECTED
-                } else {
-                    ClaimExportScope.ALL_MATCHING
-                }
-                open = true
-            },
-            modifier = Modifier.semantics { contentDescription = exportLabel },
-            enabled = hasScope,
-        ) { JvyExportIcon() }
+        val openExport = {
+            scope = if (initialScope == ClaimExportScope.SELECTED && selectedClaimIds.isNotEmpty()) {
+                ClaimExportScope.SELECTED
+            } else {
+                ClaimExportScope.ALL_MATCHING
+            }
+            open = true
+        }
+        if (asTextButton) {
+            JvyTextButton(
+                onClick = openExport,
+                modifier = Modifier.semantics { contentDescription = exportLabel },
+                enabled = hasScope,
+            ) {
+                JvyExportIcon(Modifier.size(18.dp))
+                Spacer(Modifier.width(JvySpacing.Tight))
+                Text("Export")
+            }
+        } else {
+            JvyOutlinedIconButton(
+                onClick = openExport,
+                modifier = Modifier.semantics { contentDescription = exportLabel },
+                enabled = hasScope,
+            ) { JvyExportIcon() }
+        }
     }
     if (open) {
         val close = { open = false }

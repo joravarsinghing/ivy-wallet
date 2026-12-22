@@ -977,7 +977,7 @@ private enum class BulkTagAction { ADD, REMOVE }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ClaimSelectionBar(
+internal fun ClaimSelectionBar(
     modifier: Modifier = Modifier,
     selectedRecords: List<Settlement>,
     visibleIds: List<String>,
@@ -998,24 +998,62 @@ private fun ClaimSelectionBar(
     var tagAction by remember { mutableStateOf<BulkTagAction?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val removable = tags.filter { tag -> selectedRecords.any { tag.id.toString() in it.tagIds } }
-    Surface(modifier = modifier.fillMaxWidth().testTag("claim_selection_bar"),
-        shape = JvyShapes.Card, color = MaterialTheme.colorScheme.surfaceVariant) {
-        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                Text("${selectedRecords.size} selected", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                IconButton(onClick = onClose, enabled = !busy) { Icon(Icons.Outlined.Close, "Exit selection") }
+    Surface(
+        modifier = modifier.fillMaxWidth().testTag("claim_selection_bar"),
+        shape = JvyShapes.Card,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            val countLabel: @Composable (Modifier) -> Unit = { textModifier ->
+                Text(
+                    "${selectedRecords.size} selected",
+                    textModifier,
+                    style = MaterialTheme.typography.titleSmall,
+                )
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
-                verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
-            ) {
-                JvyOutlinedButton(
+            val selectAllAction: @Composable () -> Unit = {
+                JvyTextButton(
                     onToggleAll,
                     modifier = Modifier.testTag("claim_selection_all"),
                     enabled = !busy && visibleIds.isNotEmpty(),
-                ) {
-                    Text(if (allSelected) "Clear all" else "Select all")
+                ) { Text(if (allSelected) "Clear all" else "Select all") }
+            }
+            val closeAction: @Composable () -> Unit = {
+                IconButton(onClick = onClose, enabled = !busy) {
+                    Icon(Icons.Outlined.Close, "Exit selection")
                 }
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (LocalDensity.current.fontScale > 1.3f || maxWidth < 300.dp) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(start = JvySpacing.Related, end = JvySpacing.Tight),
+                    ) {
+                        countLabel(Modifier.padding(top = JvySpacing.Related, end = JvySpacing.Related))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            selectAllAction()
+                            closeAction()
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = JvySpacing.Related),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        countLabel(Modifier.weight(1f))
+                        selectAllAction()
+                        closeAction()
+                    }
+                }
+            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Related),
+                horizontalArrangement = Arrangement.spacedBy(JvySpacing.Tight),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
                 if (onExport != null) {
                     val selectedIds = selectedRecords.map { it.id }
                     ClaimExportActions(
@@ -1025,13 +1063,16 @@ private fun ClaimSelectionBar(
                         selectedClaimIds = selectedIds,
                         initialScope = ClaimExportScope.SELECTED,
                         exportLabel = "Export selected claims",
+                        asTextButton = true,
                     ) { button -> button() }
                 }
                 if (onBulkTags != null) {
                     Box {
-                        JvyOutlinedButton({ tagMenu = true }, Modifier.testTag("claim_selection_tags"), enabled = !busy) {
-                            Text("Tags")
-                        }
+                        JvyTextButton(
+                            { tagMenu = true },
+                            modifier = Modifier.testTag("claim_selection_tags"),
+                            enabled = !busy,
+                        ) { Text("Tags") }
                         DropdownMenu(tagMenu, { tagMenu = false }) {
                             DropdownMenuItem(
                                 text = { Text("Add tag…") },
@@ -1047,12 +1088,11 @@ private fun ClaimSelectionBar(
                     }
                 }
                 if (onBulkDelete != null) {
-                    JvyOutlinedButton(
+                    JvyTextButton(
                         onClick = { onClearError?.invoke(); confirmDelete = true },
                         modifier = Modifier.testTag("claim_selection_delete"),
                         enabled = !busy && selectedRecords.isNotEmpty(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) { Text("Delete") }
+                    ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                 }
             }
         }

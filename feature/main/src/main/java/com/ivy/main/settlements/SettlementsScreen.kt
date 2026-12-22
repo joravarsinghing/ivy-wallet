@@ -126,8 +126,11 @@ fun SettlementsScreen(route: SettlementsScreen) {
     LaunchedEffect(route) { vm.load(route.purchaseId) }
 
     val workspace = route.workspace
-    val original = selected?.takeIf { editingStructure && it.canEditStructure() }
-    val kind = original?.kind ?: create?.let(SettlementKind::valueOf) ?: duplicateSource?.kind
+    val editingRecord = selected?.takeIf {
+        editingStructure && (it.kind == SettlementKind.REIMBURSEMENT || it.canEditStructure())
+    }
+    val original = editingRecord?.takeIf { it.canEditStructure() }
+    val kind = editingRecord?.kind ?: create?.let(SettlementKind::valueOf) ?: duplicateSource?.kind
     val duplicateAttachmentCount by produceState(0, duplicateSource?.id, vm.receiptRevision) {
         value = duplicateSource?.let { vm.countReceipts(it.id) } ?: 0
     }
@@ -138,7 +141,7 @@ fun SettlementsScreen(route: SettlementsScreen) {
     }
     JvySubsectionScaffold(
         title = when {
-            original != null -> if (kind == SettlementKind.SHARED_BILL) "Edit split" else "Edit reimbursement"
+            editingRecord != null -> if (kind == SettlementKind.SHARED_BILL) "Edit split" else "Edit claim"
             duplicateSource != null && create == null -> "Duplicate claim"
             kind != null -> if (kind == SettlementKind.SHARED_BILL) "Split a bill" else "New claim"
             selected != null -> selected.title
@@ -222,13 +225,16 @@ fun SettlementsScreen(route: SettlementsScreen) {
                 }
             }
             kind != null -> {
-                val template = duplicateSource.takeIf { create == null && original == null }
+                val template = duplicateSource.takeIf { create == null && editingRecord == null }
                 SettlementForm(
                     kind = kind,
                     context = context.copy(
-                        purchase = context.purchase.takeIf { original == null && template == null && linkPurchase },
-                        purchaseTags = (if (linkPurchase && template == null) context.purchaseTags else emptySet()) +
-                            listOfNotNull(tag),
+                        purchase = context.purchase.takeIf {
+                            editingRecord == null && template == null && linkPurchase
+                        },
+                        purchaseTags = (if (linkPurchase && template == null && editingRecord == null) {
+                            context.purchaseTags
+                        } else emptySet()) + listOfNotNull(tag),
                     ),
                     people = records.orEmpty().flatMap { record ->
                         listOfNotNull(record.payer) + record.balances.flatMap { listOfNotNull(it.from, it.to) }
@@ -236,7 +242,7 @@ fun SettlementsScreen(route: SettlementsScreen) {
                     busy = vm.busy,
                     error = vm.error,
                     search = vm::search,
-                    editing = original,
+                    editing = editingRecord,
                     savedPayers = records.orEmpty().mapNotNull { it.reimbursementPayer }
                         .distinctBy { it.lowercase() }.sortedBy { it.lowercase() },
                     template = template,
@@ -253,12 +259,26 @@ fun SettlementsScreen(route: SettlementsScreen) {
                         }
                     } else null,
                     onSave = { record ->
-                        if (original != null) vm.editStructure(original, record) {
+                        val finishEdit = {
                             editingStructure = false
                             if (editFromList) {
                                 editFromList = false
                                 selectedId = null
                             }
+                        }
+                        if (original != null) vm.editStructure(original, record) { finishEdit() }
+                        else if (editingRecord != null) {
+                            vm.editDetails(
+                                editingRecord,
+                                ClaimDetails(
+                                    title = record.title,
+                                    notes = record.notes,
+                                    categoryId = record.categoryId,
+                                    merchant = record.merchant.orEmpty(),
+                                    date = record.expenseDate,
+                                    tagIds = record.tagIds,
+                                ),
+                            ) { finishEdit() }
                         }
                         else vm.save(record) {
                             selectedId = record.id
@@ -314,14 +334,11 @@ fun SettlementsScreen(route: SettlementsScreen) {
                         claimInfoRevision = vm.receiptRevision,
                         onDuplicate = { record -> vm.clearError(); duplicateId = record.id },
                         onRepeat = { record -> vm.clearError(); repeatId = record.id },
-                        onEditDetails = vm::editDetails,
                         onEditStructure = { record ->
-                            if (record.canEditStructure()) {
-                                vm.clearError()
-                                selectedId = record.id
-                                editFromList = true
-                                editingStructure = true
-                            }
+                            vm.clearError()
+                            selectedId = record.id
+                            editFromList = true
+                            editingStructure = true
                         },
                         onDelete = { record, done -> vm.delete(record, done) },
                         onBulkDelete = vm::deleteMany,
@@ -387,7 +404,6 @@ internal fun SettlementList(
     countReceipts: (suspend (String) -> Int)? = null,
     onDuplicate: ((Settlement) -> Unit)? = null,
     onRepeat: ((Settlement) -> Unit)? = null,
-    onEditDetails: ((Settlement, ClaimDetails, () -> Unit) -> Unit)? = null,
     onEditStructure: ((Settlement) -> Unit)? = null,
     onDelete: ((Settlement, () -> Unit) -> Unit)? = null,
     onBulkDelete: ((List<Settlement>, () -> Unit) -> Unit)? = null,
@@ -421,7 +437,6 @@ internal fun SettlementList(
     var activeViewId by rememberSaveable { mutableStateOf<String?>(null) }
     var saveViewOpen by remember { mutableStateOf(false) }
     var deleteViewId by rememberSaveable { mutableStateOf<String?>(null) }
-    var editingDetailsId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val group = SettlementGroup.valueOf(groupName).let { if (!claim && it == SettlementGroup.PAYER) SettlementGroup.NONE else it }
@@ -826,19 +841,14 @@ internal fun SettlementList(
                                 { toggleSelection(record.id) }
                             } else null,
                             actions = if (claim && !selectionMode && (
-                                    onEditDetails != null || onEditStructure != null || onDelete != null ||
+                                    onEditStructure != null || onDelete != null ||
                                         onDuplicate != null || onRepeat != null
                                     )
                             ) {
                                 {
                                     SettlementRowMenu(
                                         record = record,
-                                        onEditDetails = if (onEditDetails != null) {
-                                            { editingDetailsId = record.id }
-                                        } else null,
-                                        onEditStructure = onEditStructure?.let { edit ->
-                                            if (record.canEditStructure()) { { edit(record) } } else null
-                                        },
+                                        onEditStructure = onEditStructure?.let { edit -> { edit(record) } },
                                         onDuplicate = onDuplicate,
                                         onRepeat = onRepeat,
                                         onSelect = { enterSelection(record.id) },
@@ -911,18 +921,6 @@ internal fun SettlementList(
                 }) { Text("Delete") }
             },
             dismissButton = { TextButton({ deleteViewId = null }, enabled = !busy) { Text("Cancel") } },
-        )
-    }
-    val editingRecord = editingDetailsId?.let { id -> records.firstOrNull { it.id == id } }
-    if (editingRecord != null && onEditDetails != null) {
-        ClaimDetailsDialog(
-            record = editingRecord,
-            context = context,
-            busy = busy,
-            error = exportError,
-            clearError = { clearError?.invoke() },
-            onDismiss = { editingDetailsId = null },
-            onSave = { details, done -> onEditDetails(editingRecord, details, done) },
         )
     }
     val deletingRecord = deletingId?.let { id -> records.firstOrNull { it.id == id } }
@@ -1020,7 +1018,7 @@ internal fun ClaimSelectionBar(
             }
             val closeAction: @Composable () -> Unit = {
                 IconButton(onClick = onClose, enabled = !busy) {
-                    Icon(Icons.Outlined.Close, "Exit selection")
+                    Icon(JvyIcons.Close, "Exit selection")
                 }
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -1072,7 +1070,11 @@ internal fun ClaimSelectionBar(
                             { tagMenu = true },
                             modifier = Modifier.testTag("claim_selection_tags"),
                             enabled = !busy,
-                        ) { Text("Tags") }
+                        ) {
+                            Icon(JvyIcons.Tag, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(JvySpacing.Tight))
+                            Text("Tags")
+                        }
                         DropdownMenu(tagMenu, { tagMenu = false }) {
                             DropdownMenuItem(
                                 text = { Text("Add tag…") },
@@ -1092,7 +1094,12 @@ internal fun ClaimSelectionBar(
                         onClick = { onClearError?.invoke(); confirmDelete = true },
                         modifier = Modifier.testTag("claim_selection_delete"),
                         enabled = !busy && selectedRecords.isNotEmpty(),
-                    ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                    ) {
+                        Icon(JvyIcons.Trash, null, modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(JvySpacing.Tight))
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }
@@ -1159,7 +1166,6 @@ internal fun ClaimSelectionBar(
 @Composable
 private fun SettlementRowMenu(
     record: Settlement,
-    onEditDetails: (() -> Unit)?,
     onEditStructure: (() -> Unit)?,
     onDuplicate: ((Settlement) -> Unit)?,
     onRepeat: ((Settlement) -> Unit)?,
@@ -1171,29 +1177,49 @@ private fun SettlementRowMenu(
         IconButton(
             onClick = { open = true },
             modifier = Modifier.semantics { contentDescription = "Claim actions for ${record.title}" },
-        ) { Icon(Icons.Outlined.MoreVert, null) }
+        ) { Icon(JvyIcons.MoreVert, null) }
         DropdownMenu(open, { open = false }) {
-            if (onEditDetails != null) {
-                DropdownMenuItem({ Text("Edit claim details") }, { open = false; onEditDetails() })
-            }
             if (onEditStructure != null) {
-                DropdownMenuItem({ Text("Edit claim") }, { open = false; onEditStructure() })
+                DropdownMenuItem(
+                    text = { Text("Edit claim") },
+                    onClick = { open = false; onEditStructure() },
+                    leadingIcon = { Icon(JvyIcons.EditPencil, null, modifier = Modifier.size(20.dp)) },
+                )
             }
             if (onDuplicate != null) {
-                DropdownMenuItem({ Text("Duplicate claim") }, { open = false; onDuplicate(record) })
+                DropdownMenuItem(
+                    text = { Text("Duplicate claim") },
+                    onClick = { open = false; onDuplicate(record) },
+                    leadingIcon = { Icon(JvyIcons.Copy, null, modifier = Modifier.size(20.dp)) },
+                )
             }
             if (onRepeat != null) {
-                DropdownMenuItem({ Text("Repeat claim…") }, { open = false; onRepeat(record) })
+                DropdownMenuItem(
+                    text = { Text("Repeat claim…") },
+                    onClick = { open = false; onRepeat(record) },
+                    leadingIcon = { Icon(JvyIcons.Repeat, null, modifier = Modifier.size(20.dp)) },
+                )
             }
-            DropdownMenuItem({ Text("Select") }, { open = false; onSelect() })
+            DropdownMenuItem(
+                text = { Text("Select") },
+                onClick = { open = false; onSelect() },
+                leadingIcon = { Icon(JvyIcons.Check, null, modifier = Modifier.size(20.dp)) },
+            )
             if (onDelete != null) {
-                DropdownMenuItem({
-                    Text(
-                        stringResource(if (record.settled && record.kind == SettlementKind.REIMBURSEMENT)
-                            R.string.claim_delete_completed_action else R.string.claim_delete_record_action),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }, { open = false; onDelete() })
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(if (record.settled && record.kind == SettlementKind.REIMBURSEMENT)
+                                R.string.claim_delete_completed_action else R.string.claim_delete_record_action),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    },
+                    onClick = { open = false; onDelete() },
+                    leadingIcon = {
+                        Icon(JvyIcons.Trash, null, modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.error)
+                    },
+                )
             }
         }
     }
@@ -1375,6 +1401,7 @@ internal fun SettlementForm(
     var linkedId by rememberSaveable { mutableStateOf(if (template == null) purchase?.id else null) }
     var linkedAmount by rememberSaveable { mutableStateOf(if (template == null) purchase?.amount else null) }
     val claim = kind == SettlementKind.REIMBURSEMENT
+    val lockFinancials = claim && editing != null && !editing.canEditStructure()
     val existingShares = editing?.takeUnless { claim }?.editableSplitShares()
     var copyAttachments by rememberSaveable { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf(source?.title ?: purchase?.title.orEmpty()) }
@@ -1458,11 +1485,41 @@ internal fun SettlementForm(
                         }
                     }
                 }
+                if (lockFinancials && editing != null) {
+                    Surface(shape = JvyShapes.Control, color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Column(Modifier.fillMaxWidth().padding(JvySpacing.Group),
+                            verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                            Text(editing.status(), style = MaterialTheme.typography.titleSmall)
+                            Text("Claim amount", style = JvyTypography.Supporting,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(money(editing.total, editing.currency, context.hideAmounts),
+                                style = JvyTypography.Amount)
+                            Text(
+                                "Paid by ${editing.payer ?: editing.selfName?.let { "$it (me)" } ?: "you"}",
+                                style = JvyTypography.Supporting,
+                            )
+                            editing.reimbursementPayer?.let { payerName ->
+                                val recipient = editing.balances.first().to ?: "you"
+                                Text("Reimbursement from $payerName to $recipient", style = JvyTypography.Supporting)
+                            }
+                            Text(
+                                "Amount, payer and payment structure are locked because this claim has payment history, a scheduled payment or a linked expense. You can still edit its name, category, date, vendor, tags and notes.",
+                                style = JvyTypography.Supporting,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
                 if (linkedId == null && editing == null && template == null && !showContributions) {
-                    JvyOutlinedButton({ pick = true }) { Text("Link existing expense") }
+                    JvyOutlinedButton({ pick = true }) {
+                        Icon(JvyIcons.Plus, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(JvySpacing.Related))
+                        Text("Link existing expense")
+                    }
                 }
                 Field(if (claim) "What’s the claim for?" else "Bill name", title, { title = it })
                 when {
+                    claim && lockFinancials -> Unit
                     claim -> JvyDecimalField("Claim amount · $currency", amount, { amount = it }, precision = precision ?: 2)
                     showContributions -> Text(
                         totalMinor?.takeIf { it > 0L }?.let { "Bill total · ${money(it, currency, context.hideAmounts)}" }
@@ -1475,27 +1532,29 @@ internal fun SettlementForm(
                         { amount = it }, { openCalculator("total") })
                 }
                 if (linkedId != null) JvyTextButton({ linkedId = null; linkedAmount = null }) { Text("Unlink expense") }
-                if (linkedId == null) Field("Currency code", currency, { currency = it.uppercase().take(3) })
+                if (linkedId == null && !lockFinancials) Field("Currency code", currency, { currency = it.uppercase().take(3) })
                 if (claim) {
                     Field("Merchant (optional)", merchant, { merchant = it })
                     ClaimCategoryPicker(context.categories, categoryId) { categoryId = it }
                     ClaimDate(expenseDate) { expenseDate = it }
-                    SettlementSectionTitle("Who pays and who gets paid back")
-                    PersonField("Company or person reimbursing this", company, savedPayers) { company = it }
-                    if (savedPayers.isNotEmpty()) ClaimFilterMenu("Choose a saved payer", "Enter a new payer",
-                        savedPayers.map { it to it }, onSelect = { company = it.orEmpty() })
-                    if (linkedId == null) {
-                        ChoiceRow("I paid for the expense", paidByMe) { paidByMe = it }
-                        if (!paidByMe) PersonField("Who paid for the expense?", payer, people) { payer = it }
-                    }
-                    if (!paidByMe && payer.isNotBlank() && linkedId == null) {
-                        ChoiceRow("The company or person will pay ${payer.trim()} directly", direct) { direct = it }
-                    }
-                    if (company.isNotBlank()) {
-                        val recipient = if (!paidByMe && direct && linkedId == null && payer.isNotBlank()) payer.trim() else "you"
-                        Text("${company.trim()} will pay $recipient.", style = JvyTypography.Supporting)
-                        if (recipient == "you" && !paidByMe && payer.isNotBlank() && linkedId == null) {
-                            Text("You’ll pay ${payer.trim()} back for the expense.", style = JvyTypography.Supporting)
+                    if (!lockFinancials) {
+                        SettlementSectionTitle("Who pays and who gets paid back")
+                        PersonField("Company or person reimbursing this", company, savedPayers) { company = it }
+                        if (savedPayers.isNotEmpty()) ClaimFilterMenu("Choose a saved payer", "Enter a new payer",
+                            savedPayers.map { it to it }, onSelect = { company = it.orEmpty() })
+                        if (linkedId == null) {
+                            ChoiceRow("I paid for the expense", paidByMe) { paidByMe = it }
+                            if (!paidByMe) PersonField("Who paid for the expense?", payer, people) { payer = it }
+                        }
+                        if (!paidByMe && payer.isNotBlank() && linkedId == null) {
+                            ChoiceRow("The company or person will pay ${payer.trim()} directly", direct) { direct = it }
+                        }
+                        if (company.isNotBlank()) {
+                            val recipient = if (!paidByMe && direct && linkedId == null && payer.isNotBlank()) payer.trim() else "you"
+                            Text("${company.trim()} will pay $recipient.", style = JvyTypography.Supporting)
+                            if (recipient == "you" && !paidByMe && payer.isNotBlank() && linkedId == null) {
+                                Text("You’ll pay ${payer.trim()} back for the expense.", style = JvyTypography.Supporting)
+                            }
                         }
                     }
                 } else {
@@ -1596,7 +1655,12 @@ internal fun SettlementForm(
                 }
                 if (context.tags.isNotEmpty() || showMore) {
                     if (context.tags.isNotEmpty()) {
-                        Text("Tags", style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                            Icon(JvyIcons.Tag, null, modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.primary)
+                            Text("Tags", style = MaterialTheme.typography.titleMedium)
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                             context.tags.forEach { item ->
                                 val id = item.id.toString()
@@ -1609,7 +1673,7 @@ internal fun SettlementForm(
                     if (showMore) Field("Notes", notes, { notes = it }, singleLine = false)
                 }
                 if (!showMore) JvyTextButton({ showMore = true }) { Text("Add notes") }
-                AccountImpactNotice(linkedId != null)
+                AccountImpactNotice(if (lockFinancials) editing?.transactionId != null else linkedId != null)
             }
             (validation ?: error)?.let {
                 Text(it, Modifier.padding(horizontal = JvySpacing.PageGutter),
@@ -1643,7 +1707,9 @@ internal fun SettlementForm(
                         selfName = participants[me].takeUnless { claim },
                         paidAmounts = if (showContributions) listOf(paidAmounts[me]) + otherPeople.map(paidAmounts::get)
                             else null).let {
-                            if (claim) ClaimDetails(title, notes, categoryId, merchant, expenseDate).applyTo(it) else it
+                            if (claim) {
+                                ClaimDetails(title, notes, categoryId, merchant, expenseDate, tags.toSet()).applyTo(it)
+                            } else it
                         }
                 }
                 result.fold(
@@ -1801,31 +1867,56 @@ internal fun SettlementDetails(
                     }
                     Box {
                         IconButton({ manage = true }, enabled = !busy) {
-                            Icon(Icons.Outlined.MoreVert, "Manage record")
+                            Icon(JvyIcons.MoreVert, "Manage record")
                         }
                         DropdownMenu(manage, { manage = false }) {
-                            if (onEditDetails != null) DropdownMenuItem({ Text(if (record.kind == SettlementKind.REIMBURSEMENT) "Edit claim details" else "Edit name and notes") }, {
-                                manage = false; clearError(); editDetails = true
-                            })
-                            if (onEditStructure != null && record.canEditStructure()) DropdownMenuItem(
-                                { Text(if (record.kind == SettlementKind.SHARED_BILL) "Edit split" else "Edit claim") },
-                                { manage = false; onEditStructure() },
-                            )
-                            if (onDuplicate != null) DropdownMenuItem({ Text("Duplicate claim") }, {
-                                manage = false; onDuplicate()
-                            })
-                            if (onRepeat != null) DropdownMenuItem({ Text("Repeat claim…") }, {
-                                manage = false; onRepeat()
-                            })
-                            DropdownMenuItem({
-                                Text(
-                                    stringResource(if (record.settled && record.kind == SettlementKind.REIMBURSEMENT)
-                                        R.string.claim_delete_completed_action else R.string.claim_delete_record_action),
-                                    color = MaterialTheme.colorScheme.error,
+                            val editIcon: @Composable () -> Unit = {
+                                Icon(JvyIcons.EditPencil, null, modifier = Modifier.size(20.dp))
+                            }
+                            if (record.kind == SettlementKind.REIMBURSEMENT) {
+                                if (onEditStructure != null) DropdownMenuItem(
+                                    text = { Text("Edit claim") },
+                                    onClick = { manage = false; onEditStructure() },
+                                    leadingIcon = editIcon,
                                 )
-                            }, {
-                                manage = false; delete = true
-                            })
+                            } else if (onEditDetails != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Edit name and notes") },
+                                    onClick = { manage = false; clearError(); editDetails = true },
+                                    leadingIcon = editIcon,
+                                )
+                            }
+                            if (record.kind == SettlementKind.SHARED_BILL && onEditStructure != null && record.canEditStructure()) {
+                                DropdownMenuItem(
+                                    text = { Text("Edit split") },
+                                    onClick = { manage = false; onEditStructure() },
+                                    leadingIcon = editIcon,
+                                )
+                            }
+                            if (onDuplicate != null) DropdownMenuItem(
+                                text = { Text("Duplicate claim") },
+                                onClick = { manage = false; onDuplicate() },
+                                leadingIcon = { Icon(JvyIcons.Copy, null, modifier = Modifier.size(20.dp)) },
+                            )
+                            if (onRepeat != null) DropdownMenuItem(
+                                text = { Text("Repeat claim…") },
+                                onClick = { manage = false; onRepeat() },
+                                leadingIcon = { Icon(JvyIcons.Repeat, null, modifier = Modifier.size(20.dp)) },
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(if (record.settled && record.kind == SettlementKind.REIMBURSEMENT)
+                                            R.string.claim_delete_completed_action else R.string.claim_delete_record_action),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                },
+                                onClick = { manage = false; delete = true },
+                                leadingIcon = {
+                                    Icon(JvyIcons.Trash, null, modifier = Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.error)
+                                },
+                            )
                         }
                     }
                 }
@@ -1871,10 +1962,18 @@ internal fun SettlementDetails(
             }
         }
         record.transactionId?.let { id ->
-            JvyOutlinedButton({ onOpenTransaction(id) }) { Text("View linked expense") }
+            JvyOutlinedButton({ onOpenTransaction(id) }) {
+                Icon(JvyIcons.ArrowUpRight, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(JvySpacing.Related))
+                Text("View linked expense")
+            }
         }
         if (record.kind == SettlementKind.REIMBURSEMENT && !record.submitted && !record.settled) {
-            JvyButton({ onSubmit(record) }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Mark claim submitted") }
+            JvyButton({ onSubmit(record) }, Modifier.fillMaxWidth(), enabled = !busy) {
+                Icon(JvyIcons.Check, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(JvySpacing.Related))
+                Text("Mark claim submitted")
+            }
         }
         val displayBalances = record.balances.withIndex().sortedBy { it.value.from != null && it.value.to != null }
         val nextPayment = if (record.kind == SettlementKind.SHARED_BILL)
@@ -1914,7 +2013,11 @@ internal fun SettlementDetails(
                         }) { Icon(Icons.Outlined.Remove, "Remove payment ${paymentIndex + 1}", tint = MaterialTheme.colorScheme.error) }
                     }
                     if (payment.allocated) payment.transactionId?.let { id ->
-                        JvyTextButton({ onOpenTransaction(id) }) { Text("View bank deposit") }
+                        JvyTextButton({ onOpenTransaction(id) }) {
+                            Icon(JvyIcons.ArrowUpRight, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(JvySpacing.Tight))
+                            Text("View bank deposit")
+                        }
                     }
                 }
                 if (balance.outstanding > 0 && balance.from == null) {
@@ -1944,7 +2047,12 @@ internal fun SettlementDetails(
         val recordTags = context.tags.filter { it.id.toString() in record.tagIds }
         if (recordTags.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                SettlementSectionTitle("Tags")
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                    Icon(JvyIcons.Tag, null, modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.primary)
+                    SettlementSectionTitle("Tags")
+                }
                 ClaimTagChips(recordTags)
             }
         }

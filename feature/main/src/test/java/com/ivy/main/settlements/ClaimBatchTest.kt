@@ -130,6 +130,37 @@ class ClaimBatchTest {
     }
 
     @Test
+    fun editingClaimDetailsUpdatesTagsWithoutTouchingPaymentsLinksOrOrder() {
+        val source = directClaim(submitted = true, paid = 300L).copy(orderNum = 4.0)
+        val tag = UUID.randomUUID().toString()
+        val category = UUID.randomUUID().toString()
+        val edited = ClaimDetails(
+            title = "  Updated title  ",
+            notes = "  Updated note  ",
+            categoryId = category,
+            merchant = "  Vendor  ",
+            date = "2026-12-05",
+            tagIds = setOf(tag),
+        ).applyTo(source)
+
+        assertEquals("Updated title", edited.title)
+        assertEquals("Updated note", edited.notes)
+        assertEquals(category, edited.categoryId)
+        assertEquals("Vendor", edited.merchant)
+        assertEquals("2026-12-05", edited.expenseDate)
+        assertEquals(setOf(tag), edited.tagIds)
+        assertEquals(source.balances, edited.balances)
+        assertEquals(source.transactionId, edited.transactionId)
+        assertEquals(source.submitted, edited.submitted)
+        assertEquals(source.orderNum, edited.orderNum)
+        edited.validate()
+
+        val legacyStyle = ClaimDetails("Title", "", null, "", null, tagIds = null).applyTo(source)
+        assertEquals(source.tagIds, legacyStyle.tagIds)
+        assertEquals(source.balances, legacyStyle.balances)
+    }
+
+    @Test
     fun repeatSkipsTheOriginalClaimDateAndStillCountsTheCapAfterSkipping() {
         val start = LocalDate.of(2026, 12, 1)
         val end = LocalDate.of(2026, 12, 31)

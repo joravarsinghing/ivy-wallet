@@ -1,5 +1,30 @@
 # Public release readiness — execution ledger
 
+## 2026-12-22 reimbursement editor unification and Iconoir actions
+
+- New claim and Edit claim now use the same full-page sectioned form. Claims with
+  payments, a linked expense or scheduled payment show a read-only financial summary
+  (status, amount, payer/recipient and reason) while name, category, date, vendor,
+  notes and tags stay editable. Editing from the list returns to the list.
+- Tag editing is available after creation through the unified claim form. `ClaimDetails`
+  preserves tags when a caller leaves them unspecified and updates only details/tags
+  without touching payments, links, submitted state or custom order.
+- Added Iconoir (MIT) vectors to `JvyIcons`: Trash, EditPencil, Copy, Repeat, Tag,
+  Download, Upload, Attachment, MoreVert, Plus, ArrowUpRight, Check and Close.
+- Receipt attachment rows now use icon-only 48dp Download / Rename / Trash buttons with
+  spoken labels; claim/list menus, selection actions, attachment header, link expense,
+  mark submitted and preview close use Iconoir icons. Text labels remain on primary or
+  ambiguous actions.
+- Guardrails in `AGENTS.md` and `docs/design/JVY-DESIGN-LANGUAGE.md` now require one
+  full-page claim create/edit form, post-creation tag editing, and Iconoir/icon-first
+  row actions.
+
+Verification: `:feature:main:testDebugUnitTest` (including detail-edit preservation and
+unified edit-form preview tests), design/navigation contract tests and
+`:app:compileReleaseKotlin` passed. Candidate renders refreshed under
+`feature/main/build/reports/paparazzi/debug/index.html`; no golden promoted and no APK
+built.
+
 ## 2026-12-22 repeat days, UI/UX pass and guardrails
 
 - Repeat claims now use selectable day-of-week bubbles with Every day / Weekdays /

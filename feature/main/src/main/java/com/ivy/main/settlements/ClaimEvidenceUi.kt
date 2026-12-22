@@ -42,9 +42,16 @@ internal data class ClaimDetails(
     val categoryId: String?,
     val merchant: String,
     val date: String?,
+    val tagIds: Set<String>? = null,
 ) {
-    fun applyTo(record: Settlement) = record.copy(title = title.trim(), notes = notes.trim(),
-        categoryId = categoryId, merchant = merchant.trim().ifBlank { null }, expenseDate = date)
+    fun applyTo(record: Settlement) = record.copy(
+        title = title.trim(),
+        notes = notes.trim(),
+        categoryId = categoryId,
+        merchant = merchant.trim().ifBlank { null },
+        expenseDate = date,
+        tagIds = tagIds ?: record.tagIds,
+    )
 }
 
 @Composable
@@ -168,13 +175,17 @@ internal fun ClaimEvidence(
         Column(Modifier.fillMaxWidth().padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.AttachFile, null, tint = MaterialTheme.colorScheme.primary)
+                Icon(JvyIcons.Attachment, null, tint = MaterialTheme.colorScheme.primary)
                 Text("Receipt attachments", style = MaterialTheme.typography.titleMedium)
             }
             loadedReceipts?.let { ClaimAttachmentCount(it.size) }
             Text(stringResource(R.string.claim_evidence_export_hint),
                 style = JvyTypography.Supporting)
-            JvyOutlinedButton({ pick.launch(arrayOf("application/pdf", "image/*")) }, enabled = !vm.busy) { Text("Attach files") }
+            JvyOutlinedButton({ pick.launch(arrayOf("application/pdf", "image/*")) }, enabled = !vm.busy) {
+                Icon(JvyIcons.Plus, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(JvySpacing.Related))
+                Text("Attach files")
+            }
             receipts.forEach { receipt ->
                 key(receipt.id) {
                     HorizontalDivider()
@@ -196,17 +207,37 @@ internal fun ClaimEvidence(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
                             Text(receipt.name, style = MaterialTheme.typography.titleSmall, maxLines = 2,
                                 overflow = TextOverflow.Ellipsis)
-                            if (receipt.isPdf) Text("PDF · use Save copy to open it", style = JvyTypography.Supporting,
+                            if (receipt.isPdf) Text("PDF · use the download icon to save a copy", style = JvyTypography.Supporting,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                                JvyTextButton({
-                                    downloadId = receipt.id
-                                    val launcher = if (receipt.isPdf) savePdf else save
-                                    launcher.launch(receipt.name)
-                                }, enabled = !vm.busy) { JvyExportLabel("Save copy") }
-                                JvyTextButton({ vm.clearError(); renamingId = receipt.id }, enabled = !vm.busy) { Text("Rename") }
-                                JvyTextButton({ removingId = receipt.id }, enabled = !vm.busy) {
-                                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        downloadId = receipt.id
+                                        val launcher = if (receipt.isPdf) savePdf else save
+                                        launcher.launch(receipt.name)
+                                    },
+                                    enabled = !vm.busy,
+                                ) {
+                                    Icon(JvyIcons.Download, "Save copy of ${receipt.name}",
+                                        tint = MaterialTheme.colorScheme.primary)
+                                }
+                                IconButton(
+                                    onClick = { vm.clearError(); renamingId = receipt.id },
+                                    enabled = !vm.busy,
+                                ) {
+                                    Icon(JvyIcons.EditPencil, "Rename ${receipt.name}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                IconButton(
+                                    onClick = { removingId = receipt.id },
+                                    enabled = !vm.busy,
+                                ) {
+                                    Icon(JvyIcons.Trash, "Remove ${receipt.name}",
+                                        tint = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -270,7 +301,7 @@ internal fun ClaimEvidence(
                             Text(previewing.name, style = MaterialTheme.typography.titleMedium,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
-                        IconButton(closePreview) { Icon(Icons.Outlined.Close, "Close preview") }
+                        IconButton(closePreview) { Icon(JvyIcons.Close, "Close preview") }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = JvySpacing.Group),
                         contentAlignment = Alignment.Center) {
@@ -292,7 +323,11 @@ internal fun ClaimEvidence(
                     JvyOutlinedButton(onClick = {
                         downloadId = previewing.id
                         save.launch(previewing.name)
-                    }, enabled = !vm.busy) { JvyExportLabel("Save copy") }
+                    }, enabled = !vm.busy) {
+                        Icon(JvyIcons.Download, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(JvySpacing.Related))
+                        Text("Save copy")
+                    }
                 }
             }
         }
@@ -345,7 +380,7 @@ internal fun ClaimExportActions(
                 modifier = Modifier.semantics { contentDescription = exportLabel },
                 enabled = hasScope,
             ) {
-                JvyExportIcon(Modifier.size(18.dp))
+                Icon(JvyIcons.Upload, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(JvySpacing.Tight))
                 Text("Export")
             }
@@ -354,7 +389,7 @@ internal fun ClaimExportActions(
                 onClick = openExport,
                 modifier = Modifier.semantics { contentDescription = exportLabel },
                 enabled = hasScope,
-            ) { JvyExportIcon() }
+            ) { Icon(JvyIcons.Upload, null, modifier = Modifier.size(20.dp)) }
         }
     }
     if (open) {

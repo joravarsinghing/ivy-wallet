@@ -128,6 +128,23 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
         )
     }
 
+    @Test fun editPaidClaimUsesUnifiedFormWithEditableTags() = render {
+        val toll = TagEntity(UUID.randomUUID(), "Reimbursement", null, 0xFF00695C.toInt(), null, 0.0,
+            Instant.EPOCH, false, Instant.EPOCH)
+        JvySubsectionScaffold("Edit claim", {}) {
+            SettlementForm(
+                kind = SettlementKind.REIMBURSEMENT,
+                context = context.copy(tags = listOf(toll)),
+                people = listOf("Dad", "Company"),
+                busy = false,
+                error = null,
+                search = { _, _ -> emptyList() },
+                editing = claim.copy(tagIds = setOf(toll.id.toString())),
+                savedPayers = listOf("Company"),
+            ) {}
+        }
+    }
+
     @Test fun compactClaimSelectionBar() = render {
         val registry = object : ActivityResultRegistryOwner {
             override val activityResultRegistry = object : ActivityResultRegistry() {

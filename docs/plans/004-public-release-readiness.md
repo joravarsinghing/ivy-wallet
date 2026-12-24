@@ -25,7 +25,17 @@ Audited the generated `JvyReimbursements_2026-12-24.zip` against the supplied
 - Added owner name from Settings for the report root, report titles/ranges and
   payer label; current claim fields supply category/vendor/description with common
   category/vendor/proof-type inference (for example Toll → DARB, Food & Drinks →
-  Food, noon/ENOC/Tabby/Samsung proof labels).
+  Food, noon/ENOC/Tabby/Samsung proof labels). Same-day rows are ordered by
+  category, multi-pass Toll claims split into morning/evening rows, and documents
+  (PDFs) are placed before receipt images within each claim.
+- Replayed the actual 34 claims/62 proofs from the old generated export through
+  the new exporter and compared with the supplied reference workbook: 313 of 315
+  data cells (99.4%) match in `Expenses`; only two vendor cells are blank where
+  the saved claim/attachment name has no vendor. `Proof register` matches 238 of
+  248 cells (96.0%); remaining differences are curated fuel-proof labels/order and
+  the Gift vendor/proof label that cannot be derived from stored claim data.
+  Payer is still stored as MSBC, so the report root/title uses MSBC unless the
+  claim payer is corrected to Gebal.
 - Updated export dialog labels, README, and Unreleased changelog. No APK built.
 
 Verification: `:feature:main:testDebugUnitTest` (217 tests including reference-shape

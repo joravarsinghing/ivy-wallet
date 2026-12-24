@@ -10,6 +10,8 @@ The current distribution channel is **prerelease**, not device-certified stable.
   report (Expenses and Proof register), sequential proof IDs, and a ZIP root
   folder with the workbook and `Evidence <range>/<date/day>/<category>` files.
   Images export as JPEG, PDFs stay PDF, and CSV uses the same expense columns.
+  Same-day rows, split Toll passes and attachment order follow the reference
+  report, with documents first and inferred Food/Fuel/Toll descriptions.
 
 - Wallet ZIP backups now include reimbursement receipt attachments: images are
   optimized to WebP and PDFs are stored unchanged, up to 32 MB in total. Older

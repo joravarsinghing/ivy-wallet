@@ -18,7 +18,8 @@ import org.junit.Test
 
 class ReimbursementExportTest {
     private val tollReceipts = listOf(ClaimReceipt("r01", "IMG-20261130-WA0001.jpeg"), ClaimReceipt("r02", "IMG-20261130-WA0002.jpeg"))
-    private val foodReceipts = listOf(ClaimReceipt("r03", "Noon_receipt.pdf"), ClaimReceipt("r04", "Tabby_screenshot.webp"))
+    // Attachments may be stored image-first; reports put documents (PDFs) before images.
+    private val foodReceipts = listOf(ClaimReceipt("r04", "Tabby_screenshot.webp"), ClaimReceipt("r03", "Noon_receipt.pdf"))
     private val fuelReceipts = listOf(ClaimReceipt("r05", "Enoc_receipt.webp"), ClaimReceipt("r06", "Samsung_Wallet_screenshot.webp"))
     private val giftReceipt = listOf(ClaimReceipt("r07", "Invoice_paid.pdf"))
 
@@ -133,18 +134,19 @@ class ReimbursementExportTest {
         val csv = ByteArrayOutputStream().apply { export.writeCsv(this) }.toString("UTF-8")
         File("build/test-artifacts/reimbursement-export").apply { mkdirs() }.resolve("reference-shape.csv").writeText(csv)
         assertTrue(csv.startsWith("\uFEFF\"Date\",\"Day\",\"Category\",\"Vendor\",\"Description\",\"Amount (AED)\",\"Proof IDs\"\r\n"))
-        assertTrue(csv.contains("\"2026-11-30\",\"Mon\",\"Toll\",\"DARB\",\"Toll pass 1\",\"4\",\"P01\""))
-        assertTrue(csv.contains("\"2026-11-30\",\"Mon\",\"Toll\",\"DARB\",\"Toll pass 2\",\"4\",\"P02\""))
-        assertTrue(csv.contains("\"2026-12-07\",\"Mon\",\"Food\",\"noon\",\"Lunch - Reimbursement\",\"36.9\",\"P03, P04\""))
-        assertTrue(csv.contains("\"2026-12-07\",\"Mon\",\"Fuel\",\"ENOC\",\"Fuel - Enoc\",\"123.11\",\"P05, P06\""))
+        assertTrue(csv.contains("\"2026-11-30\",\"Mon\",\"Toll\",\"DARB\",\"Toll pass 1 (morning)\",\"4\",\"P01\""))
+        assertTrue(csv.contains("\"2026-11-30\",\"Mon\",\"Toll\",\"DARB\",\"Toll pass 2 (evening)\",\"4\",\"P02\""))
+        assertTrue(csv.contains("\"2026-12-07\",\"Mon\",\"Food\",\"noon\",\"Food\",\"36.9\",\"P03, P04\""))
+        assertTrue(csv.contains("\"2026-12-07\",\"Mon\",\"Fuel\",\"ENOC\",\"Fuel - ENOC\",\"123.11\",\"P05, P06\""))
+        assertTrue(csv.indexOf("\"Food\",\"noon\"") < csv.indexOf("\"Fuel\",\"ENOC\""))
         assertFalse(csv.contains("Total claimed"))
         assertFalse(csv.contains("Claim ID"))
     }
 
     @Test fun spreadsheetFormulaLikeTitlesStayLiteralInCsvAndExcel() {
         val risky = claim("=SUM(1,2)", 17_000L, "2026-11-23", merchant = "A & B")
-        val report = ReimbursementExport(listOf(ExportClaim(risky, "Fuel", "", listOf(
-            ClaimReceipt("receipt-1", "Fuel & car.jpg"), ClaimReceipt("receipt-2", "Payment.pdf"),
+        val report = ReimbursementExport(listOf(ExportClaim(risky, "Other", "", listOf(
+            ClaimReceipt("receipt-1", "Slip.jpg"), ClaimReceipt("receipt-2", "Payment.pdf"),
         ))))
         val csv = ByteArrayOutputStream().apply { report.writeCsv(this) }.toString("UTF-8")
         val xlsx = zip(ByteArrayOutputStream().apply { report.writeExcel(this) }.toByteArray())

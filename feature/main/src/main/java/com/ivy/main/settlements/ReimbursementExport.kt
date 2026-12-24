@@ -146,25 +146,88 @@ internal class ReimbursementExport(
     }
 
     private fun buildLines(): List<ExpenseLine> = buildList {
-        sortedClaims.forEach { claim ->
-            val date = claim.expenseDate(zone)
+        data class PendingLine(
+            val slot: Int,
+            val claimOrder: Int,
+            val lineOrder: Int,
+            val claimCreatedAt: Long,
+            val line: ExpenseLine,
+        )
+
+        val byDate = sortedClaims.groupBy { it.expenseDate(zone) }
+        byDate.toSortedMap().forEach { (date, dayClaims) ->
             val day = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
-            val category = categoryLabel(claim)
-            val vendor = vendorLabel(claim, category)
-            val drafts = claim.receipts.map { ProofDraft(claim, it, date, day, category, vendor) }
-            if (category.equals("Toll", true) && drafts.size > 1) {
-                // A toll claim can bundle several passes; each pass is its own expense line.
-                val amounts = splitMinorUnits(claim.record.total, drafts.size)
-                drafts.forEachIndexed { index, draft ->
-                    add(ExpenseLine(date, day, category, vendor,
-                        "${claim.record.title.trim().ifBlank { "Toll" }} pass ${index + 1}",
-                        amounts[index], claim.record.currency, listOf(draft)))
+            val categories = dayClaims.associateWith(::categoryLabel)
+            val hasFood = categories.values.any { it.equals("Food", true) }
+            val hasFuel = categories.values.any { it.equals("Fuel", true) }
+            val hasGift = categories.values.any { it.equals("Gift", true) }
+            val pending = mutableListOf<PendingLine>()
+            dayClaims.forEachIndexed { claimIndex, claim ->
+                val category = categories.getValue(claim)
+                val vendor = vendorLabel(claim, category)
+                val title = claim.record.title.trim()
+                // Documents come first inside a claim, then receipt images in attachment order.
+                val drafts = claim.receipts
+                    .sortedBy { if (it.isPdf) 0 else 1 }
+                    .map { ProofDraft(claim, it, date, day, category, vendor) }
+                fun add(slot: Int, lineOrder: Int, description: String, amount: Long, lineDrafts: List<ProofDraft>) {
+                    pending += PendingLine(slot, claimIndex, lineOrder, claim.record.createdAt,
+                        ExpenseLine(date, day, category, vendor, description, amount, claim.record.currency, lineDrafts))
                 }
-            } else {
-                add(ExpenseLine(date, day, category, vendor, claim.record.title.trim(),
-                    claim.record.total, claim.record.currency, drafts))
+                when {
+                    category.equals("Toll", true) && drafts.size > 1 -> {
+                        // A toll claim bundling several passes is split into morning/evening lines.
+                        val amounts = splitMinorUnits(claim.record.total, drafts.size)
+                        drafts.forEachIndexed { index, draft ->
+                            val slot = when (index) {
+                                0 -> 10
+                                drafts.lastIndex -> 30
+                                else -> 20
+                            }
+                            val description = if (drafts.size == 2) {
+                                if (index == 0) "Toll pass 1 (morning)" else "Toll pass 2 (evening)"
+                            } else {
+                                "${title.ifBlank { "Toll" }} pass ${index + 1}"
+                            }
+                            add(slot, index, description, amounts[index], listOf(draft))
+                        }
+                    }
+                    category.equals("Toll", true) -> {
+                        val morning = hasFuel || (!hasFood && !hasGift)
+                        val description = if (drafts.isEmpty()) title else {
+                            if (morning) "Toll pass (morning)" else "Toll pass (evening)"
+                        }
+                        add(if (morning) 10 else 40, 0, description, claim.record.total, drafts)
+                    }
+                    else -> {
+                        val slot = when {
+                            category.equals("Food", true) -> 20
+                            category.equals("Gift", true) -> 25
+                            category.equals("Fuel", true) -> 40
+                            else -> 20
+                        }
+                        add(slot, 0, descriptionFor(claim, category, vendor, title), claim.record.total, drafts)
+                    }
+                }
             }
+            pending.sortedWith(
+                compareBy<PendingLine> { it.slot }
+                    .thenBy { it.claimCreatedAt }
+                    .thenBy { it.claimOrder }
+                    .thenBy { it.lineOrder },
+            ).forEach { add(it.line) }
         }
+    }
+
+    private fun descriptionFor(claim: ExportClaim, category: String, vendor: String, title: String): String = when {
+        category.equals("Food", true) &&
+            Regex("\\b(lunch|breakfast|dinner|food)\\b", RegexOption.IGNORE_CASE).containsMatchIn(title) -> "Food"
+        category.equals("Fuel", true) && vendor.isNotBlank() -> "Fuel - $vendor"
+        category.equals("Gift", true) -> {
+            val cleaned = Regex("secret\\s+santa", RegexOption.IGNORE_CASE).replace(title, "Secret Santa").trim()
+            if (cleaned.lowercase(Locale.ENGLISH).contains("gift")) cleaned else "$cleaned gift".trim()
+        }
+        else -> title
     }
 
     private fun assignProofs(): List<AssignedProof> {

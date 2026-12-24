@@ -236,6 +236,29 @@ class ReceiptStore @Inject constructor(@ApplicationContext context: Context) {
         lock.withLock { file(claimId, receipt).inputStream().use { it.copyTo(output) } }
     }
 
+    /**
+     * Copies one attachment for a claim package: PDFs keep their exact bytes, while stored
+     * receipt images are re-encoded as JPEG so the report opens with common desktop tools.
+     */
+    suspend fun copyForExport(claimId: String, receipt: ClaimReceipt, output: OutputStream): Unit = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val source = file(claimId, receipt)
+            if (!receipt.isImage) {
+                source.inputStream().use { it.copyTo(output) }
+                return@withLock
+            }
+            val bitmap = previewBitmap(source, MAX_EXPORT_DIMENSION)
+                ?: error("Could not read receipt image ${receipt.name}.")
+            try {
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, EXPORT_JPEG_QUALITY, output)) {
+                    "Could not encode receipt image ${receipt.name}."
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
     suspend fun rename(claimId: String, receipt: ClaimReceipt, newStem: String): Unit = withContext(Dispatchers.IO) {
         lock.withLock {
             val original = file(claimId, receipt)
@@ -590,6 +613,8 @@ class ReceiptStore @Inject constructor(@ApplicationContext context: Context) {
         const val MAX_RECEIPTS = 20
         const val MAX_BYTES = 15L * 1024 * 1024
         const val MAX_IMAGE_DIMENSION = 2560
+        const val MAX_EXPORT_DIMENSION = 4096
+        const val EXPORT_JPEG_QUALITY = 90
         const val OPTIMIZED_QUALITY = 82
         const val OPTIMIZED_EXTENSION = "webp"
         val PDF_HEADER = "%PDF-".encodeToByteArray()

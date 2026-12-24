@@ -510,6 +510,9 @@ internal fun SettlementList(
     val filteredIds = ordered.map { it.record.id }
     val selectedSet = selectedIds.toSet()
     val selectedRecords = ordered.map { it.record }.filter { it.id in selectedSet }
+    val exportFileName: (List<String>, ClaimExportFormat) -> String = { ids, format ->
+        reimbursementExportFileName(ids, format, records, context.categories, context.ownerName)
+    }
     val selectionBarVisible = selectionMode && claim && selectedRecords.isNotEmpty()
     val selectedClaimIds = selectedRecords.map { it.id }
     val allSelected = filteredIds.isNotEmpty() && selectedClaimIds.size == filteredIds.size
@@ -568,6 +571,7 @@ internal fun SettlementList(
                     onBulkTags = onBulkTags,
                     onBulkDelete = onBulkDelete,
                     onClearError = clearError,
+                    fileNameFor = exportFileName,
                 )
             }
             LazyColumn(
@@ -648,7 +652,7 @@ internal fun SettlementList(
                                 }
                             }
                             if (claim && onExport != null && !selectionMode) {
-                                ClaimExportActions(matchingIds, visibleIds, onExport) { button ->
+                                ClaimExportActions(matchingIds, visibleIds, onExport, fileNameFor = exportFileName) { button ->
                                     controls(button)
                                 }
                             } else {
@@ -991,6 +995,7 @@ internal fun ClaimSelectionBar(
     onBulkTags: ((List<Settlement>, String, Boolean, () -> Unit) -> Unit)?,
     onBulkDelete: ((List<Settlement>, () -> Unit) -> Unit)?,
     onClearError: (() -> Unit)?,
+    fileNameFor: ((List<String>, ClaimExportFormat) -> String)? = null,
 ) {
     var tagMenu by remember { mutableStateOf(false) }
     var tagAction by remember { mutableStateOf<BulkTagAction?>(null) }
@@ -1062,6 +1067,7 @@ internal fun ClaimSelectionBar(
                         initialScope = ClaimExportScope.SELECTED,
                         exportLabel = "Export selected claims",
                         asTextButton = true,
+                        fileNameFor = fileNameFor,
                     ) { button -> button() }
                 }
                 if (onBulkTags != null) {

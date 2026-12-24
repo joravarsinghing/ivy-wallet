@@ -345,6 +345,7 @@ internal fun ClaimExportActions(
     initialScope: ClaimExportScope = ClaimExportScope.ALL_MATCHING,
     exportLabel: String = "Export reimbursements",
     asTextButton: Boolean = false,
+    fileNameFor: ((List<String>, ClaimExportFormat) -> String)? = null,
     content: @Composable (exportButton: @Composable () -> Unit) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -425,11 +426,13 @@ internal fun ClaimExportActions(
                         pendingIds = ArrayList(selectedIds)
                         pendingFormat = format
                         close()
-                        launchers[index].launch("JvyReimbursements_${LocalDate.now()}.${format.extension}")
+                        val suggestedName = fileNameFor?.invoke(selectedIds, format)
+                            ?: "JvyReimbursements_${LocalDate.now()}.${format.extension}"
+                        launchers[index].launch(suggestedName)
                     }, enabled = selectedIds.isNotEmpty()) { JvyExportLabel(when (format) {
-                        ClaimExportFormat.EXCEL -> "Excel workbook"
-                        ClaimExportFormat.CSV -> "CSV ledger"
-                        ClaimExportFormat.BUNDLE -> "ZIP with workbook, CSV and attachments"
+                        ClaimExportFormat.EXCEL -> "Excel expense report"
+                        ClaimExportFormat.CSV -> "CSV expense table"
+                        ClaimExportFormat.BUNDLE -> "Expense report ZIP with evidence"
                     }) }
                 }
             }

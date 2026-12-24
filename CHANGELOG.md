@@ -6,6 +6,11 @@ The current distribution channel is **prerelease**, not device-certified stable.
 
 ## Unreleased
 
+- Reimbursement exports now match the claim-ready format: a two-sheet expense
+  report (Expenses and Proof register), sequential proof IDs, and a ZIP root
+  folder with the workbook and `Evidence <range>/<date/day>/<category>` files.
+  Images export as JPEG, PDFs stay PDF, and CSV uses the same expense columns.
+
 - Wallet ZIP backups now include reimbursement receipt attachments: images are
   optimized to WebP and PDFs are stored unchanged, up to 32 MB in total. Older
   backups remain readable, and a separate reimbursement ZIP is still available

@@ -63,6 +63,7 @@ internal data class SettlementContext(
     val accounts: List<PaymentAccount>,
     val deposit: LedgerChoice? = null,
     val categories: Map<String, String> = emptyMap(),
+    val ownerName: String = "You",
 )
 
 @HiltViewModel
@@ -98,7 +99,9 @@ internal class SettlementsViewModel @Inject constructor(
 
     fun load(purchaseId: UUID?) = run("Couldn’t open shared bills and reimbursements.") {
         savedViews = readSavedViews()
-        val base = settings.findFirstOrNull()?.currency ?: "USD"
+        val settingsRow = settings.findFirstOrNull()
+        val base = settingsRow?.currency ?: "USD"
+        val ownerName = settingsRow?.name?.trim().orEmpty().ifBlank { "You" }
         receipts.retryOrphanCleanup { repository.read().mapTo(mutableSetOf()) { it.id } }
         val selected = purchaseId?.let { transactions.findById(it) }?.takeIf {
             !it.isDeleted && it.dateTime?.isAfter(java.time.Instant.now()) == false
@@ -116,6 +119,7 @@ internal class SettlementsViewModel @Inject constructor(
             accounts.findAll().filterNot { it.isDeleted }.map { PaymentAccount(it.id, it.name, it.currency?.ifBlank { base } ?: base) },
             deposit = deposit,
             categories = categoryRepository.findAll().associate { it.id.value.toString() to it.name.value },
+            ownerName = ownerName,
         )
     }
 
@@ -219,6 +223,7 @@ internal class SettlementsViewModel @Inject constructor(
     }
 
     fun exportClaims(ids: List<String>, format: ClaimExportFormat, uri: Uri) = run("Couldn’t export the reimbursement ledger.") {
+        val ownerName = context?.ownerName ?: "You"
         writeDocument(uri) { output ->
             val categories = categoryRepository.findAll().associate { it.id.value.toString() to it.name.value }
             val tagNames = tags.findAll().associate { it.id.toString() to it.name }
@@ -229,11 +234,11 @@ internal class SettlementsViewModel @Inject constructor(
                     ExportClaim(record, category, record.tagIds.mapNotNull(tagNames::get).joinToString(), receipts.list(record.id))
                 }
             check(claims.size == ids.distinct().size && claims.isNotEmpty())
-            val report = ReimbursementExport(claims)
+            val report = ReimbursementExport(claims, ownerName = ownerName)
             when (format) {
                 ClaimExportFormat.EXCEL -> report.writeExcel(output)
                 ClaimExportFormat.CSV -> report.writeCsv(output)
-                ClaimExportFormat.BUNDLE -> report.writeBundle(output, receipts::copy)
+                ClaimExportFormat.BUNDLE -> report.writeBundle(output, receipts::copyForExport)
             }
         }
         notice = "Reimbursement export saved."

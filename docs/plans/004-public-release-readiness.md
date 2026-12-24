@@ -1,5 +1,41 @@
 # Public release readiness — execution ledger
 
+## 2026-12-24 reimbursement export rebuilt to the supplied claim package format
+
+Audited the generated `JvyReimbursements_2026-12-24.zip` against the supplied
+`Joravar x Gebal 30 Nov - 23 Dec (1).zip` reference:
+
+- Old export: flat `Reimbursements.xlsx` (16-column Expenses, Proof register,
+  By payer and category), `Reimbursements.csv`, and flat UUID-named `evidence/`
+  files. It ignored the reference's folder tree, two-sheet expense report,
+  human proof IDs, image extension, and stylized workbook layout.
+- Reference format: dated root folder, one workbook, and grouped evidence under
+  `Evidence <range>/<DD Mon Day>/<Category>/<P## - DD Mon - Category - proof type>`.
+  Workbook has only two sheets: `Expenses` (Date, Day, Category, Vendor,
+  Description, Amount, Proof IDs; title/header rows, frozen A4, alternating fills,
+  reference column widths, `Total claimed =SUM(...)`) and `Proof register`
+  (Proof ID, Proof type, Evidence subfolder, File name), with Carlito styling and
+  `dd-mmm-yyyy` / `#,##0.00` number formats.
+- Rewrote `ReimbursementExport` to that format. ZIP downloads are named from the
+  root report folder; Excel/CSV names follow the payer and date range. CSV uses the
+  same expense columns. Toll claims with multiple proofs split into separate pass
+  rows (amount conserved); Food/Fuel claims retain one row with multiple proof IDs.
+  Proof IDs are sequential `P01`… in report order; image evidence is exported as
+  JPEG, PDFs keep exact bytes.
+- Added owner name from Settings for the report root, report titles/ranges and
+  payer label; current claim fields supply category/vendor/description with common
+  category/vendor/proof-type inference (for example Toll → DARB, Food & Drinks →
+  Food, noon/ENOC/Tabby/Samsung proof labels).
+- Updated export dialog labels, README, and Unreleased changelog. No APK built.
+
+Verification: `:feature:main:testDebugUnitTest` (217 tests including reference-shape
+workbook, bundle paths/names, proof register, CSV, formula-safety and mixed-currency
+tests), full `:shared:data:core:testDebugUnitTest`, design/navigation contract tests
+and `:app:compileReleaseKotlin` passed. An independent openpyxl comparison of the
+generated workbook against the reference passed sheet names, freeze panes,
+gridlines, widths, heights, header/title styles, alternating fills, number formats,
+data styles and total formula/styling.
+
 ## 2026-12-22 reimbursement editor unification and Iconoir actions
 
 - New claim and Edit claim now use the same full-page sectioned form. Claims with

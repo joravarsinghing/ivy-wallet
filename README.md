@@ -161,7 +161,7 @@ Spending and cash-flow views use your **applied transaction filters**. Wealth, D
 
 Open **Plan → Bill splits** or **Plan → Reimbursements** to split a bill or track money someone agreed to pay back. When splitting a bill, choose who paid and mark your own name as **Me** so Jvy shows the right amount under what you owe or are owed. Record a settlement when money actually changes hands. A claim can also track a charge made on someone else's card without adding a purchase to your wallet.
 
-For a work claim, choose **Track a reimbursement**, enter the payer or company, and add the merchant, expense date, and category if useful. Open the saved claim to attach multiple PDFs and receipt images, or use **Save copy** to download one later. In **Reimbursements**, group by payer or filter claims before exporting. Excel includes an expense sheet, a proof register, and a payer/category summary. CSV is available for a flat list. Choose ZIP when you want the spreadsheet, CSV, and original attachments together.
+For a work claim, choose **Track a reimbursement**, enter the payer or company, and add the merchant, expense date, and category if useful. Open the saved claim to attach multiple PDFs and receipt images, or use **Save copy** to download one later. In **Reimbursements**, group by payer or filter claims before exporting. Excel is a compact expense report with **Expenses** and **Proof register** sheets, dates, categories, vendors, descriptions, amounts, proof IDs and a claimed total. CSV uses the same expense columns. Choose ZIP to get the workbook plus an **Evidence** folder grouped by date and category with numbered `P01` proof files and claim-ready names.
 
 ### 11. Use multiple currencies
 

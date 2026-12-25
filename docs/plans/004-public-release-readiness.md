@@ -1,5 +1,27 @@
 # Public release readiness — execution ledger
 
+## 2026-12-25 signed reimbursement-export release 0.9.5 / 257
+
+Official numbered script build completed on explicit owner request:
+`.\scripts\build-jvy-apk.ps1 -Variant release` (patch bump 0.9.4/256 → 0.9.5/257)
+using the private release keystore without printing or committing credentials.
+
+- Artifact: `artifacts/apk/Jvy_wallet_v0.9.5.apk` (14,414,507 bytes).
+- SHA-256: `D66779B12ED110997A50E51AC92B3DE80EDBF05A9D8B522E34C1C156915C71F0`
+  (matches `artifacts/apk/Jvy_wallet_v0.9.5.json` and the built source APK).
+- Signing: APK Signature Scheme v2 verifies with the same private certificate as
+  0.9.4 (`bff19f0b61d05892d8fc01ba40eaf20623f441ab1ee92a9387e803e42ab99b53`);
+  non-debuggable release package `com.ivy.wallet`.
+- Update path from 0.9.4: same application ID and signer certificate, higher
+  versionCode (256 → 257), and no database/schema/backup-format changes in the
+  release diff (only reimbursement export UI/export code, receipt export copy
+  helper, docs and tests). Static upgrade compatibility checks passed.
+- No Android device was attached (`adb devices` empty), so an on-device in-place
+  installation and post-upgrade balance check remain unverified and blocked; this
+  is a signed release candidate, not hardware-certified.
+- Contents: reimbursement export rebuilt to the two-sheet reference workbook and
+  dated evidence tree, same-day/Toll/proof ordering and description alignment.
+
 ## 2026-12-24 reimbursement export rebuilt to the supplied claim package format
 
 Audited the generated `JvyReimbursements_2026-12-24.zip` against the supplied

@@ -1,5 +1,29 @@
 # Public release readiness — execution ledger
 
+## 2026-12-26 signed release 0.9.6 / 258
+
+Official numbered script build completed on explicit owner request:
+`.\scripts\build-jvy-apk.ps1 -Variant release` (patch bump 0.9.5/257 → 0.9.6/258)
+using the private release keystore without printing or committing credentials.
+
+- Artifact: `artifacts/apk/Jvy_wallet_v0.9.6.apk` (14,457,819 bytes).
+- SHA-256: `ECE2D273A99AFE95C53BCED07568B433A8A820C0D6423D325C349707E756AE2E`
+  (matches `artifacts/apk/Jvy_wallet_v0.9.6.json` and the built source APK).
+- Signing: APK Signature Scheme v2 verifies with the same private certificate as
+  v0.9.5 (`bff19f0b61d05892d8fc01ba40eaf20623f441ab1ee92a9387e803e42ab99b53`);
+  non-debuggable release package `com.ivy.wallet`, permissions unchanged.
+- Update path from 0.9.5: same application ID and signer certificate, higher
+  versionCode (257 → 258), and no database/schema/backup-format changes since
+  v0.9.5 (`shared/data` unchanged; Room database version remains 136). Static
+  in-place update compatibility checks passed.
+- Contents: reimbursement multi-tag picker with inline new tag creation and
+  bulk status/full-reimbursement actions, reimbursed status label fix, automatic
+  1-10 Wealth score, automatic one-month/current-month Safety-net baseline with
+  essential-category refinement, and Home card visible by default.
+- No Android device was attached (`adb devices` empty), so on-device in-place
+  installation and post-upgrade financial data verification remain unverified
+  and blocked; this is a signed release candidate, not hardware-certified.
+
 ## 2026-12-25 automatic wealth score and baseline safety net
 
 Architecture: documented the base/derived data hierarchy in

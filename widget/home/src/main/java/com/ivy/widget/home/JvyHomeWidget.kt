@@ -109,20 +109,37 @@ class JvyHomeWidget(
     }
 }
 
-abstract class JvyHomeWidgetReceiverBase(
-    private val defaultCard: HomeWidgetCardId,
-) : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = JvyHomeWidget(defaultCard)
+class MoneyTrendsWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = JvyHomeWidget(HomeWidgetCardId.MONEY_TRENDS)
 }
 
-class MoneyTrendsWidgetReceiver : JvyHomeWidgetReceiverBase(HomeWidgetCardId.MONEY_TRENDS)
-class SpendingBreakdownWidgetReceiver : JvyHomeWidgetReceiverBase(HomeWidgetCardId.SPENDING_BREAKDOWN)
-class RecentActivityWidgetReceiver : JvyHomeWidgetReceiverBase(HomeWidgetCardId.RECENT_ACTIVITY)
-class AccountSummaryWidgetReceiver : JvyHomeWidgetReceiverBase(HomeWidgetCardId.ACCOUNT_SUMMARY)
-class SafeToSpendWidgetReceiver : JvyHomeWidgetReceiverBase(HomeWidgetCardId.SAFE_TO_SPEND)
-class MoneyComingUpWidgetReceiver : JvyHomeWidgetReceiverBase(HomeWidgetCardId.MONEY_COMING_UP)
-class SavedReportsWidgetReceiver : JvyHomeWidgetReceiverBase(HomeWidgetCardId.SAVED_REPORTS)
-class WealthScoreWidgetReceiver : JvyHomeWidgetReceiverBase(HomeWidgetCardId.FINANCIAL_HEALTH)
+class SpendingBreakdownWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = JvyHomeWidget(HomeWidgetCardId.SPENDING_BREAKDOWN)
+}
+
+class RecentActivityWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = JvyHomeWidget(HomeWidgetCardId.RECENT_ACTIVITY)
+}
+
+class AccountSummaryWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = JvyHomeWidget(HomeWidgetCardId.ACCOUNT_SUMMARY)
+}
+
+class SafeToSpendWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = JvyHomeWidget(HomeWidgetCardId.SAFE_TO_SPEND)
+}
+
+class MoneyComingUpWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = JvyHomeWidget(HomeWidgetCardId.MONEY_COMING_UP)
+}
+
+class SavedReportsWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = JvyHomeWidget(HomeWidgetCardId.SAVED_REPORTS)
+}
+
+class WealthScoreWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = JvyHomeWidget(HomeWidgetCardId.FINANCIAL_HEALTH)
+}
 
 @Composable
 private fun JvyHomeWidgetContent(

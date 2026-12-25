@@ -1,5 +1,33 @@
 # Public release readiness — execution ledger
 
+## 2026-12-26 signed release 0.9.7 / 259
+
+Official numbered script build completed on explicit owner request:
+`.\scripts\build-jvy-apk.ps1 -Variant release` (patch bump 0.9.6/258 → 0.9.7/259)
+using the private release keystore without printing or committing credentials.
+The eight Home widget receivers extend `GlanceAppWidgetReceiver` directly
+(release lint-vital requirement).
+
+- Artifact: `artifacts/apk/Jvy_wallet_v0.9.7.apk` (14,576,132 bytes).
+- SHA-256: `241CFA290E02743ADFC3ADE47F9402B40A1C73100760166B954775A05AA89810`
+  (matches `artifacts/apk/Jvy_wallet_v0.9.7.json` and the built source APK).
+- Signing: APK Signature Scheme v2 verifies with the same private certificate as
+  v0.9.6 (`bff19f0b61d05892d8fc01ba40eaf20623f441ab1ee92a9387e803e42ab99b53`);
+  release package `com.ivy.wallet`, minSdk 28 / targetSdk 34, permissions unchanged.
+- Update path from 0.9.6: same application ID and signer certificate, higher
+  versionCode (258 → 259), and no database/schema/backup-format changes since
+  v0.9.6 (`shared/data` unchanged; Room database version remains 136). Static
+  in-place update compatibility checks passed.
+- Contents: adaptive Home-screen widget suite for all eight Home cards (Balance
+  trend, Spending breakdown, Recent activity, Account summary, Safe to spend,
+  Money coming up, Saved reports, Wealth score & safety net) with
+  Auto/Compact/Chart/Details layouts, chart periods, themes, transparency,
+  generated charts, configuration screen and direct Home customization sync;
+  responsive Budget widget with progress; trimmed in-app Wealth score card.
+- No Android device was attached (`adb devices` empty), so launcher placement,
+  resize, widget rendering, TalkBack and on-device in-place installation remain
+  unverified; this is a signed release candidate, not hardware-certified.
+
 ## 2026-12-26 home-screen widget suite and Home sync
 
 Applied the installed `glance-canonical-layouts` Android Skill guidance: Glance

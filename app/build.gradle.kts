@@ -217,6 +217,7 @@ dependencies {
     implementation(projects.temp.oldDesign)
     implementation(projects.widget.addTransaction)
     implementation(projects.widget.balance)
+    implementation(projects.widget.home)
 
     implementation(libs.bundles.kotlin)
     implementation(libs.bundles.kotlin.android)

@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
+import android.content.Context
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.Transaction
 import com.ivy.base.legacy.TransactionHistoryItem
@@ -71,6 +72,7 @@ import com.ivy.wallet.domain.action.wallet.CalcWalletBalanceAct
 import com.ivy.wallet.domain.deprecated.logic.PlannedPaymentsLogic
 import com.ivy.wallet.domain.pure.data.ClosedTimeRange
 import com.ivy.wallet.domain.pure.data.IncomeExpensePair
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -85,10 +87,13 @@ import java.time.format.TextStyle
 import java.util.Locale
 import javax.inject.Inject
 
-private val HOME_TREND_METRICS_KEY = stringSetPreferencesKey("home_trend_metrics")
-private val HOME_DASHBOARD_CARDS_KEY = stringSetPreferencesKey("home_dashboard_cards")
-private val HOME_PERIOD_KEY = stringPreferencesKey("home_period_v1")
-private val HOME_DASHBOARD_ORDER_KEY = stringPreferencesKey("home_dashboard_order_v1")
+import com.ivy.widget.home.HomeWidgetRefresh
+import com.ivy.widget.home.HomeWidgetSharedPreferences
+
+private val HOME_TREND_METRICS_KEY = HomeWidgetSharedPreferences.trendMetricsKey
+private val HOME_DASHBOARD_CARDS_KEY = HomeWidgetSharedPreferences.dashboardCardsKey
+private val HOME_PERIOD_KEY = HomeWidgetSharedPreferences.periodKey
+private val HOME_DASHBOARD_ORDER_KEY = HomeWidgetSharedPreferences.dashboardOrderKey
 
 @Stable
 @HiltViewModel
@@ -131,6 +136,7 @@ class HomeViewModel @Inject constructor(
     private val transactionRepository: com.ivy.data.repository.TransactionRepository,
     private val timelineLoader: HomeTimelineLoader,
     private val safetyNetUseCase: SafetyNetUseCase,
+    @ApplicationContext private val appContext: Context,
 ) : ComposeViewModel<HomeState, HomeEvent>() {
     private var currentTheme by mutableStateOf(Theme.AUTO)
     private var name by mutableStateOf("")
@@ -523,6 +529,7 @@ class HomeViewModel @Inject constructor(
         }.toSet()
         trend = trend.copy(visibleMetrics = updated)
         dataStore.edit { it[HOME_TREND_METRICS_KEY] = updated.map(HomeTrendMetric::name).toSet() }
+        runCatching { HomeWidgetRefresh.refreshAll(appContext) }
     }
 
     private suspend fun loadDashboardPreferences() {
@@ -558,6 +565,7 @@ class HomeViewModel @Inject constructor(
                 visibleDashboardCards = visibleCards
                 dashboardEditorVisible = false
             }
+            runCatching { HomeWidgetRefresh.refreshAll(appContext) }
         } catch (_: java.io.IOException) {
             toaster.show("Could not save Home changes. Try again.")
         }

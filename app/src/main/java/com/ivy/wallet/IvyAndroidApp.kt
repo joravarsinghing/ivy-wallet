@@ -6,6 +6,7 @@ import androidx.room.invalidationTrackerFlow
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.data.db.IvyRoomDatabase
 import com.ivy.widget.budget.BudgetWidgetReceiver
+import com.ivy.widget.home.HomeWidgetRefresh
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
@@ -71,7 +72,8 @@ class IvyAndroidApp : Application(), Configuration.Provider {
                     locked != false || settings.enabled || error != null || hidden || legacyLock
                 }.distinctUntilChanged()
                 merge(
-                    database.invalidationTrackerFlow("budgets", "transactions", "accounts", "settings", "exchange_rates").map { Unit },
+                    database.invalidationTrackerFlow("budgets", "transactions", "accounts", "settings", "exchange_rates",
+                        "categories", "goals", "goal_allocations", "saved_analytics", "settlements").map { Unit },
                     privacy.map { Unit },
                     prefs.observeInt(SharedPrefs.START_DATE_OF_MONTH, 1).map { Unit },
                 ).conflate().collect {
@@ -82,7 +84,24 @@ class IvyAndroidApp : Application(), Configuration.Provider {
                     } catch (_: Exception) {
                         Timber.w("Budget widgets could not refresh")
                     }
+                    try {
+                        HomeWidgetRefresh.refreshAll(this@IvyAndroidApp)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        Timber.w("Home widgets could not refresh")
+                    }
                 }
+            }
+        }
+
+        applicationScope.launch {
+            try {
+                HomeWidgetRefresh.refreshAll(this@IvyAndroidApp)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Timber.w("Home widgets could not refresh on app start")
             }
         }
 

@@ -10,8 +10,8 @@
     <string name="financial_health_wealth_balanced">Balanced</string>
     <string name="financial_health_wealth_good">Good</string>
     <string name="financial_health_wealth_tentative">Tentative baseline</string>
-    <string name="financial_health_wealth_income">Income · recent monthly average</string>
-    <string name="financial_health_wealth_spending">Spending · recent monthly average</string>
+    <string name="financial_health_wealth_income">Avg income</string>
+    <string name="financial_health_wealth_spending">Avg spending</string>
     <string name="financial_health_wealth_net_worth">Net worth</string>
     <string name="financial_health_wealth_hidden">Balances hidden. Show balances to view your wealth score.</string>
     <string name="financial_health_wealth_scale_description">Wealth score %1$d of 10: %2$s. 1 to 4 needs attention, 5 is balanced, 6 to 10 is good.</string>

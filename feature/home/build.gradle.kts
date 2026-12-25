@@ -15,6 +15,7 @@ dependencies {
     implementation(projects.temp.legacyCode)
     implementation(projects.temp.oldDesign)
     implementation(projects.widget.addTransaction)
+    implementation(projects.widget.home)
     implementation(projects.feature.poll.public)
 
     testImplementation(projects.shared.ui.testing)

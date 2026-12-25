@@ -1,0 +1,182 @@
+package com.ivy.widget.home
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.toArgb
+import com.ivy.design.system.JvyChartColors
+import java.math.BigDecimal
+import kotlin.math.max
+
+internal data class WidgetPalette(
+    val background: Int,
+    val card: Int,
+    val onSurface: Int,
+    val onSurfaceVariant: Int,
+    val primary: Int,
+    val secondary: Int,
+    val error: Int,
+    val outlineVariant: Int,
+    val income: Int,
+    val expense: Int,
+    val balance: Int,
+) {
+    companion object {
+        fun from(scheme: ColorScheme, amoled: Boolean, dark: Boolean): WidgetPalette {
+            val chart = if (dark) JvyChartColors.Dark else JvyChartColors.Light
+            return WidgetPalette(
+                background = if (amoled) scheme.background.toArgb() else scheme.surface.toArgb(),
+                card = scheme.surfaceVariant.toArgb(),
+                onSurface = scheme.onSurface.toArgb(),
+                onSurfaceVariant = scheme.onSurfaceVariant.toArgb(),
+                primary = scheme.primary.toArgb(),
+                secondary = scheme.secondary.toArgb(),
+                error = scheme.error.toArgb(),
+                outlineVariant = scheme.outlineVariant.toArgb(),
+                income = chart.income.toArgb(),
+                expense = chart.spending.toArgb(),
+                balance = chart.balance.toArgb(),
+            )
+        }
+    }
+}
+
+internal object HomeWidgetCharts {
+    private fun paint(color: Int, strokeWidth: Float = 0f, fill: Boolean = true) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        style = if (fill) Paint.Style.FILL else Paint.Style.STROKE
+        this.strokeWidth = strokeWidth
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    fun trend(
+        points: List<WidgetTrendPoint>,
+        metrics: Set<String>,
+        palette: WidgetPalette,
+        widthPx: Int,
+        heightPx: Int,
+    ): Bitmap? {
+        val observed = points.filter { it.observed }
+        if (observed.isEmpty() || widthPx <= 1 || heightPx <= 1) return null
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val pad = 4f * max(1f, widthPx / 160f)
+        val grid = paint(palette.outlineVariant, 1f, false)
+        canvas.drawLine(pad, heightPx - pad, widthPx - pad, heightPx - pad, grid)
+        canvas.drawLine(pad, pad, widthPx - pad, pad, grid)
+
+        val series = buildList {
+            if ("INCOME" in metrics) add(Triple("INCOME", points.map { it.income }, palette.income))
+            if ("EXPENSES" in metrics) add(Triple("EXPENSES", points.map { it.expenses }, palette.expense))
+            if ("BALANCE" in metrics) add(Triple("BALANCE", points.map { it.balance }, palette.balance))
+        }
+        if (series.isEmpty()) return bitmap
+        val all = series.flatMap { it.second }.filter { true }
+        val min = all.minOfOrNull { it.toFloat() } ?: 0f
+        val max = all.maxOfOrNull { it.toFloat() } ?: 0f
+        val span = (max - min).takeIf { it > 0.0001f } ?: 1f
+        val width = widthPx - pad * 2
+        val height = heightPx - pad * 2
+        series.forEach { (_, values, color) ->
+            val p = paint(color, max(1.5f, widthPx / 80f), false)
+            val filled = paint(color)
+            val path = Path()
+            var lastX = 0f
+            var lastY = 0f
+            var started = false
+            values.forEachIndexed { index, value ->
+                if (!points[index].observed) {
+                    started = false
+                    return@forEachIndexed
+                }
+                val x = pad + if (values.size == 1) width / 2f else width * index / (values.size - 1)
+                val y = pad + height - ((value.toFloat() - min) / span) * height
+                if (!started) {
+                    path.moveTo(x, y)
+                    started = true
+                } else path.lineTo(x, y)
+                lastX = x
+                lastY = y
+            }
+            if (started) canvas.drawPath(path, p)
+            if (values.size == 1) canvas.drawCircle(lastX, lastY, max(2f, widthPx / 70f), filled)
+        }
+        return bitmap
+    }
+
+    fun spending(
+        rows: List<WidgetSpendingRow>,
+        palette: WidgetPalette,
+        widthPx: Int,
+        heightPx: Int,
+    ): Bitmap? {
+        if (rows.isEmpty() || widthPx <= 1 || heightPx <= 1) return null
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val size = minOf(widthPx, heightPx).toFloat()
+        val left = (widthPx - size) / 2f
+        val top = (heightPx - size) / 2f
+        val stroke = max(4f, size * 0.22f)
+        val rect = RectF(left + stroke / 2, top + stroke / 2, left + size - stroke / 2, top + size - stroke / 2)
+        val track = paint(palette.outlineVariant, stroke, false)
+        canvas.drawArc(rect, 0f, 360f, false, track)
+        var start = -90f
+        rows.forEach { row ->
+            val sweep = (row.percentage.coerceIn(0f, 1f) * 360f).coerceAtLeast(if (row.percentage > 0f) 1f else 0f)
+            if (sweep > 0f) {
+                canvas.drawArc(rect, start, sweep, false, paint(row.color, stroke, false))
+                start += sweep
+            }
+        }
+        return bitmap
+    }
+
+    fun scoreScale(
+        score: Int,
+        palette: WidgetPalette,
+        widthPx: Int,
+        heightPx: Int,
+    ): Bitmap? {
+        if (widthPx <= 1 || heightPx <= 1) return null
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val gap = max(1f, widthPx * 0.008f)
+        val segment = (widthPx - gap * 9) / 10f
+        for (index in 0 until 10) {
+            val value = index + 1
+            val color = when {
+                value <= 4 -> palette.error
+                value == 5 -> palette.onSurface
+                else -> palette.secondary
+            }
+            val p = paint(if (value <= score) color else palette.outlineVariant)
+            val left = index * (segment + gap)
+            canvas.drawRoundRect(RectF(left, 0f, left + segment, heightPx.toFloat()), heightPx / 2f, heightPx / 2f, p)
+        }
+        return bitmap
+    }
+
+    fun progress(
+        fraction: Float,
+        color: Int,
+        palette: WidgetPalette,
+        widthPx: Int,
+        heightPx: Int,
+    ): Bitmap? {
+        if (widthPx <= 1 || heightPx <= 1) return null
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val r = heightPx / 2f
+        canvas.drawRoundRect(RectF(0f, 0f, widthPx.toFloat(), heightPx.toFloat()), r, r, paint(palette.outlineVariant))
+        val filled = (widthPx * fraction.coerceIn(0f, 1f)).coerceAtLeast(if (fraction > 0f) heightPx.toFloat() else 0f)
+        if (filled > 0f) canvas.drawRoundRect(RectF(0f, 0f, filled, heightPx.toFloat()), r, r, paint(color))
+        return bitmap
+    }
+}
+
+internal fun BigDecimal.money(currency: String): String =
+    com.ivy.ui.money.formatDecimalMoney(this, currency)

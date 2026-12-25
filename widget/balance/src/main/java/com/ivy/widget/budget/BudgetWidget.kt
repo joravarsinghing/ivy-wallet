@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.glance.*
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.*
+import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.layout.*
@@ -110,13 +111,15 @@ private fun BudgetWidgetContent(
     }
     val surface = if (settings.theme == BudgetWidgetTheme.AMOLED) colors.background else colors.surface
     val foreground = ColorProvider(colors.onSurface)
-    val compact = LocalSize.current.height < 144.dp
+    val size = LocalSize.current
+    val compact = size.height < 110.dp
+    val tall = size.height >= 170.dp
     Column(
         GlanceModifier.fillMaxSize().appWidgetBackground()
             .background(surface.copy(alpha = 1f - settings.transparency / 100f))
             .cornerRadius(R.dimen.budget_widget_corner_radius)
             .padding(horizontal = JvySpacing.ActionInset, vertical = if (compact) JvySpacing.Tight else JvySpacing.Related),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -136,11 +139,41 @@ private fun BudgetWidgetContent(
         }
         if (data is BudgetWidgetData.Summary) {
             Column(GlanceModifier.fillMaxWidth().clickable(actionStartActivity(openWallet))) {
-                Text(formatDecimalMoney(data.remaining.abs(), data.currency),
-                    style = TextStyle(color = foreground, fontSize = if (compact) JvyTypography.AmountSmall.fontSize else JvyTypography.Amount.fontSize,
-                        fontWeight = FontWeight.Bold), maxLines = 2)
                 Text(context.getString(if (data.remaining.signum() < 0) R.string.budget_widget_over else R.string.budget_widget_left),
                     style = TextStyle(color = foreground, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
+                Text(formatDecimalMoney(data.remaining.abs(), data.currency),
+                    style = TextStyle(color = foreground,
+                        fontSize = when {
+                            tall -> JvyTypography.AmountLarge.fontSize
+                            compact -> JvyTypography.AmountSmall.fontSize
+                            else -> JvyTypography.Amount.fontSize
+                        },
+                        fontWeight = FontWeight.Bold), maxLines = 2)
+                if (!compact && data.budgetAmount.signum() > 0) {
+                    val fraction = data.spent.divide(data.budgetAmount, 4, java.math.RoundingMode.HALF_UP)
+                        .toFloat().coerceIn(0f, 1f)
+                    LinearProgressIndicator(
+                        progress = fraction,
+                        modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp),
+                        color = ColorProvider(if (data.remaining.signum() < 0) colors.error else colors.secondary),
+                        backgroundColor = ColorProvider(colors.outlineVariant),
+                    )
+                    if (tall) {
+                        Row(GlanceModifier.fillMaxWidth().padding(top = JvySpacing.Tight)) {
+                            Text(
+                                formatDecimalMoney(data.spent, data.currency),
+                                modifier = GlanceModifier.defaultWeight(),
+                                style = TextStyle(color = foreground, fontSize = JvyTypography.Label.fontSize),
+                                maxLines = 1,
+                            )
+                            Text(
+                                formatDecimalMoney(data.budgetAmount, data.currency),
+                                style = TextStyle(color = foreground, fontSize = JvyTypography.Label.fontSize),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
             }
         } else {
             val message = when (data) {

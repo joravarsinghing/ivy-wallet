@@ -1,5 +1,39 @@
 # Public release readiness — execution ledger
 
+## 2026-12-26 home-screen widget suite and Home sync
+
+Applied the installed `glance-canonical-layouts` Android Skill guidance: Glance
+widgets, `SizeMode.Exact`, manifest receiver registration, provider info XML,
+and Exact/resizable tile behavior.
+
+- Added new `widget:home` module with eight widget providers — one for every
+  Jvy Home card: Balance trend, Spending breakdown, Recent activity, Account
+  summary, Safe to spend, Money coming up, Saved reports, and Wealth score &
+  safety net.
+- Shared `HomeWidgetSharedPreferences` keys with HomeViewModel:
+  dashboard visibility, order and trend metric keys are the same DataStore keys.
+  `HomeWidgetRefresh.refreshAll` runs after Home dashboard/trend saves, app
+  startup, privacy changes, and database invalidations. Home visibility hides
+  matching widgets with a clear state; Home order drives widget card choices;
+  trend metric choices change the Balance trend chart series.
+- Added configuration screen: card, Auto/Compact/Chart/Details layout, chart
+  period (7d–1y), System/Light/Dark/AMOLED theme, and transparency. Widgets show
+  adaptive compact/chart/details layouts based on exact Glance size, generated
+  trend line, spending donut, score scale and progress graphics, and a settings
+  action.
+- `HomeWidgetRepository` loads posted transactions/accounts, category spending,
+  scheduled cashflow/goal reservations/settlement commitments, saved reports,
+  and automatic Wealth score/Safety net using existing domain rules; no ledger
+  or schema writes occur. App Lock/Hide balance hides widget data.
+- Updated Budget spending widget to use the full tile with adaptive amount size,
+  category budget progress, and spent/budget totals instead of a sparse centered
+  layout. Trimmed the in-app Wealth score card labels and removed the long
+  explanatory paragraph.
+- Verification: `:widget:home:compileDebugKotlin`, `:widget:balance:compileDebugKotlin`,
+  `:feature:home:testDebugUnitTest` and affected module compilation and
+  `:app:compileReleaseKotlin` passed. No APK built; no device attached for
+  launcher/widget-render validation.
+
 ## 2026-12-26 signed release 0.9.6 / 258
 
 Official numbered script build completed on explicit owner request:

@@ -1,0 +1,66 @@
+<resources>
+    <string name="home_widget_money_trends">Jvy · Balance trend</string>
+    <string name="home_widget_spending">Jvy · Spending breakdown</string>
+    <string name="home_widget_recent">Jvy · Recent activity</string>
+    <string name="home_widget_accounts">Jvy · Account summary</string>
+    <string name="home_widget_safe_to_spend">Jvy · Safe to spend</string>
+    <string name="home_widget_money_coming">Jvy · Money coming up</string>
+    <string name="home_widget_saved_reports">Jvy · Saved reports</string>
+    <string name="home_widget_wealth">Jvy · Wealth score &amp; safety net</string>
+
+    <string name="home_widget_configure">Configure Jvy widget</string>
+    <string name="home_widget_loading">Loading…</string>
+    <string name="home_widget_unavailable">Jvy data unavailable</string>
+    <string name="home_widget_hidden_security">Hidden while App Lock or Hide balance is on</string>
+    <string name="home_widget_hidden_on_home">Hidden on Home. Enable this card in Home customization.</string>
+    <string name="home_widget_open">Open Jvy</string>
+    <string name="home_widget_empty">No data yet</string>
+    <string name="home_widget_trend_empty">No recorded activity in this period</string>
+    <string name="home_widget_spending_empty">No spending in this period</string>
+    <string name="home_widget_recent_empty">No recent transactions</string>
+    <string name="home_widget_accounts_empty">No accounts included in balance</string>
+    <string name="home_widget_forecast_empty">Nothing scheduled in the next 30 days</string>
+    <string name="home_widget_reports_empty">No saved reports yet</string>
+
+    <string name="home_widget_balance">Balance</string>
+    <string name="home_widget_income">Income</string>
+    <string name="home_widget_spent">Spent</string>
+    <string name="home_widget_saved_rate">Saved</string>
+    <string name="home_widget_safe_to_spend_label">Safe to spend</string>
+    <string name="home_widget_available_now">Available now</string>
+    <string name="home_widget_coming_in">Coming in</string>
+    <string name="home_widget_going_out">Going out</string>
+    <string name="home_widget_lowest">Lowest projected</string>
+    <string name="home_widget_shortfall">Shortfall</string>
+    <string name="home_widget_next_30">Next 30 days</string>
+    <string name="home_widget_recent_title">Recent activity</string>
+    <string name="home_widget_accounts_title">Accounts</string>
+    <string name="home_widget_spending_title">Where money went</string>
+    <string name="home_widget_reports_title">Saved reports</string>
+    <string name="home_widget_wealth_title">Wealth score</string>
+    <string name="home_widget_safety_title">Safety net</string>
+    <string name="home_widget_tentative">Tentative</string>
+    <string name="home_widget_score_value">%1$d / 10</string>
+    <string name="home_widget_band_low">Needs attention</string>
+    <string name="home_widget_band_balanced">Balanced</string>
+    <string name="home_widget_band_good">Good</string>
+    <string name="home_widget_safety_coverage">%1$s of %2$d months</string>
+    <string name="home_widget_safety_remaining">%1$s to go</string>
+    <string name="home_widget_safety_met">Target met</string>
+    <string name="home_widget_essential_refine">Refine with essential categories in Goals</string>
+    <string name="home_widget_period">%1$s</string>
+
+    <string name="home_widget_config_title">Configure Jvy widget</string>
+    <string name="home_widget_config_card">Home card</string>
+    <string name="home_widget_config_layout">Tile style</string>
+    <string name="home_widget_config_range">Chart period</string>
+    <string name="home_widget_config_theme">Widget theme</string>
+    <string name="home_widget_config_transparency">Background transparency · %1$d%%</string>
+    <string name="home_widget_config_sync_note">Home dashboard visibility, order and trend metric choices update Android widgets automatically. Tapping a widget opens Jvy.</string>
+    <string name="home_widget_config_save_error">Could not save this widget. Try again.</string>
+    <string name="home_widget_theme_system">System / Material You</string>
+    <string name="home_widget_theme_light">Light</string>
+    <string name="home_widget_theme_dark">Dark</string>
+    <string name="home_widget_theme_amoled">AMOLED</string>
+    <string name="home_widget_autosave">Save widget</string>
+</resources>

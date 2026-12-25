@@ -158,10 +158,5 @@ internal fun WealthScoreSummary(
                 }
             }
         }
-        Text(
-            stringResource(R.string.financial_health_wealth_basis_detail),
-            style = JvyTypography.Supporting,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }

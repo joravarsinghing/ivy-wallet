@@ -6,6 +6,17 @@ The current distribution channel is **prerelease**, not device-certified stable.
 
 ## Unreleased
 
+- Expanded home-screen widgets to cover every Jvy Home card: Balance trend,
+  Spending breakdown, Recent activity, Account summary, Safe to spend, Money
+  coming up, Saved reports, and Wealth score & safety net. Each uses Glance
+  Exact sizing with Auto/Compact/Chart/Details tile styles, selectable chart
+  period, theme, transparency, generated trend/donut/score/progress charts, and
+  a configuration screen. Home visibility hides matching widgets, Home order
+  drives the card picker, and Home trend-metric changes plus transaction/account/
+  budget updates refresh Android widgets automatically. The Budget widget now
+  uses the available tile space with adaptive amount size and progress bar, and
+  the in-app Wealth score card has shorter labels and no explanatory paragraph.
+
 - Added an automatic **Wealth score** (1-10): 1-4 needs attention, 5 balanced, 6-10 good.
   Built from recorded income and spending, with net worth adjusting the baseline by one
   point. It works from one month or current-month activity with a tentative label and is

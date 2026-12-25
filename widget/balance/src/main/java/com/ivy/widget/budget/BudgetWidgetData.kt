@@ -48,7 +48,13 @@ internal sealed interface BudgetWidgetData {
     data object Hidden : BudgetWidgetData
     data object NoBudget : BudgetWidgetData
     data object Unavailable : BudgetWidgetData
-    data class Summary(val name: String, val currency: String, val remaining: BigDecimal) : BudgetWidgetData
+    data class Summary(
+        val name: String,
+        val currency: String,
+        val remaining: BigDecimal,
+        val budgetAmount: BigDecimal = BigDecimal.ZERO,
+        val spent: BigDecimal = BigDecimal.ZERO,
+    ) : BudgetWidgetData
 }
 
 internal class BudgetWidgetRepository @Inject constructor(
@@ -82,7 +88,14 @@ internal class BudgetWidgetRepository @Inject constructor(
         val spending = calculator.calculate(budget, history(range.toCloseTimeRange()), accounts(Unit), code)
         if (isHidden()) return@withContext BudgetWidgetData.Hidden
         if (!spending.complete) return@withContext BudgetWidgetData.Unavailable
-        val remaining = (BigDecimal.valueOf(budget.amount) - spending.amount).setScale(2, RoundingMode.HALF_EVEN)
-        BudgetWidgetData.Summary(budget.name, code, remaining)
+        val budgetAmount = BigDecimal.valueOf(budget.amount).setScale(2, RoundingMode.HALF_EVEN)
+        val remaining = budgetAmount - spending.amount.setScale(2, RoundingMode.HALF_EVEN)
+        BudgetWidgetData.Summary(
+            name = budget.name,
+            currency = code,
+            remaining = remaining,
+            budgetAmount = budgetAmount,
+            spent = spending.amount.setScale(2, RoundingMode.HALF_EVEN),
+        )
     }
 }

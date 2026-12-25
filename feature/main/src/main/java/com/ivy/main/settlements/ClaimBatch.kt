@@ -2,6 +2,7 @@ package com.ivy.main.settlements
 
 import com.ivy.data.settlements.Settlement
 import com.ivy.data.settlements.SettlementKind
+import com.ivy.data.settlements.SettlementPayment
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -15,6 +16,43 @@ internal enum class RepeatFrequency(val label: String) {
 }
 
 internal const val MAX_REPEAT_CLAIMS = 366
+internal const val MAX_TAG_NAME_LENGTH = 40
+
+internal enum class BulkClaimStatusAction {
+    MARK_SUBMITTED,
+    MARK_NOT_SUBMITTED,
+    RECORD_FULL_REIMBURSEMENT,
+}
+
+internal fun normalizeTagName(raw: String): String =
+    raw.trim().take(MAX_TAG_NAME_LENGTH).lowercase(java.util.Locale.getDefault())
+
+internal fun updateClaimTagIds(current: Set<String>, changes: Set<String>, add: Boolean): Set<String> =
+    if (add) current + changes else current - changes
+
+internal fun Settlement.withSubmittedState(submitted: Boolean): Settlement =
+    if (kind != SettlementKind.REIMBURSEMENT || settled) this else copy(submitted = submitted)
+
+/**
+ * Records the remaining incoming claim balance as a payment tracked outside accounts.
+ * Account balances and bank transactions are untouched; any separate balance you owe stays open.
+ */
+internal fun Settlement.withFullReimbursementRecorded(): Settlement {
+    if (kind != SettlementKind.REIMBURSEMENT) return this
+    val balances = balances.toMutableList()
+    val claim = balances.firstOrNull() ?: return this
+    if (claim.from != null && claim.outstanding > 0L) {
+        balances[0] = claim.copy(payments = claim.payments + SettlementPayment(claim.outstanding))
+    }
+    return copy(balances = balances, submitted = true)
+}
+
+internal fun Settlement.statusLabel(): String = when {
+    kind == SettlementKind.SHARED_BILL -> if (settled) "Settled" else "Open"
+    settled || balances.firstOrNull()?.outstanding == 0L -> "Reimbursed"
+    submitted -> "Submitted"
+    else -> "To submit"
+}
 
 internal val DEFAULT_SELECTED_DAYS: Set<DayOfWeek> = linkedSetOf(
     DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY,

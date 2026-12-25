@@ -20,6 +20,10 @@ import com.ivy.data.db.dao.read.TagDao
 import com.ivy.data.db.dao.read.TransactionDao
 import com.ivy.data.db.entity.TagEntity
 import com.ivy.data.db.entity.TransactionEntity
+import com.ivy.data.model.TagId
+import com.ivy.data.model.primitive.NotBlankTrimmedString
+import com.ivy.data.repository.TagRepository
+import com.ivy.data.repository.mapper.TagMapper
 import com.ivy.data.settlements.*
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -72,6 +76,8 @@ internal class SettlementsViewModel @Inject constructor(
     private val accounts: AccountDao,
     private val settings: SettingsDao,
     private val tags: TagDao,
+    private val tagRepository: TagRepository,
+    private val tagMapper: TagMapper,
     private val transactions: TransactionDao,
     private val preferences: SharedPrefs,
     private val categoryRepository: CategoryRepository,
@@ -366,12 +372,69 @@ internal class SettlementsViewModel @Inject constructor(
             done()
         }
 
-    fun updateTags(records: List<Settlement>, tagId: String, add: Boolean, done: () -> Unit) =
+    fun createTag(name: String, done: (TagEntity) -> Unit) {
+        if (busy) return
+        val clean = normalizeTagName(name)
+        if (clean.isEmpty()) {
+            error = "Enter a tag name."
+            return
+        }
+        error = null
+        busy = true
+        viewModelScope.launch {
+            try {
+                val existing = tags.findAll()
+                val duplicate = existing.firstOrNull { it.name.equals(clean, ignoreCase = true) }
+                if (duplicate != null) {
+                    error = "A tag named “${duplicate.name}” already exists."
+                    return@launch
+                }
+                val id = UUID.randomUUID()
+                val nameValue = checkNotNull(NotBlankTrimmedString.from(clean).getOrNull())
+                tagRepository.save(tagMapper.createNewTag(TagId(id), nameValue))
+                val entity = checkNotNull(tags.findByIds(id)) { "The new tag could not be loaded." }
+                context = context?.copy(tags = tags.findAll())
+                done(entity)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                error = "Couldn’t create this tag. Try again."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun updateTags(records: List<Settlement>, tagIds: Set<String>, add: Boolean, done: () -> Unit) =
         run("Couldn’t update the tags on the selected claims. Try again.") {
             require(records.isNotEmpty() && records.all { it.kind == SettlementKind.REIMBURSEMENT })
-            require(UUID.fromString(tagId).toString() == tagId) { "Choose a valid tag." }
+            val validIds = tags.findAll().mapTo(HashSet()) { it.id.toString() }
+            require(tagIds.isNotEmpty() && tagIds.all { it in validIds }) { "Choose at least one tag." }
             repository.updateMany(records.map { it.id }) { current ->
-                current.copy(tagIds = if (add) current.tagIds + tagId else current.tagIds - tagId)
+                current.copy(tagIds = updateClaimTagIds(current.tagIds, tagIds, add))
+            }
+            notice = if (records.size == 1) "Tags updated on 1 claim." else "Tags updated on ${records.size} claims."
+            done()
+        }
+
+    fun updateStatus(records: List<Settlement>, action: BulkClaimStatusAction, done: () -> Unit) =
+        run("Couldn’t update the selected claims. Try again.") {
+            require(records.isNotEmpty() && records.all { it.kind == SettlementKind.REIMBURSEMENT })
+            val count = records.size
+            repository.updateMany(records.map { it.id }) { current ->
+                when (action) {
+                    BulkClaimStatusAction.MARK_SUBMITTED -> current.withSubmittedState(true)
+                    BulkClaimStatusAction.MARK_NOT_SUBMITTED -> current.withSubmittedState(false)
+                    BulkClaimStatusAction.RECORD_FULL_REIMBURSEMENT -> current.withFullReimbursementRecorded()
+                }
+            }
+            notice = when (action) {
+                BulkClaimStatusAction.MARK_SUBMITTED ->
+                    if (count == 1) "1 claim marked submitted." else "$count claims marked submitted."
+                BulkClaimStatusAction.MARK_NOT_SUBMITTED ->
+                    if (count == 1) "1 claim marked not submitted." else "$count claims marked not submitted."
+                BulkClaimStatusAction.RECORD_FULL_REIMBURSEMENT ->
+                    "Full reimbursement recorded outside accounts. Account balances did not change."
             }
             done()
         }

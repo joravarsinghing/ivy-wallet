@@ -170,9 +170,30 @@ class SettlementsAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) 
                     onBulkTags = { _, _, _, _ -> },
                     onBulkDelete = { _, _ -> },
                     onClearError = {},
+                    onBulkStatus = { _, _, _ -> },
+                    onCreateTag = { _, _ -> },
                 )
             }
         }
+    }
+
+    @Test fun bulkTagDialogCanCreateNewTagAndSelectSeveral() = render {
+        val reimbursement = TagEntity(UUID.randomUUID(), "Reimbursement", null, 0xFF00695C.toInt(), null, 0.0,
+            Instant.EPOCH, false, Instant.EPOCH)
+        val travel = TagEntity(UUID.randomUUID(), "Travel", null, 0xFF1E88E5.toInt(), null, 0.0,
+            Instant.EPOCH, false, Instant.EPOCH)
+        BulkTagDialogContent(
+            add = true,
+            tags = listOf(travel, reimbursement),
+            claimCount = 2,
+            busy = false,
+            error = null,
+            onDismiss = {},
+            onConfirm = {},
+            onCreateTag = { _, _ -> },
+            tagUsage = mapOf(travel.id.toString() to 1, reimbursement.id.toString() to 2),
+            initialCreating = true,
+        )
     }
 
     @Test fun attachmentTilesForImagePdfAndFallback() = render {

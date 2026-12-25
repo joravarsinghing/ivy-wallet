@@ -266,6 +266,79 @@ class ClaimBatchTest {
     }
 
     @Test
+    fun bulkTagHelpersNormalizeNamesAndAddOrRemoveSets() {
+        assertEquals("reimbursement", normalizeTagName("  ReIMBURSEMENT  "))
+        assertEquals(MAX_TAG_NAME_LENGTH, normalizeTagName("x".repeat(MAX_TAG_NAME_LENGTH + 10)).length)
+        assertEquals("", normalizeTagName("   "))
+
+        val a = UUID.randomUUID().toString()
+        val b = UUID.randomUUID().toString()
+        val c = UUID.randomUUID().toString()
+        val current = setOf(a, b)
+        assertEquals(setOf(a, b, c), updateClaimTagIds(current, setOf(c), add = true))
+        assertEquals(setOf(a), updateClaimTagIds(current, setOf(b, c), add = false))
+        assertEquals(current, updateClaimTagIds(current, emptySet(), add = true))
+    }
+
+    @Test
+    fun bulkSubmittedStateLeavesCompletedClaimsAlone() {
+        val open = directClaim(submitted = false)
+        val changed = open.withSubmittedState(true)
+        assertTrue(changed.submitted)
+        assertFalse(changed.withSubmittedState(false).submitted)
+        assertEquals("Submitted", changed.statusLabel())
+        assertEquals("To submit", open.statusLabel())
+
+        val completed = directClaim(submitted = true, paid = 1000L)
+        assertEquals("Reimbursed", completed.statusLabel())
+        assertEquals(completed, completed.withSubmittedState(false))
+    }
+
+    @Test
+    fun fullReimbursementRecordsOnlyTheIncomingClaimBalance() {
+        val passThrough = createSettlement(
+            SettlementKind.REIMBURSEMENT, "Supplies", "AED", "600", "Dad", emptyList(), null,
+            "Company", false, "", emptySet(), null,
+        ).copy(
+            balances = listOf(
+                com.ivy.data.settlements.SettlementBalance("Company", null, 60_000L,
+                    payments = listOf(SettlementPayment(10_000L))),
+                com.ivy.data.settlements.SettlementBalance(null, "Dad", 60_000L),
+            ),
+        ).also { it.validate() }
+        assertEquals("To submit", passThrough.statusLabel())
+
+        val settledIncoming = passThrough.withFullReimbursementRecorded()
+        settledIncoming.validate()
+        assertTrue(settledIncoming.submitted)
+        assertEquals(0L, settledIncoming.balances[0].outstanding)
+        assertEquals(listOf(10_000L, 50_000L), settledIncoming.balances[0].payments.map { it.amount })
+        assertTrue(settledIncoming.balances[0].payments.all { it.transactionId == null })
+        assertEquals(60_000L, settledIncoming.balances[1].outstanding)
+        assertEquals("Reimbursed", settledIncoming.statusLabel())
+        assertFalse(settledIncoming.settled)
+
+        val direct = createSettlement(
+            SettlementKind.REIMBURSEMENT, "Supplies", "AED", "600", "Dad", emptyList(), null,
+            "Company", true, "", emptySet(), null,
+        )
+        val completed = direct.withFullReimbursementRecorded()
+        completed.validate()
+        assertTrue(completed.settled)
+        assertEquals("Reimbursed", completed.statusLabel())
+        assertEquals(completed, completed.withFullReimbursementRecorded())
+    }
+
+    @Test
+    fun sharedBillStatusStaysOpenOrSettled() {
+        val bill = createSettlement(SettlementKind.SHARED_BILL, "Dinner", "AED", "250", "Jalaj",
+            listOf("Jyoti", "Jalaj"), null, "", false, "", emptySet(), null)
+        assertEquals("Open", bill.statusLabel())
+        val paid = bill.copy(balances = bill.balances.map { it.copy(payments = listOf(SettlementPayment(it.outstanding))) })
+        assertEquals("Settled", paid.statusLabel())
+    }
+
+    @Test
     fun repeatRejectsEmptyDuplicateDatesAndInvalidSource() {
         val source = directClaim()
         listOf(emptyList(), listOf(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 1))).forEach { dates ->

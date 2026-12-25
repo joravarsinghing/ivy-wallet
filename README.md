@@ -163,6 +163,8 @@ Open **Plan → Bill splits** or **Plan → Reimbursements** to split a bill or 
 
 For a work claim, choose **Track a reimbursement**, enter the payer or company, and add the merchant, expense date, and category if useful. Open the saved claim to attach multiple PDFs and receipt images, or use **Save copy** to download one later. In **Reimbursements**, group by payer or filter claims before exporting. Excel is a compact expense report with **Expenses** and **Proof register** sheets, dates, categories, vendors, descriptions, amounts, proof IDs and a claimed total. CSV uses the same expense columns. Choose ZIP to get the workbook plus an **Evidence** folder grouped by date and category with numbered `P01` proof files and claim-ready names.
 
+Long-press or select claims for bulk actions: export, searchable multi-tag editing with inline **New tag** creation, **Mark submitted** / **Mark not submitted**, **Record full reimbursement** (tracked outside accounts unless recorded individually), or delete.
+
 ### 11. Use multiple currencies
 
 Set a main currency in **Settings** and give each account its correct currency. Visit **Exchange rates** to see the quote provider, provider date and time of last successful update. Tap **Refresh** when you want newer reference quotes; stale/offline conditions are labelled. Manual rate overrides are preserved when automatic quotes refresh.

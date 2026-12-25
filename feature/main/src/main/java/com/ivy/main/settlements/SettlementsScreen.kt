@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ivy.base.model.TransactionType
+import com.ivy.data.db.entity.TagEntity
 import com.ivy.data.settlements.*
 import com.ivy.design.system.*
 import com.ivy.navigation.EditTransactionScreen
@@ -343,6 +344,8 @@ fun SettlementsScreen(route: SettlementsScreen) {
                         onDelete = { record, done -> vm.delete(record, done) },
                         onBulkDelete = vm::deleteMany,
                         onBulkTags = vm::updateTags,
+                        onBulkStatus = vm::updateStatus,
+                        onCreateTag = vm::createTag,
                         onReorder = vm::reorderSettlements,
                         loadAttachmentSummary = vm::attachmentSummary,
                         loadThumbnail = vm::attachmentThumbnail,
@@ -407,7 +410,9 @@ internal fun SettlementList(
     onEditStructure: ((Settlement) -> Unit)? = null,
     onDelete: ((Settlement, () -> Unit) -> Unit)? = null,
     onBulkDelete: ((List<Settlement>, () -> Unit) -> Unit)? = null,
-    onBulkTags: ((List<Settlement>, String, Boolean, () -> Unit) -> Unit)? = null,
+    onBulkTags: ((List<Settlement>, Set<String>, Boolean, () -> Unit) -> Unit)? = null,
+    onBulkStatus: ((List<Settlement>, BulkClaimStatusAction, () -> Unit) -> Unit)? = null,
+    onCreateTag: ((String, (TagEntity) -> Unit) -> Unit)? = null,
     onReorder: ((List<String>, List<String>, () -> Unit) -> Unit)? = null,
     loadAttachmentSummary: (suspend (String) -> ClaimAttachmentSummary?)? = null,
     loadThumbnail: (suspend (String, ClaimReceipt, Int) -> Bitmap?)? = null,
@@ -569,6 +574,8 @@ internal fun SettlementList(
                     onClose = closeSelection,
                     onExport = onExport,
                     onBulkTags = onBulkTags,
+                    onBulkStatus = onBulkStatus,
+                    onCreateTag = onCreateTag,
                     onBulkDelete = onBulkDelete,
                     onClearError = clearError,
                     fileNameFor = exportFileName,
@@ -985,22 +992,31 @@ internal fun ClaimSelectionBar(
     visibleIds: List<String>,
     matchingIds: List<String>,
     allSelected: Boolean,
-    tags: List<com.ivy.data.db.entity.TagEntity>,
+    tags: List<TagEntity>,
     error: String?,
     busy: Boolean,
     showSettled: Boolean,
     onToggleAll: () -> Unit,
     onClose: () -> Unit,
     onExport: ((List<String>, ClaimExportFormat, android.net.Uri) -> Unit)?,
-    onBulkTags: ((List<Settlement>, String, Boolean, () -> Unit) -> Unit)?,
+    onBulkTags: ((List<Settlement>, Set<String>, Boolean, () -> Unit) -> Unit)?,
     onBulkDelete: ((List<Settlement>, () -> Unit) -> Unit)?,
     onClearError: (() -> Unit)?,
     fileNameFor: ((List<String>, ClaimExportFormat) -> String)? = null,
+    onBulkStatus: ((List<Settlement>, BulkClaimStatusAction, () -> Unit) -> Unit)? = null,
+    onCreateTag: ((String, (TagEntity) -> Unit) -> Unit)? = null,
 ) {
     var tagMenu by remember { mutableStateOf(false) }
     var tagAction by remember { mutableStateOf<BulkTagAction?>(null) }
+    var statusMenu by remember { mutableStateOf(false) }
+    var confirmReimbursement by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val removable = tags.filter { tag -> selectedRecords.any { tag.id.toString() in it.tagIds } }
+    val tagUsage = tags.associate { tag -> tag.id.toString() to selectedRecords.count { tag.id.toString() in it.tagIds } }
+    val openRecords = selectedRecords.filter { !it.settled }
+    val canMarkSubmitted = openRecords.any { !it.submitted }
+    val canMarkNotSubmitted = openRecords.any { it.submitted }
+    val reimbursable = openRecords.filter { (it.balances.firstOrNull()?.outstanding ?: 0L) > 0L }
     Surface(
         modifier = modifier.fillMaxWidth().testTag("claim_selection_bar"),
         shape = JvyShapes.Card,
@@ -1083,15 +1099,62 @@ internal fun ClaimSelectionBar(
                         }
                         DropdownMenu(tagMenu, { tagMenu = false }) {
                             DropdownMenuItem(
-                                text = { Text("Add tag…") },
+                                text = { Text("Add tags…") },
                                 onClick = { tagMenu = false; onClearError?.invoke(); tagAction = BulkTagAction.ADD },
-                                enabled = tags.isNotEmpty(),
+                                enabled = !busy,
                             )
                             DropdownMenuItem(
-                                text = { Text("Remove tag…") },
+                                text = { Text("Remove tags…") },
                                 onClick = { tagMenu = false; onClearError?.invoke(); tagAction = BulkTagAction.REMOVE },
                                 enabled = removable.isNotEmpty(),
                             )
+                        }
+                    }
+                }
+                if (onBulkStatus != null && !showSettled && openRecords.isNotEmpty()) {
+                    Box {
+                        JvyTextButton(
+                            { statusMenu = true },
+                            modifier = Modifier.testTag("claim_selection_status"),
+                            enabled = !busy,
+                        ) {
+                            Icon(JvyIcons.Check, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(JvySpacing.Tight))
+                            Text("Status")
+                        }
+                        DropdownMenu(statusMenu, { statusMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Mark submitted") },
+                                onClick = {
+                                    statusMenu = false
+                                    onClearError?.invoke()
+                                    onBulkStatus(openRecords.filter { !it.submitted }, BulkClaimStatusAction.MARK_SUBMITTED) {}
+                                },
+                                enabled = !busy && canMarkSubmitted,
+                                leadingIcon = { Icon(JvyIcons.Check, null, modifier = Modifier.size(20.dp)) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Mark not submitted") },
+                                onClick = {
+                                    statusMenu = false
+                                    onClearError?.invoke()
+                                    onBulkStatus(openRecords.filter { it.submitted }, BulkClaimStatusAction.MARK_NOT_SUBMITTED) {}
+                                },
+                                enabled = !busy && canMarkNotSubmitted,
+                                leadingIcon = { Icon(JvyIcons.EditPencil, null, modifier = Modifier.size(20.dp)) },
+                            )
+                            if (reimbursable.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("Record full reimbursement…") },
+                                    onClick = {
+                                        statusMenu = false
+                                        onClearError?.invoke()
+                                        confirmReimbursement = true
+                                    },
+                                    enabled = !busy,
+                                    leadingIcon = { Icon(JvyIcons.Check, null, modifier = Modifier.size(20.dp)) },
+                                )
+                            }
                         }
                     }
                 }
@@ -1118,8 +1181,39 @@ internal fun ClaimSelectionBar(
             busy = busy,
             error = error,
             onDismiss = { if (!busy) { onClearError?.invoke(); tagAction = null } },
-            onConfirm = { tagId ->
-                onBulkTags?.invoke(selectedRecords, tagId, action == BulkTagAction.ADD) { tagAction = null }
+            onConfirm = { tagIds ->
+                onBulkTags?.invoke(selectedRecords, tagIds, action == BulkTagAction.ADD) { tagAction = null }
+            },
+            onCreateTag = if (action == BulkTagAction.ADD) onCreateTag else null,
+            tagUsage = tagUsage,
+        )
+    }
+    if (confirmReimbursement) {
+        val count = reimbursable.size
+        AlertDialog(
+            onDismissRequest = { if (!busy) confirmReimbursement = false },
+            title = { Text("Record full reimbursement?") },
+            text = {
+                Text(
+                    "This marks $count selected ${if (count == 1) "claim" else "claims"} as submitted and records the " +
+                        "remaining reimbursement as received, tracked outside accounts. Account balances and bank " +
+                        "transactions will not change, and any separate amount you owe the original payer stays open. " +
+                        "You can remove an individual payment from a claim later.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy && count > 0,
+                    onClick = {
+                        onBulkStatus?.invoke(reimbursable, BulkClaimStatusAction.RECORD_FULL_REIMBURSEMENT) {
+                            confirmReimbursement = false
+                            onClose()
+                        }
+                    },
+                ) { Text("Record reimbursement") }
+            },
+            dismissButton = {
+                TextButton({ confirmReimbursement = false }, enabled = !busy) { Text("Cancel") }
             },
         )
     }
@@ -2340,13 +2434,7 @@ private fun ChoiceRow(text: String, checked: Boolean, change: (Boolean) -> Unit)
 
 private fun SettlementKind.label() = if (this == SettlementKind.SHARED_BILL) "Shared bill" else "Reimbursement"
 
-private fun Settlement.status() = when {
-    settled -> "Settled"
-    kind == SettlementKind.SHARED_BILL -> "Open"
-    balances.first().outstanding == 0L -> "Reimbursed"
-    submitted -> "Submitted"
-    else -> "To submit"
-}
+private fun Settlement.status() = statusLabel()
 
 private fun SettlementBalance.label() = when {
     from == null -> "You owe $to"

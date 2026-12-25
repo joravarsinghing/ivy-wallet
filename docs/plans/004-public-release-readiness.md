@@ -1,5 +1,30 @@
 # Public release readiness — execution ledger
 
+## 2026-12-25 reimbursement bulk tags, status actions and label fix
+
+- Replaced the single-choice radio **Add tag** dialog with a searchable
+  multi-select tag picker matching the other tag pickers: checkboxes, tag usage
+  counts, multi-add/multi-remove, and inline **New tag** creation. New tags use
+  the shared `TagRepository`/`TagMapper` contract so other features see them.
+- Added a **Status** menu to the claim selection bar: **Mark submitted**,
+  **Mark not submitted**, and **Record full reimbursement…** with confirmation.
+  Full reimbursement records the remaining incoming claim balance as a payment
+  tracked outside accounts (no bank/account balance changes); any separate
+  amount owed to the original payer stays open. Completed claims are left alone
+  by submitted toggles.
+- Fixed claim status text: a fully paid claim now displays **Reimbursed** instead
+  of **Settled**; shared bills still display Open/Settled.
+- Added unit tests for name normalization, multi-tag add/remove, submitted
+  toggles, full-reimbursement payment conservation, and status labels.
+- Added adaptive Paparazzi previews for the new tag creation state and updated
+  selection-bar preview with Status. Inspected Phone and LargeText previews;
+  owner visual approval and physical-device interaction remain pending.
+
+Verification: `:feature:main:testDebugUnitTest`, `:shared:ui:core:testDebugUnitTest`
+(DesignUsageContractTest, NavigationLayoutContractTest), and
+`:app:compileReleaseKotlin` passed. No APK was built for this follow-up; the
+signed v0.9.5 artifact predates these changes.
+
 ## 2026-12-25 signed reimbursement-export release 0.9.5 / 257
 
 Official numbered script build completed on explicit owner request:

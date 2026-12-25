@@ -8,17 +8,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +49,8 @@ import com.ivy.data.db.entity.TagEntity
 import com.ivy.data.settlements.Settlement
 import com.ivy.design.system.JvyButton
 import com.ivy.design.system.JvyFormDialogFrame
+import com.ivy.design.system.JvyIcons
+import com.ivy.design.system.JvyOutlinedButton
 import com.ivy.design.system.JvyReorderFrame
 import com.ivy.design.system.JvyReorderRow
 import com.ivy.design.system.JvyShapes
@@ -291,59 +299,198 @@ internal fun BulkTagDialog(
     busy: Boolean,
     error: String?,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
+    onConfirm: (Set<String>) -> Unit,
+    onCreateTag: ((String, (TagEntity) -> Unit) -> Unit)? = null,
+    tagUsage: Map<String, Int> = emptyMap(),
 ) {
-    var chosenId by rememberSaveable(add, tags.size) { mutableStateOf<String?>(null) }
     val close = { if (!busy) onDismiss() }
-    val title = if (add) "Add tag" else "Remove tag"
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
-        JvyFormDialogFrame(
-            title,
-            close,
-            closeEnabled = !busy,
-            footer = {
-                JvyButton(
-                    onClick = { chosenId?.let(onConfirm) },
+        BulkTagDialogContent(
+            add = add,
+            tags = tags,
+            claimCount = claimCount,
+            busy = busy,
+            error = error,
+            onDismiss = onDismiss,
+            onConfirm = onConfirm,
+            onCreateTag = onCreateTag,
+            tagUsage = tagUsage,
+        )
+    }
+}
+
+/** The dialog body is separate so the tag picker can be rendered directly in preview tests. */
+@Composable
+internal fun BulkTagDialogContent(
+    add: Boolean,
+    tags: List<TagEntity>,
+    claimCount: Int,
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onConfirm: (Set<String>) -> Unit,
+    onCreateTag: ((String, (TagEntity) -> Unit) -> Unit)? = null,
+    tagUsage: Map<String, Int> = emptyMap(),
+    initialCreating: Boolean = false,
+) {
+    var query by rememberSaveable(add) { mutableStateOf("") }
+    var chosen by rememberSaveable(add) { mutableStateOf(arrayListOf<String>()) }
+    var creating by rememberSaveable(add) { mutableStateOf(initialCreating) }
+    var newName by rememberSaveable(add) { mutableStateOf("") }
+    val chosenIds = chosen.toSet()
+    val close = { if (!busy) onDismiss() }
+    val title = if (add) "Add tags" else "Remove tags"
+    val normalizedNew = normalizeTagName(newName)
+    val duplicateName = normalizedNew.isNotEmpty() && tags.any { it.name.equals(normalizedNew, ignoreCase = true) }
+    val visibleTags = tags.filter { tag ->
+        val usage = tagUsage[tag.id.toString()]
+        val applicable = when {
+            usage == null -> true
+            add -> usage < claimCount
+            else -> usage > 0
+        }
+        applicable && (query.isBlank() || tag.name.contains(query.trim(), ignoreCase = true))
+    }.sortedBy { it.name.lowercase(Locale.getDefault()) }
+    val createTag: () -> Unit = {
+        val create = onCreateTag
+        if (create != null) {
+            create(newName) { created ->
+                val id = created.id.toString()
+                if (id !in chosen) chosen = ArrayList(chosen + id)
+                creating = false
+                newName = ""
+                query = ""
+            }
+        }
+    }
+    val createEnabled = !busy && onCreateTag != null && normalizedNew.isNotEmpty() && !duplicateName
+    JvyFormDialogFrame(
+        title,
+        close,
+        closeEnabled = !busy,
+        footer = {
+            if (add && creating && onCreateTag != null) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = chosenId != null && !busy,
+                    horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    JvyTextButton(
+                        onClick = { creating = false; newName = "" },
+                        enabled = !busy,
+                    ) { Text("Cancel") }
+                    JvyButton(
+                        onClick = createTag,
+                        modifier = Modifier.weight(1f).testTag("bulk_tag_create"),
+                        enabled = createEnabled,
+                    ) {
+                        Text(if (busy) "Creating…" else "Create & select")
+                    }
+                }
+            } else {
+                JvyButton(
+                    onClick = { if (chosenIds.isNotEmpty()) onConfirm(chosenIds) },
+                    modifier = Modifier.fillMaxWidth().testTag("bulk_tag_confirm"),
+                    enabled = chosenIds.isNotEmpty() && !busy,
                 ) {
                     Text(
                         when {
                             busy -> "Saving…"
-                            add -> "Add tag"
-                            else -> "Remove tag"
+                            add -> if (chosenIds.size == 1) "Add tag" else "Add ${chosenIds.size} tags"
+                            else -> if (chosenIds.size == 1) "Remove tag" else "Remove ${chosenIds.size} tags"
                         },
                     )
                 }
-            },
-        ) {
+            }
+        },
+    ) {
+        Text(
+            if (add) "Choose one or more tags to add to $claimCount selected claims."
+            else "Choose one or more tags to remove from $claimCount selected claims.",
+            style = JvyTypography.Supporting,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().testTag("bulk_tag_search"),
+            label = { Text("Search tags") },
+            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+            singleLine = true,
+            shape = JvyShapes.Control,
+            enabled = !busy,
+        )
+        if (add && onCreateTag != null) {
+            if (!creating) {
+                JvyOutlinedButton(
+                    onClick = { creating = true },
+                    modifier = Modifier.fillMaxWidth().testTag("bulk_tag_new"),
+                    enabled = !busy,
+                ) {
+                    Icon(JvyIcons.Plus, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(JvySpacing.Tight))
+                    Text("New tag")
+                }
+            } else {
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it.take(MAX_TAG_NAME_LENGTH) },
+                    modifier = Modifier.fillMaxWidth().testTag("bulk_tag_new_name"),
+                    label = { Text("Tag name") },
+                    supportingText = if (duplicateName) {
+                        { Text("A tag with this name already exists.") }
+                    } else null,
+                    singleLine = true,
+                    shape = JvyShapes.Control,
+                    enabled = !busy,
+                )
+            }
+        }
+        if (visibleTags.isEmpty()) {
             Text(
-                if (add) "Choose one tag to add to $claimCount selected claims."
-                else "Choose one tag to remove from $claimCount selected claims.",
+                when {
+                    add && tags.isEmpty() -> "No tags exist yet. Create the first tag above."
+                    query.isNotBlank() -> "No matching tags."
+                    add -> "Every existing tag is already on all selected claims. Create a new tag above."
+                    else -> "None of the selected claims has a tag to remove."
+                },
                 style = JvyTypography.Supporting,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (tags.isEmpty()) {
-                Text(
-                    if (add) "No tags exist yet. Create tags in Categories first."
-                    else "None of the selected claims has a tag to remove.",
-                    style = JvyTypography.Supporting,
-                )
-            }
-            tags.forEach { tag ->
-                val id = tag.id.toString()
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = JvySpacing.TouchTarget)
-                        .selectable(chosenId == id, role = Role.RadioButton, onClick = { chosenId = id }),
-                    horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(chosenId == id, onClick = null)
-                    ClaimTagChip(tag)
+        }
+        visibleTags.forEach { tag ->
+            val id = tag.id.toString()
+            val selected = id in chosenIds
+            val usage = tagUsage[id]
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = JvySpacing.TouchTarget)
+                    .testTag("bulk_tag_option_$id")
+                    .toggleable(
+                        value = selected,
+                        role = Role.Checkbox,
+                        enabled = !busy,
+                        onValueChange = { checked ->
+                            chosen = ArrayList(chosen).apply {
+                                remove(id)
+                                if (checked) add(id)
+                            }
+                        },
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = selected, onCheckedChange = null)
+                Column(Modifier.weight(1f)) { ClaimTagChip(tag) }
+                if (usage != null) {
+                    Text(
+                        "$usage of $claimCount",
+                        style = JvyTypography.Supporting,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-            error?.let { Text(it, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.error) }
         }
+        error?.let { Text(it, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.error) }
     }
 }
 

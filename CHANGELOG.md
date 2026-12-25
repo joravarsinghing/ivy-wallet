@@ -6,6 +6,13 @@ The current distribution channel is **prerelease**, not device-certified stable.
 
 ## Unreleased
 
+- Reimbursement bulk actions now use a searchable multi-select tag picker with
+  inline **New tag** creation, so several tags can be added or removed at once.
+  Selecting claims also shows a **Status** menu for **Mark submitted**,
+  **Mark not submitted**, and **Record full reimbursement…** (confirm first;
+  payments are tracked outside accounts and account balances do not change).
+  Fully paid claims now show **Reimbursed** instead of **Settled**.
+
 - Reimbursement exports now match the claim-ready format: a two-sheet expense
   report (Expenses and Proof register), sequential proof IDs, and a ZIP root
   folder with the workbook and `Evidence <range>/<date/day>/<category>` files.

@@ -124,32 +124,51 @@ fun mapWalletToFinancialHealth(data: WalletHealthData): FinancialHealthInput {
         var fxMissing: Boolean = false,
     )
 
-    val byMonth = mutableMapOf<YearMonth, Accumulator>()
-    rows.sortedBy { it.date }.forEach { row ->
-        val month = YearMonth.from(row.date)
-        val acc = byMonth.getOrPut(month) { Accumulator() }
-        if (row.linkedToLoan) return@forEach
-        acc.postedCount++
-        when (row.kind) {
-            WalletFlowKind.TRANSFER -> Unit
-            WalletFlowKind.INCOME -> convert(row.amount, row.currency)?.let { acc.income = acc.income.add(it) }
-                ?: run { acc.fxMissing = true }
-            WalletFlowKind.EXPENSE -> {
-                acc.expenseCount++
-                if (row.categoryId == null) acc.uncategorizedCount++
-                val converted = convert(row.amount, row.currency)
-                if (converted == null) {
-                    acc.fxMissing = true
-                    return@forEach
-                }
-                when {
-                    row.categoryId != null && row.categoryId in essential ->
-                        if (row.recurring) acc.recurringEssential = acc.recurringEssential.add(converted)
-                        else acc.essential = acc.essential.add(converted)
-                    else -> acc.discretionary = acc.discretionary.add(converted)
+    fun accumulate(source: List<WalletHealthTransaction>): Accumulator {
+        val acc = Accumulator()
+        source.sortedBy { it.date }.forEach { row ->
+            if (row.linkedToLoan) return@forEach
+            acc.postedCount++
+            when (row.kind) {
+                WalletFlowKind.TRANSFER -> Unit
+                WalletFlowKind.INCOME -> convert(row.amount, row.currency)?.let { acc.income = acc.income.add(it) }
+                    ?: run { acc.fxMissing = true }
+                WalletFlowKind.EXPENSE -> {
+                    acc.expenseCount++
+                    if (row.categoryId == null) acc.uncategorizedCount++
+                    val converted = convert(row.amount, row.currency)
+                    if (converted == null) {
+                        acc.fxMissing = true
+                        return@forEach
+                    }
+                    when {
+                        row.categoryId != null && row.categoryId in essential ->
+                            if (row.recurring) acc.recurringEssential = acc.recurringEssential.add(converted)
+                            else acc.essential = acc.essential.add(converted)
+                        else -> acc.discretionary = acc.discretionary.add(converted)
+                    }
                 }
             }
         }
+        return acc
+    }
+
+    val byMonth = rows.groupBy { YearMonth.from(it.date) }
+        .mapValues { (_, monthRows) -> accumulate(monthRows) }
+    val currentAccumulator = posted.filter { YearMonth.from(it.date) == currentMonth }
+        .takeIf { monthRows -> monthRows.any { !it.linkedToLoan } }
+        ?.let(::accumulate)
+    val currentSnapshot = currentAccumulator?.let { acc ->
+        MonthlyFinancialSnapshot(
+            month = currentMonth,
+            income = acc.income,
+            essentialExpenses = acc.essential,
+            discretionaryExpenses = acc.discretionary,
+            fixedObligations = acc.recurringEssential,
+            debtPayments = BigDecimal.ZERO,
+            complete = false,
+            reconciled = false,
+        )
     }
 
     val hasEssentialClassification = essential.isNotEmpty()
@@ -198,6 +217,7 @@ fun mapWalletToFinancialHealth(data: WalletHealthData): FinancialHealthInput {
         debts = debts,
         goals = goals,
         months = months,
+        currentMonth = currentSnapshot,
         dataQuality = FinancialDataQuality(
             missingFxCurrencies = missingFx,
             uncategorizedTransactions = byMonth.values.sumOf { it.uncategorizedCount },

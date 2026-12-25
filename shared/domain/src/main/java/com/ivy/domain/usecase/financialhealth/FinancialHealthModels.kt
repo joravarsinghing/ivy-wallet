@@ -245,6 +245,8 @@ data class FinancialHealthInput(
     val debts: List<DebtSnapshot> = emptyList(),
     val goals: List<GoalSnapshot> = emptyList(),
     val months: List<MonthlyFinancialSnapshot> = emptyList(),
+    /** Current month-to-date snapshot used only for tentative automatic baselines. */
+    val currentMonth: MonthlyFinancialSnapshot? = null,
     val plannedEntries: List<com.ivy.domain.usecase.cashflow.PlannedCashflowEntry> = emptyList(),
     val upcomingObligations30Days: BigDecimal? = null,
     /** Additional protected funds not already represented by goal reservations. */
@@ -346,6 +348,7 @@ data class FinancialHealthReport(
     val strengths: List<String>,
     val vulnerabilities: List<String>,
     val confidence: MetricConfidence,
+    val wealthScore: WealthScore = WealthScore(),
 )
 
 data class EmergencyBaselineResult(
@@ -353,6 +356,9 @@ data class EmergencyBaselineResult(
     val monthsUsed: Int,
     val usedConfirmedOverride: Boolean,
     val explanation: String,
+    val usedAllSpendingFallback: Boolean = false,
+    val includesCurrentMonth: Boolean = false,
+    val tentative: Boolean = false,
 )
 
 data class EmergencyPlannerResult(

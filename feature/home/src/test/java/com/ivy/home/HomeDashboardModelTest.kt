@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 
 class HomeDashboardModelTest {
     @Test
-    fun cardsAreInStableOrderAndFinancialHealthIsOptIn() {
+    fun cardsAreInStableOrderAndWealthScoreIsVisibleByDefault() {
         assertEquals(
             listOf(
                 HomeDashboardCardId.MONEY_TRENDS,
@@ -22,9 +22,10 @@ class HomeDashboardModelTest {
             defaultHomeDashboardCards.map { it.id },
         )
         assertEquals(
-            defaultHomeDashboardCards.map { it.id }.toSet() - HomeDashboardCardId.FINANCIAL_HEALTH,
+            defaultHomeDashboardCards.map { it.id }.toSet(),
             defaultVisibleHomeDashboardCards,
         )
+        assertTrue(HomeDashboardCardId.FINANCIAL_HEALTH in defaultVisibleHomeDashboardCards)
     }
 
     @Test

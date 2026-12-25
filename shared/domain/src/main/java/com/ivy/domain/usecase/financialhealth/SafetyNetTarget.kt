@@ -20,6 +20,9 @@ data class SafetyNetTarget(
     val progressFraction: Float?,
     val hasFinalizedBaseline: Boolean,
     val explanation: String,
+    val usedAllSpendingFallback: Boolean = false,
+    val includesCurrentMonth: Boolean = false,
+    val tentative: Boolean = false,
 ) {
     val hasTarget: Boolean get() = targetAmount != null && targetAmount.signum() > 0
 }
@@ -52,6 +55,9 @@ fun calculateSafetyNetTarget(
             progressFraction = null,
             hasFinalizedBaseline = false,
             explanation = baseline.explanation,
+            usedAllSpendingFallback = baseline.usedAllSpendingFallback,
+            includesCurrentMonth = baseline.includesCurrentMonth,
+            tentative = baseline.tentative,
         )
     }
     val target = monthly.multiply(BigDecimal.valueOf(targetMonths.toLong()))
@@ -73,5 +79,8 @@ fun calculateSafetyNetTarget(
         progressFraction = progress,
         hasFinalizedBaseline = true,
         explanation = baseline.explanation,
+        usedAllSpendingFallback = baseline.usedAllSpendingFallback,
+        includesCurrentMonth = baseline.includesCurrentMonth,
+        tentative = baseline.tentative,
     )
 }

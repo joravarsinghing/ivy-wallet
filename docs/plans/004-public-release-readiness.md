@@ -1,5 +1,40 @@
 # Public release readiness — execution ledger
 
+## 2026-12-25 automatic wealth score and baseline safety net
+
+Architecture: documented the base/derived data hierarchy in
+`docs/design/FINANCIAL-BASELINE-ARCHITECTURE.md`. Posted income and expense
+transactions are the standard base layer; categories, tags, budgets, goals,
+net worth, reimbursements, reports and profile details are optional management or
+refinement layers. Automatic baselines must not wait for optional setup.
+
+- Added `calculateWealthScore`: automatic 1-10 score (1-4 needs attention, 5
+  balanced, 6-10 good) from average income vs total outgoings over up to three
+  recent complete months, with current-month fallback labelled tentative. Positive
+  net worth adds 1; negative net worth subtracts 1. Score, band, income/spending,
+  net worth, months used and basis are exposed through the report and Home;
+  the Home dashboard card is now visible by default and remains hideable in
+  Home customization.
+- Replaced the withheld Jvy Health Index headline in Financial health overview
+  with the automatic Wealth score card (10-segment semantic-color scale, income,
+  spending, net worth, basis and tentative state). Renamed the destination/tool
+  to Wealth score; detailed planning screens remain optional below.
+- Wallet mapping now exposes the current month-to-date snapshot separately so
+  legacy completed-month report history and tests are unchanged while the
+  automatic baseline can use current data when no complete month exists.
+- Safety-net baseline now starts from recorded expenses automatically: essentials
+  refine it when recorded; all spending is the fallback; one/two months and
+  current-month spending produce a labelled tentative target; confirmed override
+  still wins. Removed the three-reconciled-month and essential-category gates.
+- Goals and Home cards show automatic target, source basis, tentative disclaimer,
+  coverage/remaining and essential-category count/open controls. SafetyNetUseCase
+  now includes the automatic wealth score and reviewed net worth when available.
+- Added WealthScore tests and updated safety-net/use-case tests; test suites
+  `:shared:domain`, `:feature:home`, `:feature:goals`, `:feature:main`,
+  design/navigation contract tests and `:app:compileReleaseKotlin` pass. No APK
+  built. Previewed Goals populated and Financial health overview on AMOLED; no
+  goldens promoted and physical-device verification remains pending.
+
 ## 2026-12-25 reimbursement bulk tags, status actions and label fix
 
 - Replaced the single-choice radio **Add tag** dialog with a searchable

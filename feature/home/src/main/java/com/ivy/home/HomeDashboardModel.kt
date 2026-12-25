@@ -29,7 +29,7 @@ enum class HomeDashboardCardId(
     ),
     ACCOUNT_SUMMARY("account_summary", "Account summary"),
     RECENT_ACTIVITY("recent_activity", "Recent activity"),
-    FINANCIAL_HEALTH("financial_health", "Safety net"),
+    FINANCIAL_HEALTH("financial_health", "Wealth score & safety net"),
 }
 
 @Immutable
@@ -55,9 +55,9 @@ fun moveHomeCard(order: List<HomeDashboardCardId>, card: HomeDashboardCardId, of
     return order.toMutableList().apply { add(from + offset, removeAt(from)) }
 }
 
-/** Financial health is opt-in; it does not change the initial dashboard density. */
+/** The automatic Wealth score and Safety net card is visible by default and can be hidden in Home customization. */
 val defaultVisibleHomeDashboardCards: Set<HomeDashboardCardId> =
-    defaultHomeDashboardCards.filter { it.id != HomeDashboardCardId.FINANCIAL_HEALTH }.mapTo(linkedSetOf()) { it.id }
+    defaultHomeDashboardCards.mapTo(linkedSetOf()) { it.id }
 
 /** Pure toggle behavior for a future Home preference holder or ViewModel. */
 fun toggleHomeDashboardCard(

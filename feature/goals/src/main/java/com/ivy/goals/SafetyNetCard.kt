@@ -98,11 +98,10 @@ internal fun SafetyNetCard(
                 )
             } else if (!target.hasTarget) {
                 Text(
-                    when {
-                        !snapshot.hasEssentialCategories -> stringResource(R.string.safety_net_no_categories)
-                        snapshot.uncategorizedTransactions > 0 -> stringResource(R.string.safety_net_uncategorized)
-                        else -> stringResource(R.string.safety_net_need_months)
-                    },
+                    stringResource(
+                        if (!snapshot.hasPostedHistory) R.string.safety_net_no_categories
+                        else R.string.safety_net_need_months,
+                    ),
                     style = JvyTypography.Supporting,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -123,16 +122,30 @@ internal fun SafetyNetCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val monthly = target.monthlyEssentialBaseline ?: BigDecimal.ZERO
-                val basis = if (target.usedConfirmedOverride) {
-                    stringResource(R.string.safety_net_override_basis, formatDecimalMoney(monthly, target.currency))
-                } else {
-                    stringResource(
+                val basis = when {
+                    target.usedConfirmedOverride -> stringResource(
+                        R.string.safety_net_override_basis, formatDecimalMoney(monthly, target.currency),
+                    )
+                    target.includesCurrentMonth -> stringResource(
+                        R.string.safety_net_current_month_basis, formatDecimalMoney(monthly, target.currency),
+                    )
+                    target.usedAllSpendingFallback -> stringResource(
+                        R.string.safety_net_all_spending_basis,
+                        formatDecimalMoney(monthly, target.currency),
+                        target.monthsUsed,
+                    )
+                    else -> stringResource(
                         R.string.safety_net_average_basis,
                         formatDecimalMoney(monthly, target.currency),
                         target.monthsUsed,
                     )
                 }
                 Text(basis, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (target.tentative) Text(
+                    stringResource(R.string.safety_net_tentative),
+                    style = JvyTypography.Supporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(
                     financialText(stringResource(R.string.safety_net_target, formatDecimalMoney(expectedTarget, target.currency))),
                     style = JvyTypography.Supporting,
@@ -184,7 +197,16 @@ internal fun SafetyNetCard(
                         onClick = { showCategories = !showCategories },
                         enabled = !state.saving,
                     ) {
-                        Text(stringResource(if (showCategories) R.string.safety_net_done_categories else R.string.safety_net_essential_categories))
+                        Text(
+                            when {
+                                showCategories -> stringResource(R.string.safety_net_done_categories)
+                                snapshot.essentialCategoryIds.isNotEmpty() -> stringResource(
+                                    R.string.safety_net_essential_count,
+                                    snapshot.essentialCategoryIds.size,
+                                )
+                                else -> stringResource(R.string.safety_net_essential_categories)
+                            },
+                        )
                     }
                     if (showCategories) {
                         Text(

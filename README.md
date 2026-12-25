@@ -171,6 +171,12 @@ Set a main currency in **Settings** and give each account its correct currency. 
 
 Jvy uses **daily reference rates**, not the exact rate a bank or card will execute. Don't infer an historical conversion from today's rate, and check unknown/unavailable conversions before trusting cross-currency reports.
 
+### 12. Wealth score and safety net
+
+Income and expense transactions are the base input for automatic guidance; extra setup is optional. Open **More → Wealth score** (or add it to your tabs) to see a **1-10 wealth score**: **1-4 needs attention**, **5 is balanced**, and **6-10 is good**. It compares recorded income with spending over recent months, and positive or negative net worth adjusts the baseline by one point. With little data it shows a clearly labelled tentative baseline instead of withholding the score.
+
+In **Plan → Goals**, **Safety net** now estimates a monthly target automatically from recorded expenses. Essential categories refine the baseline; without them it starts from all spending. One or two recorded months and current-month spending produce a tentative estimate. Emergency-fund reservations show progress toward the target, and the same automatic score and safety net appear on the Home dashboard card, visible by default and customizable from Home.
+
 ## Import, export and backup
 
 ### Import from another money app

@@ -6,6 +6,8 @@ import com.ivy.data.db.dao.read.ExchangeRatesDao
 import com.ivy.data.db.dao.read.TransactionDao
 import com.ivy.data.db.entity.GoalKind
 import com.ivy.data.repository.GoalRepository
+import com.ivy.domain.usecase.networth.WealthWorkspaceUseCase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -22,6 +24,7 @@ data class SafetyNetSnapshot(
     val uncategorizedTransactions: Int,
     val hasPostedHistory: Boolean,
     val emergencyGoalIds: List<String>,
+    val wealthScore: WealthScore = WealthScore(),
 )
 
 /**
@@ -35,6 +38,7 @@ class SafetyNetUseCase @Inject constructor(
     private val exchangeRatesDao: ExchangeRatesDao,
     private val goalRepository: GoalRepository,
     private val store: FinancialHealthStore,
+    private val wealth: WealthWorkspaceUseCase,
 ) {
     suspend operator fun invoke(
         baseCurrency: String,
@@ -86,6 +90,16 @@ class SafetyNetUseCase @Inject constructor(
             }
         val targetMonths = userData.toPreferences().emergencyMonthsTarget
         val baseline = calculateEmergencyBaseline(mapped)
+        val workspace = try {
+            wealth.load(asOfDate, currency, months = 1, allowLegacyMigration = false)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        val netWorth = workspace?.current
+            ?.takeIf { result -> result.lines.any { it.included && it.reportingAmount != null } }
+            ?.let { it.assets.subtract(it.liabilities) }
         return SafetyNetSnapshot(
             asOfDate = asOfDate,
             currency = currency,
@@ -100,6 +114,7 @@ class SafetyNetUseCase @Inject constructor(
             uncategorizedTransactions = mapped.dataQuality.uncategorizedTransactions,
             hasPostedHistory = transactions.any { it.kind != WalletFlowKind.TRANSFER },
             emergencyGoalIds = emergencyGoals.map { it.id.toString() },
+            wealthScore = calculateWealthScore(mapped, netWorth),
         )
     }
 }

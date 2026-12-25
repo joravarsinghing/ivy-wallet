@@ -239,7 +239,12 @@ internal class FinancialHealthViewModel @Inject constructor(
                 ),
             )
             val hasForecast = forecast.status != MoneyComingUpStatus.ERROR && forecast.canEstimateSpendability
-            val report = calculateFinancialHealthReport(mapped, forecast.projection.takeIf { hasForecast })
+            val workspaceNetWorth = workspace.current
+                .takeIf { result -> result.lines.any { it.included && it.reportingAmount != null } }
+                ?.let { it.assets.subtract(it.liabilities) }
+            val report = calculateFinancialHealthReport(
+                mapped, forecast.projection.takeIf { hasForecast }, netWorth = workspaceNetWorth,
+            )
             val history = store.recordSnapshot(report)
             val categories = categoryDao.findAll()
                 .filter { category -> transactions.any { it.categoryId == category.id.toString() } }

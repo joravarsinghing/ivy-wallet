@@ -34,7 +34,7 @@ private val moneyDestinations = listOf(
     ToolDestination("Accounts", "See balances and manage your accounts", Icons.Outlined.AccountBalanceWallet, null),
     ToolDestination("Transactions", "Browse, search, and filter your activity", Icons.Outlined.Receipt, TransactionsScreen(allTransactions = true)),
     ToolDestination("Net worth", "Review what you own and owe", Icons.Outlined.AccountBalance, NetWorthScreen),
-    ToolDestination("Financial health", "Review cash risks and explore planning options", JvyIcons.HealthShield, FinancialHealthScreen()),
+    ToolDestination("Wealth score", "Automatic score, safety net and optional planning tools", JvyIcons.HealthShield, FinancialHealthScreen()),
     ToolDestination("Reports & insights", "Explore your income and spending", Icons.Outlined.BarChart, ReportScreen),
     ToolDestination("Categories", "Organise the way you earn and spend", Icons.Outlined.Category, CategoriesScreen),
 )

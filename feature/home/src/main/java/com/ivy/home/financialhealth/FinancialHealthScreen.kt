@@ -51,6 +51,9 @@ import com.ivy.domain.usecase.financialhealth.FinancialMetricUnit
 import com.ivy.domain.usecase.financialhealth.FinancialPillar
 import com.ivy.domain.usecase.financialhealth.PriorityRecommendation
 import com.ivy.home.R
+import com.ivy.home.WealthScoreSummary
+import com.ivy.home.wealthScoreBandLabel
+import com.ivy.home.wealthScoreColor
 import com.ivy.ui.R as HelpStrings
 import com.ivy.navigation.FinancialHealthPage
 import com.ivy.navigation.FinancialHealthScreen
@@ -149,9 +152,14 @@ private fun OverviewSummary(state: FinancialHealthState.Ready) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(R.string.financial_health_picture),
+                    stringResource(R.string.financial_health_wealth_title),
                     modifier = Modifier.weight(1f),
                     style = JvyTypography.SectionTitle,
+                )
+                Text(
+                    wealthScoreBandLabel(state.report.wealthScore.band),
+                    style = JvyTypography.Label,
+                    color = wealthScoreColor(state.report.wealthScore.band),
                 )
                 JvySectionHelp(
                     HelpStrings.string.help_financial_health_title,
@@ -175,19 +183,13 @@ private fun OverviewSummary(state: FinancialHealthState.Ready) {
                 style = JvyTypography.Supporting,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
-                Text(stringResource(R.string.financial_health_index_label), style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val index = state.report.index
-                Text(
-                    index.score?.let { "$it / 100" } ?: stringResource(R.string.financial_health_index_withheld),
-                    style = JvyTypography.Amount,
-                )
-                Text(
-                    index.withheldReason ?: index.explanation,
-                    style = JvyTypography.Supporting,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            WealthScoreSummary(
+                score = state.report.wealthScore,
+                currency = state.currency,
+                hidden = false,
+                showAmounts = true,
+                showTitle = false,
+            )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             val keyMetrics = listOf("cash_flow", "emergency_coverage", "liquidity_shortfall")
                 .mapNotNull { id -> state.report.metrics.firstOrNull { it.id == id && it.value != null } }

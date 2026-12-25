@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -42,7 +43,10 @@ internal fun SafetyNetHomeCard(
             Modifier.padding(JvySpacing.Group),
             verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
         ) {
-            Text(stringResource(R.string.financial_health_safety_net_title), style = JvyTypography.SectionTitle)
+            Text(
+                stringResource(R.string.financial_health_safety_net_and_score),
+                style = JvyTypography.SectionTitle,
+            )
             when {
                 hidden -> Text(
                     stringResource(R.string.financial_health_safety_net_hidden),
@@ -56,39 +60,89 @@ internal fun SafetyNetHomeCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                !snapshot.target.hasTarget -> Text(
-                    stringResource(
-                        if (!snapshot.hasEssentialCategories) R.string.financial_health_safety_net_choose_categories
-                        else R.string.financial_health_safety_net_need_months,
-                    ),
-                    style = JvyTypography.Supporting,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
                 else -> {
+                    WealthScoreSummary(
+                        score = snapshot.wealthScore,
+                        currency = snapshot.currency,
+                        hidden = false,
+                        showAmounts = false,
+                        showTitle = false,
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text(
+                        stringResource(R.string.financial_health_safety_net_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     val target = snapshot.target
-                    val coverage = target.coverageMonths?.setScale(1, RoundingMode.HALF_UP)?.toPlainString() ?: "0.0"
-                    Text(
-                        stringResource(R.string.financial_health_safety_net_coverage, coverage, target.targetMonths),
-                        style = JvyTypography.AmountSmall,
-                    )
-                    LinearProgressIndicator(
-                        progress = target.progressFraction ?: 0f,
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
-                        color = MaterialTheme.colorScheme.secondary,
-                        trackColor = MaterialTheme.colorScheme.surface,
-                    )
-                    val remaining = target.remainingAmount ?: BigDecimal.ZERO
-                    Text(
-                        if (remaining.signum() == 0) stringResource(R.string.financial_health_safety_net_target_met)
-                        else stringResource(R.string.financial_health_safety_net_remaining, formatDecimalMoney(remaining, target.currency)),
-                        style = JvyTypography.Supporting,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (!target.hasTarget) {
+                        Text(
+                            stringResource(R.string.financial_health_safety_net_need_months),
+                            style = JvyTypography.Supporting,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        val expectedTarget = target.targetAmount ?: BigDecimal.ZERO
+                        val coverage = target.coverageMonths?.setScale(1, RoundingMode.HALF_UP)?.toPlainString() ?: "0.0"
+                        val monthly = target.monthlyEssentialBaseline ?: BigDecimal.ZERO
+                        Text(
+                            stringResource(R.string.financial_health_safety_net_coverage, coverage, target.targetMonths),
+                            style = JvyTypography.AmountSmall,
+                        )
+                        LinearProgressIndicator(
+                            progress = target.progressFraction ?: 0f,
+                            modifier = Modifier.fillMaxWidth().height(6.dp),
+                            color = MaterialTheme.colorScheme.secondary,
+                            trackColor = MaterialTheme.colorScheme.surface,
+                        )
+                        val remaining = target.remainingAmount ?: BigDecimal.ZERO
+                        Text(
+                            if (remaining.signum() == 0) stringResource(R.string.financial_health_safety_net_target_met)
+                            else stringResource(
+                                R.string.financial_health_safety_net_remaining,
+                                formatDecimalMoney(remaining, target.currency),
+                            ),
+                            style = JvyTypography.Supporting,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            when {
+                                target.usedConfirmedOverride -> stringResource(
+                                    R.string.financial_health_safety_net_override_basis,
+                                    formatDecimalMoney(monthly, target.currency),
+                                )
+                                target.includesCurrentMonth -> stringResource(
+                                    R.string.financial_health_safety_net_current_month,
+                                    formatDecimalMoney(monthly, target.currency),
+                                )
+                                target.usedAllSpendingFallback -> stringResource(
+                                    R.string.financial_health_safety_net_all_spending,
+                                    formatDecimalMoney(monthly, target.currency),
+                                    target.monthsUsed,
+                                )
+                                else -> stringResource(
+                                    R.string.financial_health_safety_net_average_basis,
+                                    formatDecimalMoney(monthly, target.currency),
+                                    target.monthsUsed,
+                                )
+                            },
+                            style = JvyTypography.Supporting,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (target.tentative) Text(
+                            stringResource(R.string.financial_health_safety_net_tentative),
+                            style = JvyTypography.Supporting,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            stringResource(R.string.financial_health_safety_net_target, formatDecimalMoney(expectedTarget, target.currency)),
+                            style = JvyTypography.Supporting,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             Text(
-                stringResource(com.ivy.home.R.string.financial_health_home_review_safety_net),
+                stringResource(R.string.financial_health_home_review_safety_net),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )

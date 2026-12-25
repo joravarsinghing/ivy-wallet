@@ -11,6 +11,7 @@ fun calculateFinancialHealthReport(
     input: FinancialHealthInput,
     forecast: CashflowForecast? = null,
     validatedMetricIds: Set<String> = emptySet(),
+    netWorth: BigDecimal? = null,
 ): FinancialHealthReport {
     val quality = input.dataQuality
     val currentMonth = YearMonth.from(input.asOfDate)
@@ -172,5 +173,6 @@ fun calculateFinancialHealthReport(
             "${it.title}: ${it.explanation}"
         },
         confidence = confidence,
+        wealthScore = calculateWealthScore(input, netWorth),
     )
 }

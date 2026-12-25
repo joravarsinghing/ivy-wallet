@@ -10,6 +10,7 @@ import com.ivy.data.db.entity.GoalEntity
 import com.ivy.data.db.entity.GoalKind
 import com.ivy.data.db.entity.TransactionEntity
 import com.ivy.data.repository.GoalRepository
+import com.ivy.domain.usecase.networth.WealthWorkspaceUseCase
 import com.ivy.base.model.TransactionType
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -30,9 +31,10 @@ class SafetyNetUseCaseTest {
     private val exchangeRatesDao = mockk<ExchangeRatesDao>()
     private val goalRepository = mockk<GoalRepository>()
     private val store = mockk<FinancialHealthStore>()
+    private val wealth = mockk<WealthWorkspaceUseCase>()
 
     private fun useCase() = SafetyNetUseCase(
-        transactionDao, accountDao, exchangeRatesDao, goalRepository, store,
+        transactionDao, accountDao, exchangeRatesDao, goalRepository, store, wealth,
     )
 
     private fun account(id: UUID, currency: String = "AED") = AccountEntity(
@@ -55,6 +57,7 @@ class SafetyNetUseCaseTest {
 
     @Test
     fun `derives baseline from reconciled essential months and uses emergency goal reservations`() = runTest {
+        coEvery { wealth.load(any(), any(), any(), any()) } throws IllegalStateException("No wealth setup")
         val accountId = UUID.randomUUID()
         val living = UUID.randomUUID()
         val goalId = UUID.randomUUID()
@@ -93,7 +96,8 @@ class SafetyNetUseCaseTest {
     }
 
     @Test
-    fun `uncategorized spending prevents a reassuring baseline`() = runTest {
+    fun `uncategorized spending stays optional and does not block the automatic baseline`() = runTest {
+        coEvery { wealth.load(any(), any(), any(), any()) } throws IllegalStateException("No wealth setup")
         val accountId = UUID.randomUUID()
         val living = UUID.randomUUID()
         coEvery { accountDao.findAll(deleted = false) } returns listOf(account(accountId))
@@ -113,9 +117,11 @@ class SafetyNetUseCaseTest {
 
         val result = useCase()(baseCurrency = "AED", asOfDate = LocalDate.of(2026, 4, 10), zoneId = ZoneOffset.UTC)
 
-        result.target.hasTarget shouldBe false
-        result.target.monthlyEssentialBaseline shouldBe null
-        result.target.reservedAmount shouldBe BigDecimal.ZERO
+        result.target.hasTarget shouldBe true
+        result.target.monthlyEssentialBaseline shouldBe BigDecimal("400.00")
+        result.target.tentative shouldBe false
+        result.target.reservedAmount.compareTo(BigDecimal.ZERO) shouldBe 0
         result.uncategorizedTransactions shouldBe 1
+        result.wealthScore.score shouldBe 10
     }
 }

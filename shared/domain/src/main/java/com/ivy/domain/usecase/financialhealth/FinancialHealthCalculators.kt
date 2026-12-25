@@ -22,12 +22,15 @@ internal fun ratio(numerator: BigDecimal, denominator: BigDecimal, scale: Int = 
     return numerator.divide(denominator, scale, RoundingMode.HALF_UP)
 }
 
-private fun isEligibleCompleteMonth(month: MonthlyFinancialSnapshot): Boolean =
-    month.complete && month.reconciled
+private fun isEligibleRecordedMonth(month: MonthlyFinancialSnapshot): Boolean =
+    month.complete && totalOutgoings(month).signum() > 0
 
 /**
- * Uses a confirmed baseline or at least three complete, reconciled months. Incomplete months
- * are never averaged into a reassuring lower expense figure.
+ * Automatic essential-cost baseline. Uses up to six recent complete months with recorded
+ * spending (more when income is irregular). Fewer than three months and the current month to
+ * date still produce a clearly tentative estimate, so new users are not blocked. Essential
+ * categories refine the baseline; without essential spending recorded it falls back to all
+ * spending instead of withholding the target.
  */
 fun calculateEmergencyBaseline(input: FinancialHealthInput): EmergencyBaselineResult {
     val override = input.preferences.baselineOverride
@@ -39,35 +42,62 @@ fun calculateEmergencyBaseline(input: FinancialHealthInput): EmergencyBaselineRe
             explanation = "Using your confirmed monthly essential baseline of $override ${input.currency}.",
         )
     }
-    val eligible = input.months
-        .filter(::isEligibleCompleteMonth)
-        .filter { it.month < YearMonth.from(input.asOfDate) }
+    val currentMonth = YearMonth.from(input.asOfDate)
+    val complete = input.months.filter(::isEligibleRecordedMonth)
+        .filter { it.month < currentMonth }
         .groupBy { it.month }.values.mapNotNull { it.singleOrNull() }
         .sortedBy { it.month }
-    if (eligible.size < 3) {
+    val current = input.currentMonth
+        ?.takeIf { it.month == currentMonth && totalOutgoings(it).signum() > 0 }
+    val usingCurrent = complete.isEmpty() && current != null
+    val candidates = if (usingCurrent) listOfNotNull(current) else complete
+    if (candidates.isEmpty()) {
         return EmergencyBaselineResult(
             monthlyBaseline = null,
-            monthsUsed = eligible.size,
+            monthsUsed = 0,
             usedConfirmedOverride = false,
-            explanation = "At least 3 complete, reconciled months are needed. ${eligible.size} available; incomplete months are excluded.",
+            explanation = "Record expenses in your wallet to estimate a monthly safety-net baseline.",
         )
     }
-    val recent = eligible.takeLast(6)
-    // Irregular income benefits from a longer observation window.
+    val recent = candidates.takeLast(6)
     val incomes = recent.map { it.income }
-    val avgIncome = incomes.fold(ZERO, BigDecimal::add).divide(BigDecimal.valueOf(incomes.size.toLong()), 6, RoundingMode.HALF_UP)
-    val irregular = avgIncome.signum() > 0 && incomes.any {
+    val avgIncome = incomes.fold(ZERO, BigDecimal::add)
+        .divide(BigDecimal.valueOf(incomes.size.toLong()), 6, RoundingMode.HALF_UP)
+    val irregular = recent.size > 1 && avgIncome.signum() > 0 && incomes.any {
         it.subtract(avgIncome).abs().multiply(HUNDRED).divide(avgIncome, 2, RoundingMode.HALF_UP) > BigDecimal("25")
     }
-    val window = if (irregular) eligible.takeLast(12) else recent
-    val monthlyExpense = window.map { essentialOutgoings(it) }
-    val average = monthlyExpense.fold(ZERO, BigDecimal::add)
-        .divide(BigDecimal.valueOf(monthlyExpense.size.toLong()), 2, RoundingMode.HALF_UP)
+    val window = if (irregular) candidates.takeLast(12) else recent
+    val essentialValues = window.map { it to essentialOutgoings(it) }
+    val anyEssential = essentialValues.any { (_, amount) -> amount.signum() > 0 }
+    val values = if (anyEssential) {
+        essentialValues.map { (month, essential) ->
+            if (essential.signum() > 0) essential else totalOutgoings(month)
+        }
+    } else window.map(::totalOutgoings)
+    val anyFallback = essentialValues.any { (_, amount) -> amount.signum() <= 0 }
+    val average = values.fold(ZERO, BigDecimal::add)
+        .divide(BigDecimal.valueOf(values.size.toLong()), 2, RoundingMode.HALF_UP)
+    val tentative = usingCurrent || window.size < 3
+    val source = when {
+        !anyEssential -> "all spending"
+        anyFallback -> "essential spending, using all spending where essentials were not recorded"
+        else -> "essential spending"
+    }
+    val basis = when {
+        usingCurrent -> "Tentative estimate from this month’s $source so far."
+        window.size == 1 -> "Tentative estimate from 1 recorded month of $source."
+        window.size < 3 -> "Tentative average of ${window.size} recorded months of $source."
+        irregular -> "Average of ${window.size} recorded months of $source (extended for irregular income)."
+        else -> "Average of ${window.size} recorded months of $source."
+    }
     return EmergencyBaselineResult(
         monthlyBaseline = average,
         monthsUsed = window.size,
         usedConfirmedOverride = false,
-        explanation = "Average essential outgoings across ${window.size} complete, reconciled months${if (irregular) " (extended for irregular income)" else ""}. Incomplete months and unfunded goals are excluded.",
+        explanation = basis,
+        usedAllSpendingFallback = !anyEssential,
+        includesCurrentMonth = usingCurrent,
+        tentative = tentative,
     )
 }
 

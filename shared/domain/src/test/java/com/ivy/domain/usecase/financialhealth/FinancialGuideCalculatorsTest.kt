@@ -45,7 +45,10 @@ class FinancialGuideCalculatorsTest {
         baseline.monthsUsed shouldBe 12
         baseline.monthlyBaseline?.compareTo(BigDecimal("150")) shouldBe 0
         baseline.usedConfirmedOverride shouldBe false
-        calculateEmergencyBaseline(input.copy(months = months.take(2))).monthlyBaseline shouldBe null
+        val twoMonths = calculateEmergencyBaseline(input.copy(months = months.take(2)))
+        twoMonths.monthlyBaseline?.compareTo(BigDecimal("100")) shouldBe 0
+        twoMonths.monthsUsed shouldBe 2
+        twoMonths.tentative shouldBe true
     }
 
     @Test

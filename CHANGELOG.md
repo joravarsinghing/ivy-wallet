@@ -6,6 +6,17 @@ The current distribution channel is **prerelease**, not device-certified stable.
 
 ## Unreleased
 
+- Added an automatic **Wealth score** (1-10): 1-4 needs attention, 5 balanced, 6-10 good.
+  Built from recorded income and spending, with net worth adjusting the baseline by one
+  point. It works from one month or current-month activity with a tentative label and is
+  shown in the renamed Wealth score screen and the Home dashboard card (visible
+  by default and customizable); the old detailed Health Index is no longer the
+  headline.
+- **Safety net** now starts automatically from recorded expenses without requiring three
+  reconciled months or essential categories: essential categories refine the estimate,
+  all spending is the fallback, current-month spending is a tentative fallback, and the
+  source/coverage is shown in Goals and on Home.
+
 - Reimbursement bulk actions now use a searchable multi-select tag picker with
   inline **New tag** creation, so several tags can be added or removed at once.
   Selecting claims also shows a **Status** menu for **Mark submitted**,

@@ -26,7 +26,7 @@ class MainDestinationTest {
         assertTrue(moreDestinations.any { it.screen == SettingsScreen })
         val financialHealth = mainDestinations.single { it.tab == MainTab.FINANCIAL_HEALTH }
         assertEquals(FinancialHealthScreen(), financialHealth.screen)
-        assertEquals("Financial health", financialHealth.editorLabel)
+        assertEquals("Wealth score", financialHealth.editorLabel)
         assertNotEquals(mainDestinations.single { it.tab == MainTab.REPORTS }.icon, financialHealth.icon)
         assertEquals(financialHealth.icon, moreDestinations.single { it.screen == FinancialHealthScreen() }.icon)
     }

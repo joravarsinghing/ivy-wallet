@@ -51,7 +51,7 @@ internal val mainDestinations = listOf(
     MainDestination(MainTab.LOANS, "Loans", Icons.Outlined.Handshake, LoansScreen),
     MainDestination(MainTab.REPORTS, "Reports", Icons.Outlined.BarChart, ReportScreen),
     MainDestination(MainTab.CATEGORIES, "Categories", Icons.Outlined.Category, CategoriesScreen),
-    MainDestination(MainTab.FINANCIAL_HEALTH, "Financial health", JvyIcons.HealthShield, FinancialHealthScreen()),
+    MainDestination(MainTab.FINANCIAL_HEALTH, "Wealth score", JvyIcons.HealthShield, FinancialHealthScreen()),
 )
 
 internal fun mainNavigationRailWidth(width: Dp, fontScale: Float = 1f): Dp = when {

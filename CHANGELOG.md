@@ -6,6 +6,12 @@ The current distribution channel is **prerelease**, not device-certified stable.
 
 ## Unreleased
 
+- Fixed home-screen widgets showing Android's "Couldn't add widget" error:
+  literal palette colors were passed to Glance as color resource IDs, crashing
+  RemoteViews inflation with `Resources.NotFoundException`. Every widget state
+  now renders and applies RemoteViews in a Robolectric regression test; widget
+  refreshes also preserve each receiver's default card.
+
 - Expanded home-screen widgets to cover every Jvy Home card: Balance trend,
   Spending breakdown, Recent activity, Account summary, Safe to spend, Money
   coming up, Saved reports, and Wealth score & safety net. Each uses Glance

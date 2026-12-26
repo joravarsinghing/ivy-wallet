@@ -1,5 +1,6 @@
 package com.ivy.widget.home
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import androidx.datastore.preferences.core.Preferences
@@ -91,12 +92,15 @@ object HomeWidgetSharedPreferences {
 object HomeWidgetRefresh {
     suspend fun refreshAll(context: Context) {
         val manager = GlanceAppWidgetManager(context)
-        val widget = JvyHomeWidget(HomeWidgetCardId.MONEY_TRENDS)
+        val appWidgetManager = AppWidgetManager.getInstance(context)
         manager.getGlanceIds(JvyHomeWidget::class.java).forEach { id: GlanceId ->
+            val appWidgetId = manager.getAppWidgetId(id)
+            val providerName = appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider?.className
+            val card = HomeWidgetProviderDefaults.defaultCard(providerName)
             updateAppWidgetState(context, id) { prefs ->
                 prefs[HomeWidgetSettings.refreshKey] = System.nanoTime()
             }
-            widget.update(context, id)
+            JvyHomeWidget(card).update(context, id)
         }
     }
 

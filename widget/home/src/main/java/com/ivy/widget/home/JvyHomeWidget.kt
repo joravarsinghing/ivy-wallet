@@ -142,7 +142,7 @@ class WealthScoreWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun JvyHomeWidgetContent(
+internal fun JvyHomeWidgetContent(
     settings: HomeWidgetSettings,
     defaultCard: HomeWidgetCardId,
     data: HomeWidgetData,
@@ -170,8 +170,8 @@ private fun JvyHomeWidgetContent(
     val dense = size.height < 96.dp || size.width < 140.dp
     val pad = if (dense) 8.dp else 12.dp
     val surface = Color(palette.background).copy(alpha = 1f - settings.transparency / 100f)
-    val foreground = ColorProvider(palette.onSurface)
-    val secondary = ColorProvider(palette.onSurfaceVariant)
+    val foreground = widgetColor(palette.onSurface)
+    val secondary = widgetColor(palette.onSurfaceVariant)
     val card = (data as? HomeWidgetData.Ready)?.card ?: settings.cardId ?: defaultCard
 
     Column(
@@ -226,7 +226,7 @@ private fun JvyHomeWidgetContent(
                 )
                 HomeWidgetData.Unavailable -> Text(
                     context.getString(R.string.home_widget_unavailable),
-                    style = TextStyle(color = ColorProvider(palette.error), fontSize = JvyTypography.Label.fontSize),
+                    style = TextStyle(color = widgetColor(palette.error), fontSize = JvyTypography.Label.fontSize),
                     maxLines = 2,
                 )
                 is HomeWidgetData.HiddenOnHome -> Text(
@@ -280,8 +280,8 @@ private fun TrendsWidget(
     size: DpSize,
     context: Context,
 ) {
-    val foreground = ColorProvider(palette.onSurface)
-    val secondary = ColorProvider(palette.onSurfaceVariant)
+    val foreground = widgetColor(palette.onSurface)
+    val secondary = widgetColor(palette.onSurfaceVariant)
     val points = state.trendPoints
     val latest = points.lastOrNull { it.observed }
     if (latest == null && points.isEmpty()) {
@@ -316,12 +316,12 @@ private fun TrendsWidget(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         "${context.getString(R.string.home_widget_income)} ${formatDecimalMoney(state.income, state.currency)}",
-                        style = TextStyle(color = ColorProvider(palette.income), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
+                        style = TextStyle(color = widgetColor(palette.income), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
                         maxLines = 1,
                     )
                     Text(
                         "${context.getString(R.string.home_widget_spent)} ${formatDecimalMoney(state.expenses, state.currency)}",
-                        style = TextStyle(color = ColorProvider(palette.expense), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
+                        style = TextStyle(color = widgetColor(palette.expense), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
                         maxLines = 1,
                     )
                 }
@@ -338,8 +338,8 @@ private fun SpendingWidget(
     size: DpSize,
     context: Context,
 ) {
-    val foreground = ColorProvider(palette.onSurface)
-    val secondary = ColorProvider(palette.onSurfaceVariant)
+    val foreground = widgetColor(palette.onSurface)
+    val secondary = widgetColor(palette.onSurfaceVariant)
     if (state.spendingRows.isEmpty()) {
         Text(context.getString(R.string.home_widget_spending_empty), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 2)
         return
@@ -397,8 +397,8 @@ private fun RecentWidget(
     size: DpSize,
     context: Context,
 ) {
-    val foreground = ColorProvider(palette.onSurface)
-    val secondary = ColorProvider(palette.onSurfaceVariant)
+    val foreground = widgetColor(palette.onSurface)
+    val secondary = widgetColor(palette.onSurfaceVariant)
     if (state.recentActivity.isEmpty()) {
         Text(context.getString(R.string.home_widget_recent_empty), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
         return
@@ -420,7 +420,7 @@ private fun RecentWidget(
             Text(
                 (if (row.income) "+" else "-") + formatDecimalMoney(row.amount, state.currency),
                 style = TextStyle(
-                    color = ColorProvider(if (row.income) palette.income else palette.expense),
+                    color = widgetColor(if (row.income) palette.income else palette.expense),
                     fontSize = JvyTypography.Label.fontSize,
                     fontWeight = FontWeight.Bold,
                 ),
@@ -438,8 +438,8 @@ private fun AccountsWidget(
     size: DpSize,
     context: Context,
 ) {
-    val foreground = ColorProvider(palette.onSurface)
-    val secondary = ColorProvider(palette.onSurfaceVariant)
+    val foreground = widgetColor(palette.onSurface)
+    val secondary = widgetColor(palette.onSurfaceVariant)
     if (layout == HomeWidgetLayout.COMPACT || (layout == HomeWidgetLayout.AUTO && denseSize(size))) {
         Text(context.getString(R.string.home_widget_balance), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
         Text(
@@ -483,8 +483,8 @@ private fun SafeToSpendWidget(
     size: DpSize,
     context: Context,
 ) {
-    val foreground = ColorProvider(palette.onSurface)
-    val secondary = ColorProvider(palette.onSurfaceVariant)
+    val foreground = widgetColor(palette.onSurface)
+    val secondary = widgetColor(palette.onSurfaceVariant)
     val label = context.getString(R.string.home_widget_safe_to_spend_label)
     val amount = formatDecimalMoney(state.safeToSpend, state.currency)
     Text(label, style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
@@ -492,7 +492,7 @@ private fun SafeToSpendWidget(
     if (state.shortfall.signum() > 0) {
         Text(
             "${context.getString(R.string.home_widget_shortfall)} ${formatDecimalMoney(state.shortfall, state.currency)}",
-            style = TextStyle(color = ColorProvider(palette.error), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
+            style = TextStyle(color = widgetColor(palette.error), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
             maxLines = 1,
         )
     }
@@ -520,7 +520,7 @@ private fun MoneyComingUpWidget(
     size: DpSize,
     context: Context,
 ) {
-    val secondary = ColorProvider(palette.onSurfaceVariant)
+    val secondary = widgetColor(palette.onSurfaceVariant)
     if (state.events.isEmpty()) {
         Text(context.getString(R.string.home_widget_forecast_empty), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 2)
         return
@@ -533,12 +533,12 @@ private fun MoneyComingUpWidget(
         )
         Text(
             formatDecimalMoney(state.upcomingExpenses, state.currency),
-            style = TextStyle(color = ColorProvider(palette.expense), fontSize = JvyTypography.SectionTitle.fontSize, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = widgetColor(palette.expense), fontSize = JvyTypography.SectionTitle.fontSize, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
         Text(
             "${context.getString(R.string.home_widget_coming_in)} ${formatDecimalMoney(state.upcomingIncome, state.currency)}",
-            style = TextStyle(color = ColorProvider(palette.income), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
+            style = TextStyle(color = widgetColor(palette.income), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
             maxLines = 1,
         )
         return
@@ -552,11 +552,11 @@ private fun MoneyComingUpWidget(
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             Column(modifier = GlanceModifier.defaultWeight()) {
                 Text(context.getString(R.string.home_widget_coming_in), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
-                Text(formatDecimalMoney(state.upcomingIncome, state.currency), style = TextStyle(color = ColorProvider(palette.income), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text(formatDecimalMoney(state.upcomingIncome, state.currency), style = TextStyle(color = widgetColor(palette.income), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold), maxLines = 1)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(context.getString(R.string.home_widget_going_out), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
-                Text(formatDecimalMoney(state.upcomingExpenses, state.currency), style = TextStyle(color = ColorProvider(palette.expense), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text(formatDecimalMoney(state.upcomingExpenses, state.currency), style = TextStyle(color = widgetColor(palette.expense), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold), maxLines = 1)
             }
         }
     }
@@ -568,11 +568,11 @@ private fun MoneyComingUpWidget(
                 style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold),
                 maxLines = 1,
             )
-            Text(event.title, modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = JvyTypography.Label.fontSize), maxLines = 1)
+            Text(event.title, modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = widgetColor(palette.onSurface), fontSize = JvyTypography.Label.fontSize), maxLines = 1)
             Text(
                 formatDecimalMoney(event.amount, state.currency),
                 style = TextStyle(
-                    color = ColorProvider(if (event.income) palette.income else palette.expense),
+                    color = widgetColor(if (event.income) palette.income else palette.expense),
                     fontSize = JvyTypography.Label.fontSize,
                     fontWeight = FontWeight.Bold,
                 ),
@@ -590,14 +590,14 @@ private fun SavedReportsWidget(
     size: DpSize,
     context: Context,
 ) {
-    val secondary = ColorProvider(palette.onSurfaceVariant)
+    val secondary = widgetColor(palette.onSurfaceVariant)
     if (state.savedReports.isEmpty()) {
         Text(context.getString(R.string.home_widget_reports_empty), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 2)
         return
     }
     Text(
         "${state.savedReports.size}",
-        style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = if (denseSize(size)) JvyTypography.SectionTitle.fontSize else JvyTypography.Amount.fontSize, fontWeight = FontWeight.Bold),
+        style = TextStyle(color = widgetColor(palette.onSurface), fontSize = if (denseSize(size)) JvyTypography.SectionTitle.fontSize else JvyTypography.Amount.fontSize, fontWeight = FontWeight.Bold),
         maxLines = 1,
     )
     Text(
@@ -608,7 +608,7 @@ private fun SavedReportsWidget(
     if (layout != HomeWidgetLayout.COMPACT && !denseSize(size)) {
         val maxRows = if (size.height >= 170.dp) 4 else 2
         state.savedReports.take(maxRows).forEach { name ->
-            Text("• $name", style = TextStyle(color = ColorProvider(palette.onSurface), fontSize = JvyTypography.Label.fontSize), maxLines = 1)
+            Text("• $name", style = TextStyle(color = widgetColor(palette.onSurface), fontSize = JvyTypography.Label.fontSize), maxLines = 1)
         }
     }
 }
@@ -622,8 +622,8 @@ private fun WealthWidget(
     context: Context,
 ) {
     val score = state.wealthScore ?: return
-    val foreground = ColorProvider(palette.onSurface)
-    val secondary = ColorProvider(palette.onSurfaceVariant)
+    val foreground = widgetColor(palette.onSurface)
+    val secondary = widgetColor(palette.onSurfaceVariant)
     val bandColor = when (score.band) {
         com.ivy.domain.usecase.financialhealth.WealthScoreBand.NEEDS_ATTENTION -> palette.error
         com.ivy.domain.usecase.financialhealth.WealthScoreBand.BALANCED -> palette.onSurface
@@ -639,14 +639,14 @@ private fun WealthWidget(
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Text(
             context.getString(R.string.home_widget_score_value, score.score),
-            style = TextStyle(color = ColorProvider(bandColor), fontSize = if (denseSize(size)) JvyTypography.SectionTitle.fontSize else JvyTypography.Amount.fontSize, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = widgetColor(bandColor), fontSize = if (denseSize(size)) JvyTypography.SectionTitle.fontSize else JvyTypography.Amount.fontSize, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
         Spacer(GlanceModifier.width(6.dp))
         Text(
             bandLabel,
             modifier = GlanceModifier.defaultWeight(),
-            style = TextStyle(color = ColorProvider(bandColor), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = widgetColor(bandColor), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
         if (score.tentative) {
@@ -701,10 +701,13 @@ private fun WealthWidget(
 @Composable
 private fun MetricLine(label: String, value: String, palette: WidgetPalette, valueColor: Int = palette.onSurface) {
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = ColorProvider(palette.onSurfaceVariant), fontSize = JvyTypography.Label.fontSize), maxLines = 1)
-        Text(value, style = TextStyle(color = ColorProvider(valueColor), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold), maxLines = 1)
+        Text(label, modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = widgetColor(palette.onSurfaceVariant), fontSize = JvyTypography.Label.fontSize), maxLines = 1)
+        Text(value, style = TextStyle(color = widgetColor(valueColor), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold), maxLines = 1)
     }
 }
+
+private fun widgetColor(argb: Int): ColorProvider =
+    androidx.glance.unit.ColorProvider(Color(argb))
 
 private fun denseSize(size: DpSize): Boolean = size.height < 108.dp || size.width < 160.dp
 

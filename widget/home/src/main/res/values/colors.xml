@@ -1,0 +1,15 @@
+<resources>
+    <color name="jvy_preview_surface">#FFFFFFFF</color>
+    <color name="jvy_preview_stroke">#FFDBDBE3</color>
+    <color name="jvy_preview_text">#FF141418</color>
+    <color name="jvy_preview_muted">#FF555560</color>
+    <color name="jvy_preview_income">#FF0C7A56</color>
+    <color name="jvy_preview_expense">#FFB3262D</color>
+    <color name="jvy_preview_brand">#FF9E343D</color>
+    <color name="jvy_preview_good_bg">#FFE7F4ED</color>
+    <color name="jvy_preview_track">#FFE7E7EE</color>
+    <color name="jvy_preview_purple">#FF8751CE</color>
+    <color name="jvy_preview_green">#FF18BA92</color>
+    <color name="jvy_preview_red">#FFDF506F</color>
+    <color name="jvy_preview_blue">#FF4689CA</color>
+</resources>

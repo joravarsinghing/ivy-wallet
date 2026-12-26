@@ -70,20 +70,14 @@ internal fun SafetyNetHomeCard(
                         showTitle = false,
                     )
                     HomeWidgetDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            stringResource(R.string.financial_health_safety_net_title),
-                            modifier = Modifier.weight(1f),
-                            style = JvyTypography.Material.titleMedium,
-                        )
-                        if (snapshot.target.tentative) HomeWidgetPill(
-                            text = stringResource(R.string.financial_health_safety_net_tentative),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Text(
+                        stringResource(R.string.financial_health_safety_net_title),
+                        style = JvyTypography.Material.titleMedium,
+                    )
+                    if (snapshot.target.tentative) HomeWidgetPill(
+                        text = stringResource(R.string.financial_health_safety_net_tentative),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     val target = snapshot.target
                     if (!target.hasTarget) {
                         Text(

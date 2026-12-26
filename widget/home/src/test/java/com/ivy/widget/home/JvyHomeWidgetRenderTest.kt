@@ -32,6 +32,24 @@ class JvyHomeWidgetRenderTest {
         assertEquals(HomeWidgetCardId.entries.map { it.title }, HomeWidgetCardId.entries.map { it.label })
     }
 
+    @Test
+    fun pickerPreviewsAreValidRemoteViews() {
+        val previews = listOf(
+            R.layout.jvy_home_widget_preview_trends,
+            R.layout.jvy_home_widget_preview_spending,
+            R.layout.jvy_home_widget_preview_recent,
+            R.layout.jvy_home_widget_preview_accounts,
+            R.layout.jvy_home_widget_preview_safe,
+            R.layout.jvy_home_widget_preview_upcoming,
+            R.layout.jvy_home_widget_preview_reports,
+            R.layout.jvy_home_widget_preview_wealth,
+        )
+        previews.forEach { layout ->
+            val remoteViews = android.widget.RemoteViews(context.packageName, layout)
+            remoteViews.apply(context, FrameLayout(context))
+        }
+    }
+
     @OptIn(ExperimentalGlanceRemoteViewsApi::class)
     @Test
     fun rendersAndAppliesEveryWidgetState() = runBlocking {

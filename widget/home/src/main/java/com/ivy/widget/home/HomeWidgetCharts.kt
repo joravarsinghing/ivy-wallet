@@ -8,6 +8,8 @@ import android.graphics.RectF
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.toArgb
 import com.ivy.design.system.JvyChartColors
+import com.ivy.design.system.ivyDarkColorScheme
+import com.ivy.design.system.ivyLightColorScheme
 import java.math.BigDecimal
 import kotlin.math.max
 
@@ -27,15 +29,18 @@ internal data class WidgetPalette(
     companion object {
         fun from(scheme: ColorScheme, amoled: Boolean, dark: Boolean): WidgetPalette {
             val chart = if (dark) JvyChartColors.Dark else JvyChartColors.Light
+            // Keep financial semantics (good/income green, spending/error red, brand accent)
+            // on Jvy's fixed roles even when the launcher/system surface uses Material You.
+            val semantic = if (dark) ivyDarkColorScheme(false) else ivyLightColorScheme()
             return WidgetPalette(
                 background = if (amoled) scheme.background.toArgb() else scheme.surface.toArgb(),
                 card = scheme.surfaceVariant.toArgb(),
                 onSurface = scheme.onSurface.toArgb(),
                 onSurfaceVariant = scheme.onSurfaceVariant.toArgb(),
-                primary = scheme.primary.toArgb(),
-                secondary = scheme.secondary.toArgb(),
-                error = scheme.error.toArgb(),
-                outlineVariant = scheme.outlineVariant.toArgb(),
+                primary = semantic.primary.toArgb(),
+                secondary = semantic.secondary.toArgb(),
+                error = semantic.error.toArgb(),
+                outlineVariant = semantic.outlineVariant.toArgb(),
                 income = chart.income.toArgb(),
                 expense = chart.spending.toArgb(),
                 balance = chart.balance.toArgb(),

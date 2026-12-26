@@ -15,15 +15,15 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.ivy.wallet.io.persistence.datastore.IvyDataStore
 
 /** Shared by Jvy Home customization and Android widgets; neither surface owns a separate card list. */
-enum class HomeWidgetCardId(val stableId: String, val title: String) {
-    MONEY_TRENDS("money_trends", "Balance trend"),
-    SPENDING_BREAKDOWN("spending_breakdown", "Spending breakdown"),
-    RECENT_ACTIVITY("recent_activity", "Recent activity"),
-    ACCOUNT_SUMMARY("account_summary", "Account summary"),
-    SAFE_TO_SPEND("safe_to_spend", "Safe to spend"),
-    MONEY_COMING_UP("money_coming_up", "Money coming up"),
-    SAVED_REPORTS("saved_reports", "Saved reports"),
-    FINANCIAL_HEALTH("financial_health", "Wealth score & safety net"),
+enum class HomeWidgetCardId(val stableId: String, val title: String, val shortTitle: String) {
+    MONEY_TRENDS("money_trends", "Balance trend", "Balance trend"),
+    SPENDING_BREAKDOWN("spending_breakdown", "Spending breakdown", "Spending"),
+    RECENT_ACTIVITY("recent_activity", "Recent activity", "Activity"),
+    ACCOUNT_SUMMARY("account_summary", "Account summary", "Accounts"),
+    SAFE_TO_SPEND("safe_to_spend", "Safe to spend", "Safe to spend"),
+    MONEY_COMING_UP("money_coming_up", "Money coming up", "Upcoming"),
+    SAVED_REPORTS("saved_reports", "Saved reports", "Reports"),
+    FINANCIAL_HEALTH("financial_health", "Wealth score & safety net", "Wealth score"),
     ;
 
     val label: String get() = title

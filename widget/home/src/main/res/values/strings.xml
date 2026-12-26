@@ -47,7 +47,11 @@
     <string name="home_widget_safety_coverage">%1$s of %2$d months</string>
     <string name="home_widget_safety_remaining">%1$s to go</string>
     <string name="home_widget_safety_met">Target met</string>
-    <string name="home_widget_essential_refine">Refine with essential categories in Goals</string>
+    <string name="home_widget_avg_income">Avg income</string>
+    <string name="home_widget_avg_spending">Avg spending</string>
+    <string name="home_widget_net_worth">Net worth</string>
+    <string name="home_widget_safety_target">Safety target</string>
+    <string name="home_widget_essential_refine">Refine essentials in Goals</string>
     <string name="home_widget_period">%1$s</string>
 
     <string name="home_widget_config_title">Configure Jvy widget</string>
@@ -63,4 +67,24 @@
     <string name="home_widget_theme_dark">Dark</string>
     <string name="home_widget_theme_amoled">AMOLED</string>
     <string name="home_widget_autosave">Save widget</string>
+
+    <string name="home_widget_preview_balance_trend">Balance trend</string>
+    <string name="home_widget_preview_spending_breakdown">Spending</string>
+    <string name="home_widget_preview_recent_activity">Recent activity</string>
+    <string name="home_widget_preview_account_summary">Accounts</string>
+    <string name="home_widget_preview_safe_to_spend">Safe to spend</string>
+    <string name="home_widget_preview_money_coming_up">Upcoming</string>
+    <string name="home_widget_preview_saved_reports">Reports</string>
+    <string name="home_widget_preview_financial_health">Wealth score</string>
+    <string name="home_widget_preview_food">Food</string>
+    <string name="home_widget_preview_bills">Bills</string>
+    <string name="home_widget_preview_coffee">Coffee</string>
+    <string name="home_widget_preview_groceries">Groceries</string>
+    <string name="home_widget_preview_payroll">Payroll</string>
+    <string name="home_widget_preview_checking">Checking</string>
+    <string name="home_widget_preview_savings">Savings</string>
+    <string name="home_widget_preview_monthly_summary">Monthly summary</string>
+    <string name="home_widget_preview_budget_review">Budget review</string>
+    <string name="home_widget_preview_today">Today</string>
+    <string name="home_widget_preview_next_month">Next month</string>
 </resources>

@@ -11,6 +11,12 @@ The current distribution channel is **prerelease**, not device-certified stable.
   RemoteViews inflation with `Resources.NotFoundException`. Every widget state
   now renders and applies RemoteViews in a Robolectric regression test; widget
   refreshes also preserve each receiver's default card.
+- Added real per-card Android widget-picker previews (light/dark aware) and
+  removed the generic "Loading…" preview. Widget semantic colors now stay on
+  Jvy's fixed income/good/expense roles instead of becoming grey under Material
+  You, narrow tiles use shared short titles, the wealth widget removes duplicate
+  headings and adds compact metrics on tall tiles, and the in-app Safety net
+  heading no longer gets squeezed by its tentative pill.
 
 - Refreshed the linked Home/Android widget system with reference-inspired
   hierarchy: each card keeps its existing purpose but leads with one prominent

@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/jvy_preview_card"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="@string/home_widget_preview_balance_trend"
+        android:textColor="@color/jvy_preview_muted"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="4dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/home_widget_balance"
+                android:textColor="@color/jvy_preview_muted"
+                android:textSize="10sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="12,794.20"
+                android:textColor="@color/jvy_preview_text"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="+ 6,000.00"
+                android:textColor="@color/jvy_preview_income"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="- 1,505.00"
+                android:textColor="@color/jvy_preview_expense"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="8dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:gravity="bottom"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="8dp"
+            android:layout_height="12dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/jvy_preview_bar_good" />
+
+        <FrameLayout
+            android:layout_width="8dp"
+            android:layout_height="20dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/jvy_preview_bar_purple" />
+
+        <FrameLayout
+            android:layout_width="8dp"
+            android:layout_height="15dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/jvy_preview_bar_expense" />
+
+        <FrameLayout
+            android:layout_width="8dp"
+            android:layout_height="25dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/jvy_preview_bar_good" />
+
+        <FrameLayout
+            android:layout_width="8dp"
+            android:layout_height="22dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/jvy_preview_bar_purple" />
+
+        <FrameLayout
+            android:layout_width="8dp"
+            android:layout_height="31dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/jvy_preview_bar_good" />
+
+        <FrameLayout
+            android:layout_width="8dp"
+            android:layout_height="34dp"
+            android:background="@drawable/jvy_preview_bar_purple" />
+    </LinearLayout>
+</LinearLayout>

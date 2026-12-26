@@ -121,49 +121,49 @@
             android:enabled="@bool/glance_appwidget_available" android:exported="true"
             android:label="@string/home_widget_money_trends">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info_trends" />
         </receiver>
         <receiver android:name="com.ivy.widget.home.SpendingBreakdownWidgetReceiver"
             android:enabled="@bool/glance_appwidget_available" android:exported="true"
             android:label="@string/home_widget_spending">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info_spending" />
         </receiver>
         <receiver android:name="com.ivy.widget.home.RecentActivityWidgetReceiver"
             android:enabled="@bool/glance_appwidget_available" android:exported="true"
             android:label="@string/home_widget_recent">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info_recent" />
         </receiver>
         <receiver android:name="com.ivy.widget.home.AccountSummaryWidgetReceiver"
             android:enabled="@bool/glance_appwidget_available" android:exported="true"
             android:label="@string/home_widget_accounts">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info_accounts" />
         </receiver>
         <receiver android:name="com.ivy.widget.home.SafeToSpendWidgetReceiver"
             android:enabled="@bool/glance_appwidget_available" android:exported="true"
             android:label="@string/home_widget_safe_to_spend">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info_safe" />
         </receiver>
         <receiver android:name="com.ivy.widget.home.MoneyComingUpWidgetReceiver"
             android:enabled="@bool/glance_appwidget_available" android:exported="true"
             android:label="@string/home_widget_money_coming">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info_upcoming" />
         </receiver>
         <receiver android:name="com.ivy.widget.home.SavedReportsWidgetReceiver"
             android:enabled="@bool/glance_appwidget_available" android:exported="true"
             android:label="@string/home_widget_saved_reports">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info_reports" />
         </receiver>
         <receiver android:name="com.ivy.widget.home.WealthScoreWidgetReceiver"
             android:enabled="@bool/glance_appwidget_available" android:exported="true"
             android:label="@string/home_widget_wealth">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/jvy_home_widget_info_wealth" />
         </receiver>
 
         <service

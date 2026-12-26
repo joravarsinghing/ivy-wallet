@@ -33,7 +33,7 @@ fun HomeSavedReportsCard(
             .padding(horizontal = JvySpacing.PageGutter)
             .background(MaterialTheme.colorScheme.surfaceVariant, JvyShapes.Card)
             .clickable(onClick = onOpenReports)
-            .padding(horizontal = JvySpacing.PageGutter, vertical = 18.dp),
+            .padding(JvySpacing.Group),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             Text(

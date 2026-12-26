@@ -293,7 +293,7 @@ private fun TrendsWidget(
                 maxLines = 1,
             )
         }
-        if (layout != HomeWidgetLayout.COMPACT && !denseSize(size)) {
+        if (layout != HomeWidgetLayout.COMPACT && !denseSize(size) && size.width >= 220.dp) {
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     "${context.getString(R.string.home_widget_income)} ${formatDecimalMoney(state.income, state.currency)}",
@@ -336,10 +336,13 @@ private fun SpendingWidget(
         WidgetMessage(context.getString(R.string.home_widget_spending_empty), palette)
         return
     }
+    val narrow = size.width < 200.dp
     val showChart = layout != HomeWidgetLayout.COMPACT &&
-        size.width >= (if (layout == HomeWidgetLayout.CHART) 110.dp else 150.dp) &&
+        size.width >= (if (layout == HomeWidgetLayout.CHART) 110.dp else 160.dp) &&
         size.height >= (if (layout == HomeWidgetLayout.CHART) 84.dp else 100.dp)
     val chartSize = when {
+        narrow && size.height >= 160.dp -> 42.dp
+        narrow -> 32.dp
         size.height >= 175.dp -> 68.dp
         size.height >= 125.dp -> 48.dp
         else -> 34.dp
@@ -550,7 +553,7 @@ private fun AccountsWidget(
                 maxLines = 1,
             )
         }
-        if (state.accounts.isNotEmpty()) {
+        if (state.accounts.isNotEmpty() && size.width >= 230.dp) {
             WidgetPill(
                 context.getString(R.string.home_widget_accounts_title),
                 palette.secondary,
@@ -629,14 +632,14 @@ private fun SafeToSpendWidget(
             ),
             maxLines = 1,
         )
-        if (state.shortfall.signum() > 0 && !denseSize(size)) {
+        if (state.shortfall.signum() > 0 && !denseSize(size) && size.width >= 200.dp) {
             WidgetPill(
                 "${context.getString(R.string.home_widget_shortfall)} ${formatDecimalMoney(state.shortfall, state.currency)}",
                 palette.error,
             )
         }
     }
-    if (state.shortfall.signum() > 0 && denseSize(size)) {
+    if (state.shortfall.signum() > 0 && (denseSize(size) || size.width < 200.dp)) {
         Text(
             "${context.getString(R.string.home_widget_shortfall)} ${formatDecimalMoney(state.shortfall, state.currency)}",
             style = TextStyle(color = widgetColor(palette.error), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
@@ -662,7 +665,7 @@ private fun SafeToSpendWidget(
             )
         }
     }
-    if (layout != HomeWidgetLayout.COMPACT && !denseSize(size) && size.height >= 135.dp) {
+    if (layout != HomeWidgetLayout.COMPACT && !denseSize(size) && size.width >= 200.dp && size.height >= 135.dp) {
         Spacer(GlanceModifier.height(6.dp))
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             WidgetMetric(
@@ -698,28 +701,50 @@ private fun MoneyComingUpWidget(
     }
     val compact = layout == HomeWidgetLayout.COMPACT || denseSize(size)
     if (compact) {
-        Row(modifier = GlanceModifier.fillMaxWidth()) {
-            WidgetMetric(
-                label = context.getString(R.string.home_widget_coming_in),
-                value = formatDecimalMoney(state.upcomingIncome, state.currency),
-                valueColor = palette.income,
-                palette = palette,
-                modifier = GlanceModifier.defaultWeight(),
-                valueSize = JvyWidgetDesign.SmallHero.fontSize,
+        if (size.width < 200.dp) {
+            Text(
+                context.getString(R.string.home_widget_going_out),
+                style = TextStyle(color = widgetColor(palette.onSurfaceVariant), fontSize = JvyWidgetDesign.Meta.fontSize),
+                maxLines = 1,
             )
-            WidgetMetric(
-                label = context.getString(R.string.home_widget_going_out),
-                value = formatDecimalMoney(state.upcomingExpenses, state.currency),
-                valueColor = palette.expense,
-                palette = palette,
-                modifier = GlanceModifier.defaultWeight(),
-                valueSize = JvyWidgetDesign.SmallHero.fontSize,
+            Text(
+                formatDecimalMoney(state.upcomingExpenses, state.currency),
+                style = TextStyle(
+                    color = widgetColor(palette.expense),
+                    fontSize = JvyWidgetDesign.SmallHero.fontSize,
+                    fontWeight = FontWeight.Bold,
+                ),
+                maxLines = 2,
             )
+            Text(
+                "${context.getString(R.string.home_widget_coming_in)} ${formatDecimalMoney(state.upcomingIncome, state.currency)}",
+                style = TextStyle(color = widgetColor(palette.income), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+        } else {
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                WidgetMetric(
+                    label = context.getString(R.string.home_widget_coming_in),
+                    value = formatDecimalMoney(state.upcomingIncome, state.currency),
+                    valueColor = palette.income,
+                    palette = palette,
+                    modifier = GlanceModifier.defaultWeight(),
+                    valueSize = JvyWidgetDesign.SmallHero.fontSize,
+                )
+                WidgetMetric(
+                    label = context.getString(R.string.home_widget_going_out),
+                    value = formatDecimalMoney(state.upcomingExpenses, state.currency),
+                    valueColor = palette.expense,
+                    palette = palette,
+                    modifier = GlanceModifier.defaultWeight(),
+                    valueSize = JvyWidgetDesign.SmallHero.fontSize,
+                )
+            }
         }
         return
     }
     Row(modifier = GlanceModifier.fillMaxWidth()) {
-        if (size.height >= 145.dp) {
+        if (size.height >= 145.dp && size.width >= 220.dp) {
             WidgetMetric(
                 label = context.getString(R.string.home_widget_available_now),
                 value = formatDecimalMoney(state.availableNow, state.currency),
@@ -835,6 +860,7 @@ private fun SavedReportsWidget(
                 Spacer(GlanceModifier.width(7.dp))
                 Text(
                     name,
+                    modifier = GlanceModifier.defaultWeight(),
                     style = TextStyle(color = foreground, fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Medium),
                     maxLines = 1,
                 )
@@ -889,14 +915,15 @@ private fun WealthWidget(
                 ),
                 maxLines = 1,
             )
+            if (dense || size.width < 200.dp) {
+                Text(
+                    bandLabel,
+                    style = TextStyle(color = widgetColor(bandColor), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                )
+            }
         }
-        if (dense) {
-            Text(
-                bandLabel,
-                style = TextStyle(color = widgetColor(bandColor), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
-                maxLines = 1,
-            )
-        } else {
+        if (!dense && size.width >= 200.dp) {
             WidgetPill(bandLabel, bandColor)
         }
     }
@@ -916,20 +943,35 @@ private fun WealthWidget(
     if (target?.hasTarget == true) {
         Spacer(GlanceModifier.height(5.dp))
         val coverage = target.coverageMonths?.setScale(1, RoundingMode.HALF_UP)?.toPlainString() ?: "0.0"
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val safetyLabel = "${context.getString(R.string.home_widget_safety_title)} · " +
+            context.getString(R.string.home_widget_safety_coverage, coverage, target.targetMonths)
+        val remainingLabel = if (target.remainingAmount?.signum() == 0) context.getString(R.string.home_widget_safety_met)
+        else context.getString(
+            R.string.home_widget_safety_remaining,
+            formatDecimalMoney(target.remainingAmount ?: BigDecimal.ZERO, target.currency),
+        )
+        if (size.width >= 200.dp) {
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    safetyLabel,
+                    modifier = GlanceModifier.defaultWeight(),
+                    style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                )
+                Text(
+                    remainingLabel,
+                    style = TextStyle(color = widgetColor(palette.onSurface), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                )
+            }
+        } else {
             Text(
-                "${context.getString(R.string.home_widget_safety_title)} · " +
-                    context.getString(R.string.home_widget_safety_coverage, coverage, target.targetMonths),
-                modifier = GlanceModifier.defaultWeight(),
+                safetyLabel,
                 style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Medium),
                 maxLines = 1,
             )
             Text(
-                if (target.remainingAmount?.signum() == 0) context.getString(R.string.home_widget_safety_met)
-                else context.getString(
-                    R.string.home_widget_safety_remaining,
-                    formatDecimalMoney(target.remainingAmount ?: BigDecimal.ZERO, target.currency),
-                ),
+                remainingLabel,
                 style = TextStyle(color = widgetColor(palette.onSurface), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
                 maxLines = 1,
             )

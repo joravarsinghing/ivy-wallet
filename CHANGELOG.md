@@ -21,8 +21,10 @@ The current distribution channel is **prerelease**, not device-certified stable.
   updating both surfaces. Android trend widgets gained translucent area fills,
   dashed spending series and endpoint markers; spending, activity, account,
   safe-to-spend, upcoming, reports and wealth cards were aligned to the same
-  hierarchy. Candidate Home renders were generated for review; committed golden
-  images were not updated.
+  hierarchy. Spacing audit corrected the Saved reports inner inset to the
+  16dp card rhythm and protected narrow 2x2 widget tiles from squeezed hero
+  amounts, metrics, pills and report names. Candidate Home renders were
+  generated for review; committed golden images were not updated.
 
 - Expanded home-screen widgets to cover every Jvy Home card: Balance trend,
   Spending breakdown, Recent activity, Account summary, Safe to spend, Money

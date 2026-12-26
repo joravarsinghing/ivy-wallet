@@ -82,7 +82,14 @@ class JvyHomeWidgetRenderTest {
                 add(ready.copy(card = card))
             }
         }
-        val sizes = listOf(DpSize(180.dp, 80.dp), DpSize(250.dp, 180.dp), DpSize(320.dp, 250.dp))
+        val sizes = listOf(
+            DpSize(160.dp, 72.dp),
+            DpSize(170.dp, 160.dp),
+            DpSize(180.dp, 80.dp),
+            DpSize(250.dp, 180.dp),
+            DpSize(300.dp, 140.dp),
+            DpSize(320.dp, 250.dp),
+        )
         val layouts = HomeWidgetLayout.entries
 
         for (state in states) {

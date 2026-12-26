@@ -187,7 +187,7 @@ class HomeWidgetConfigurationActivity : ComponentActivity() {
                                 value = transparency.toFloat(),
                                 onValueChange = { transparency = it.roundToInt() },
                                 valueRange = 0f..HomeWidgetSettings.MAX_TRANSPARENCY.toFloat(),
-                                steps = 5,
+                                steps = 19,
                                 enabled = !saving,
                             )
                             Text(

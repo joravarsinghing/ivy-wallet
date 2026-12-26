@@ -141,7 +141,7 @@ class BudgetWidgetConfigurationActivity : ComponentActivity() {
                             }
                             Text(stringResource(R.string.budget_widget_transparency, transparency), style = JvyTypography.SectionTitle)
                             Slider(value = transparency.toFloat(), onValueChange = { transparency = it.roundToInt() },
-                                valueRange = 0f..BudgetWidgetSettings.MAX_TRANSPARENCY.toFloat(), steps = 5, enabled = !saving)
+                                valueRange = 0f..BudgetWidgetSettings.MAX_TRANSPARENCY.toFloat(), steps = 19, enabled = !saving)
                             Text(stringResource(R.string.budget_widget_privacy_note), style = JvyTypography.Supporting)
                         }
                         if (failed && choices.isNotEmpty()) Text(stringResource(R.string.budget_widget_save_error), color = MaterialTheme.colorScheme.error)

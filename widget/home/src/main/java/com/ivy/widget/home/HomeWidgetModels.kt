@@ -70,7 +70,7 @@ data class HomeWidgetSettings(
     val transparency: Int = 0,
 ) {
     companion object {
-        const val MAX_TRANSPARENCY = 30
+        const val MAX_TRANSPARENCY = 100
         val cardKey = stringPreferencesKey("home_widget_card")
         val layoutKey = stringPreferencesKey("home_widget_layout")
         val rangeKey = stringPreferencesKey("home_widget_range")

@@ -30,7 +30,7 @@ internal data class BudgetWidgetSettings(
     val transparency: Int = 0,
 ) {
     companion object {
-        const val MAX_TRANSPARENCY = 30
+        const val MAX_TRANSPARENCY = 100
         val budgetKey = stringPreferencesKey("budget_id")
         val themeKey = stringPreferencesKey("budget_theme")
         val transparencyKey = intPreferencesKey("budget_transparency")

@@ -14,6 +14,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,6 +31,8 @@ class JvyHomeWidgetRenderTest {
         assertEquals(HomeWidgetCatalog.defaultOrder.toSet(), HomeWidgetCatalog.defaultVisible)
         assertEquals(HomeWidgetCardId.entries.map { it.stableId }.toSet(), HomeWidgetCatalog.allStableIds)
         assertEquals(HomeWidgetCardId.entries.map { it.title }, HomeWidgetCardId.entries.map { it.label })
+        assertEquals(100, HomeWidgetSettings.MAX_TRANSPARENCY)
+        assertTrue(HomeWidgetCardId.entries.all { it.shortTitle.isNotBlank() })
     }
 
     @Test
@@ -116,6 +119,7 @@ class JvyHomeWidgetRenderTest {
                     val settings = HomeWidgetSettings(
                         cardId = (state as? HomeWidgetData.Ready)?.card,
                         layout = layout,
+                        transparency = if (layout == HomeWidgetLayout.CHART) 100 else 0,
                     )
                     val result = GlanceRemoteViews().compose(
                         context = context,

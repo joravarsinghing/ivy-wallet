@@ -16,7 +16,8 @@ The current distribution channel is **prerelease**, not device-certified stable.
   Jvy's fixed income/good/expense roles instead of becoming grey under Material
   You, narrow tiles use shared short titles, the wealth widget removes duplicate
   headings and adds compact metrics on tall tiles, and the in-app Safety net
-  heading no longer gets squeezed by its tentative pill.
+  heading no longer gets squeezed by its tentative pill. Home and Budget widget
+  background transparency now supports the full 0–100% range in 5% steps.
 
 - Refreshed the linked Home/Android widget system with reference-inspired
   hierarchy: each card keeps its existing purpose but leads with one prominent

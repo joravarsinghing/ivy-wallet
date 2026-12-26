@@ -1,5 +1,33 @@
 # Public release readiness — execution ledger
 
+## 2026-12-26 signed release 0.9.8 / 260
+
+Official numbered script build completed on explicit owner request:
+`.\scripts\build-jvy-apk.ps1 -Variant release` (patch bump 0.9.7/259 → 0.9.8/260)
+using the private release keystore without printing or committing credentials.
+
+- Artifact: `artifacts/apk/Jvy_wallet_v0.9.8.apk` (14,592,556 bytes).
+- SHA-256: `0F42A7325D70FBB627F04B6801B03ED3AE1136E25FF0B1856DE8674C0FEBC46B`
+  (matches `artifacts/apk/Jvy_wallet_v0.9.8.json` and the built source APK).
+- Signing: APK Signature Scheme v2 verifies with the same private certificate as
+  v0.9.7 (`bff19f0b61d05892d8fc01ba40eaf20623f441ab1ee92a9387e803e42ab99b53`);
+  release package `com.ivy.wallet`, minSdk 28 / targetSdk 34, permissions unchanged.
+- Update path from 0.9.7: same application ID and signer certificate, higher
+  versionCode (259 → 260), and no database/schema/backup-format changes since
+  v0.9.7 (`shared/data` unchanged; Room database version remains 136). Static
+  in-place update compatibility checks passed.
+- Contents: fixed Home widget RemoteViews inflation (`ColorProvider` literal
+  color crash causing "Couldn't add widget"); unified Jvy Home cards and Android
+  widgets under the shared `HomeWidgetCardId`/`HomeWidgetCatalog` and
+  `JvyWidgetDesign` hierarchy; reference-inspired card/widget refresh with hero
+  figures, compact metrics, identifier badges, progress/trend visuals and
+  dividers; spacing audit for narrow 2×1/2×2 tiles and Saved reports insets;
+  link-safe `refreshAll`; widget render regression test across states, layouts
+  and tile sizes.
+- No Android device was attached (`adb devices` empty), so launcher placement,
+  widget rendering, TalkBack, resize and on-device in-place installation remain
+  unverified; committed screenshot goldens also remain pending owner approval.
+
 ## 2026-12-26 signed release 0.9.7 / 259
 
 Official numbered script build completed on explicit owner request:

@@ -183,6 +183,16 @@ context, AmountSmall (16sp, tabular) for inline monetary values, and the
 Material 14sp labelLarge for text actions. Use a 48dp icon action with a
 spoken label for familiar actions such as expanding chart values or exporting.
 
+**Home cards and Android home-screen widgets are one linked widget system.**
+Both surfaces use the shared `HomeWidgetCardId`, `HomeWidgetCatalog` default
+order/visibility and `JvyWidgetDesign` hierarchy roles from `widget:home` and
+`shared:ui:core`. Do not create a separate card identity, title, default order
+or visual hierarchy for only one surface; a widget content change updates the
+Jvy Home card and its Android widget together (layout density may adapt to the
+launcher tile). Both lead with one prominent figure, keep metadata muted,
+prefer compact metric columns for paired figures, and reuse the shared
+progress/trend/identifier-badge treatment.
+
 Use the 16dp Control shape for text and icon buttons with visible containers,
 floating actions, and filter/status chips. Reserve circles for chart markers,
 avatars, and other symbols. Sheets and cards retain their own surface radii.

@@ -36,6 +36,8 @@ import com.ivy.design.system.FinancialVisibility
 import com.ivy.design.system.JvyFinanceColors
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyWidgetDesign
+import com.ivy.widget.home.HomeWidgetCardId
 import com.ivy.design.system.JvyTypography
 import com.ivy.design.system.LocalFinancialVisibility
 import com.ivy.design.system.financialText
@@ -75,8 +77,8 @@ internal fun MoneyComingUpCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Money coming up",
-                        style = JvyTypography.SectionTitle,
+                        text = HomeWidgetCardId.MONEY_COMING_UP.title,
+                        style = JvyWidgetDesign.Title,
                     )
                     Spacer(Modifier.height(JvySpacing.Tight))
                     Text(
@@ -118,26 +120,53 @@ internal fun MoneyComingUpCard(
                 Message("Nothing is scheduled yet. Add a planned bill or income to improve this forecast.")
             }
             MoneyComingUpStatus.CONTENT -> {
-                SummaryRow(
-                    label = stringResource(HelpStrings.string.jvy_forecast_available_now),
-                    amount = state.currentAvailable,
-                    currency = currency,
-                    hideBalance = concealed,
-                )
-                SummaryRow(
-                    label = "Income",
-                    amount = state.upcomingIncome,
-                    currency = currency,
-                    hideBalance = concealed || hideIncome,
-                    amountColor = JvyFinanceColors.asset(),
-                )
-                SummaryRow(
-                    label = "Expenses",
-                    amount = state.upcomingExpenses,
-                    currency = currency,
-                    hideBalance = concealed,
-                    amountColor = MaterialTheme.colorScheme.error,
-                )
+                val stackedMetrics = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+                if (stackedMetrics) {
+                    SummaryRow(
+                        label = stringResource(HelpStrings.string.jvy_forecast_available_now),
+                        amount = state.currentAvailable,
+                        currency = currency,
+                        hideBalance = concealed,
+                    )
+                    SummaryRow(
+                        label = "Income",
+                        amount = state.upcomingIncome,
+                        currency = currency,
+                        hideBalance = concealed || hideIncome,
+                        amountColor = JvyFinanceColors.asset(),
+                    )
+                    SummaryRow(
+                        label = "Expenses",
+                        amount = state.upcomingExpenses,
+                        currency = currency,
+                        hideBalance = concealed,
+                        amountColor = MaterialTheme.colorScheme.error,
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Tight),
+                        horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                    ) {
+                        HomeWidgetMetric(
+                            label = stringResource(HelpStrings.string.jvy_forecast_available_now),
+                            value = hiddenValue(state.currentAvailable, currency, concealed),
+                            valueColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        HomeWidgetMetric(
+                            label = "Income",
+                            value = hiddenValue(state.upcomingIncome, currency, concealed || hideIncome),
+                            valueColor = JvyFinanceColors.asset(),
+                            modifier = Modifier.weight(1f),
+                        )
+                        HomeWidgetMetric(
+                            label = "Expenses",
+                            value = hiddenValue(state.upcomingExpenses, currency, concealed),
+                            valueColor = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
                 SummaryRow(
                     label = "Lowest balance",
                     amount = state.lowestProjectedAvailable,
@@ -176,6 +205,10 @@ internal fun MoneyComingUpCard(
         Spacer(Modifier.height(JvySpacing.Group))
     }
 }
+
+@Composable
+private fun hiddenValue(amount: BigDecimal, currency: String, hidden: Boolean): String =
+    if (hidden) FinancialVisibility.REDACTED else financialText(formatDecimalMoney(amount, currency))
 
 @Composable
 private fun SummaryRow(

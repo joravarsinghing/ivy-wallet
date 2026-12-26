@@ -2,10 +2,10 @@ package com.ivy.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyTypography
+import com.ivy.design.system.JvyWidgetDesign
 import com.ivy.design.system.LocalFinancialVisibility
 import com.ivy.domain.usecase.financialhealth.SafetyNetSnapshot
 import com.ivy.ui.money.formatDecimalMoney
@@ -45,7 +46,7 @@ internal fun SafetyNetHomeCard(
         ) {
             Text(
                 stringResource(R.string.financial_health_safety_net_and_score),
-                style = JvyTypography.SectionTitle,
+                style = JvyWidgetDesign.Title,
             )
             when {
                 hidden -> Text(
@@ -68,11 +69,21 @@ internal fun SafetyNetHomeCard(
                         showAmounts = false,
                         showTitle = false,
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Text(
-                        stringResource(R.string.financial_health_safety_net_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                    HomeWidgetDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.financial_health_safety_net_title),
+                            modifier = Modifier.weight(1f),
+                            style = JvyTypography.Material.titleMedium,
+                        )
+                        if (snapshot.target.tentative) HomeWidgetPill(
+                            text = stringResource(R.string.financial_health_safety_net_tentative),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     val target = snapshot.target
                     if (!target.hasTarget) {
                         Text(
@@ -86,11 +97,11 @@ internal fun SafetyNetHomeCard(
                         val monthly = target.monthlyEssentialBaseline ?: BigDecimal.ZERO
                         Text(
                             stringResource(R.string.financial_health_safety_net_coverage, coverage, target.targetMonths),
-                            style = JvyTypography.AmountSmall,
+                            style = JvyWidgetDesign.Value,
                         )
                         LinearProgressIndicator(
-                            progress = target.progressFraction ?: 0f,
-                            modifier = Modifier.fillMaxWidth().height(6.dp),
+                            progress = { target.progressFraction ?: 0f },
+                            modifier = Modifier.fillMaxWidth().height(JvyWidgetDesign.ProgressHeight),
                             color = MaterialTheme.colorScheme.secondary,
                             trackColor = MaterialTheme.colorScheme.surface,
                         )
@@ -125,11 +136,6 @@ internal fun SafetyNetHomeCard(
                                     target.monthsUsed,
                                 )
                             },
-                            style = JvyTypography.Supporting,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (target.tentative) Text(
-                            stringResource(R.string.financial_health_safety_net_tentative),
                             style = JvyTypography.Supporting,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

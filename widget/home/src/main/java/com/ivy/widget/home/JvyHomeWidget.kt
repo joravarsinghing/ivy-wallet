@@ -14,11 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
-import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
@@ -40,7 +38,6 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -51,8 +48,8 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.ivy.design.system.JvyTypography
+import com.ivy.design.system.JvyWidgetDesign
 import com.ivy.design.system.ivyDarkColorScheme
 import com.ivy.design.system.ivyLightColorScheme
 import com.ivy.domain.AppStarter
@@ -63,6 +60,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import java.math.BigDecimal
 import java.math.RoundingMode
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 
 @EntryPoint
@@ -168,10 +166,8 @@ internal fun JvyHomeWidgetContent(
     val palette = WidgetPalette.from(colors, amoled = settings.theme == HomeWidgetTheme.AMOLED, dark = dark)
     val size = LocalSize.current
     val dense = size.height < 96.dp || size.width < 140.dp
-    val pad = if (dense) 8.dp else 12.dp
+    val pad = if (dense) JvyWidgetDesign.CompactPadding else JvyWidgetDesign.CardPadding
     val surface = Color(palette.background).copy(alpha = 1f - settings.transparency / 100f)
-    val foreground = widgetColor(palette.onSurface)
-    val secondary = widgetColor(palette.onSurfaceVariant)
     val card = (data as? HomeWidgetData.Ready)?.card ?: settings.cardId ?: defaultCard
 
     Column(
@@ -182,57 +178,26 @@ internal fun JvyHomeWidgetContent(
         verticalAlignment = Alignment.Top,
         horizontalAlignment = Alignment.Start,
     ) {
-        Row(
-            modifier = GlanceModifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalAlignment = Alignment.Start,
-        ) {
-            Text(
-                text = card.title,
-                modifier = GlanceModifier.defaultWeight(),
-                style = TextStyle(
-                    color = foreground,
-                    fontSize = JvyTypography.Label.fontSize,
-                    fontWeight = FontWeight.Bold,
-                ),
-                maxLines = 1,
-            )
-            Box(
-                modifier = GlanceModifier.size(32.dp).clickable(actionStartActivity(configure)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    provider = ImageProvider(R.drawable.jvy_home_widget_settings),
-                    contentDescription = context.getString(R.string.home_widget_configure),
-                    modifier = GlanceModifier.size(18.dp),
-                    colorFilter = ColorFilter.tint(secondary),
-                )
-            }
-        }
+        WidgetHeader(card.title, configure, palette, dense)
+        Spacer(GlanceModifier.height(if (dense) 2.dp else 4.dp))
         Column(
             modifier = GlanceModifier.fillMaxWidth().defaultWeight().clickable(actionStartActivity(open)),
             horizontalAlignment = Alignment.Start,
         ) {
             when (data) {
-                HomeWidgetData.Loading -> Text(
-                    context.getString(R.string.home_widget_loading),
-                    style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize),
-                    maxLines = 1,
+                HomeWidgetData.Loading -> WidgetMessage(
+                    context.getString(R.string.home_widget_loading), palette,
                 )
-                HomeWidgetData.HiddenBySecurity -> Text(
-                    context.getString(R.string.home_widget_hidden_security),
-                    style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize),
-                    maxLines = 2,
+                HomeWidgetData.HiddenBySecurity -> WidgetMessage(
+                    context.getString(R.string.home_widget_hidden_security), palette,
                 )
                 HomeWidgetData.Unavailable -> Text(
                     context.getString(R.string.home_widget_unavailable),
-                    style = TextStyle(color = widgetColor(palette.error), fontSize = JvyTypography.Label.fontSize),
+                    style = TextStyle(color = widgetColor(palette.error), fontSize = JvyWidgetDesign.Label.fontSize),
                     maxLines = 2,
                 )
-                is HomeWidgetData.HiddenOnHome -> Text(
-                    context.getString(R.string.home_widget_hidden_on_home),
-                    style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize),
-                    maxLines = 2,
+                is HomeWidgetData.HiddenOnHome -> WidgetMessage(
+                    context.getString(R.string.home_widget_hidden_on_home), palette,
                 )
                 is HomeWidgetData.Ready -> WidgetReadyContent(
                     state = data,
@@ -285,48 +250,75 @@ private fun TrendsWidget(
     val points = state.trendPoints
     val latest = points.lastOrNull { it.observed }
     if (latest == null && points.isEmpty()) {
-        Text(context.getString(R.string.home_widget_trend_empty), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 2)
+        WidgetMessage(context.getString(R.string.home_widget_trend_empty), palette)
         return
     }
-    if (layout == HomeWidgetLayout.CHART || (!denseSize(size) && layout != HomeWidgetLayout.COMPACT)) {
-        val chartHeight = if (size.height > 165.dp) 78.dp else 48.dp
+    val chartFirst = layout == HomeWidgetLayout.CHART && size.height >= 96.dp && size.width >= 140.dp
+    val showChart = layout != HomeWidgetLayout.COMPACT && size.width >= 140.dp && when (layout) {
+        HomeWidgetLayout.CHART -> size.height >= 96.dp
+        HomeWidgetLayout.DETAILS -> size.height >= 110.dp
+        HomeWidgetLayout.AUTO, HomeWidgetLayout.COMPACT -> false
+    }
+    val chartHeight = when {
+        size.height >= 175.dp -> 64.dp
+        size.height >= 130.dp -> 46.dp
+        else -> 32.dp
+    }
+    if (chartFirst && showChart) {
         val bitmap = HomeWidgetCharts.trend(
             points, state.trendMetrics, palette,
             widthPx = widthPx(context, size, 24), heightPx = heightPx(context, chartHeight),
         )
-        if (bitmap != null) {
-            Image(
-                provider = ImageProvider(bitmap),
-                contentDescription = "Balance trend chart",
-                modifier = GlanceModifier.fillMaxWidth().height(chartHeight),
+        if (bitmap != null) Image(
+            provider = ImageProvider(bitmap),
+            contentDescription = "Balance trend chart",
+            modifier = GlanceModifier.fillMaxWidth().height(chartHeight),
+        )
+        Spacer(GlanceModifier.height(3.dp))
+    }
+    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Column(modifier = GlanceModifier.defaultWeight()) {
+            Text(
+                context.getString(R.string.home_widget_balance),
+                style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+                maxLines = 1,
+            )
+            Text(
+                formatDecimalMoney(latest?.balance ?: state.totalBalance, state.currency),
+                style = TextStyle(
+                    color = foreground,
+                    fontSize = widgetHeroSize(size, denseSize(size)),
+                    fontWeight = FontWeight.Bold,
+                ),
+                maxLines = 1,
             )
         }
-    }
-    if (layout != HomeWidgetLayout.CHART || size.height >= 130.dp) {
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Column(modifier = GlanceModifier.defaultWeight()) {
-                Text(context.getString(R.string.home_widget_balance), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
+        if (layout != HomeWidgetLayout.COMPACT && !denseSize(size)) {
+            Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    formatDecimalMoney(latest?.balance ?: state.totalBalance, state.currency),
-                    style = TextStyle(color = foreground, fontSize = if (denseSize(size)) JvyTypography.AmountSmall.fontSize else JvyTypography.SectionTitle.fontSize, fontWeight = FontWeight.Bold),
+                    "${context.getString(R.string.home_widget_income)} ${formatDecimalMoney(state.income, state.currency)}",
+                    style = TextStyle(color = widgetColor(palette.income), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                )
+                Text(
+                    "${context.getString(R.string.home_widget_spent)} ${formatDecimalMoney(state.expenses, state.currency)}",
+                    style = TextStyle(color = widgetColor(palette.expense), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
                     maxLines = 1,
                 )
             }
-            if (layout != HomeWidgetLayout.COMPACT && !denseSize(size)) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        "${context.getString(R.string.home_widget_income)} ${formatDecimalMoney(state.income, state.currency)}",
-                        style = TextStyle(color = widgetColor(palette.income), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
-                        maxLines = 1,
-                    )
-                    Text(
-                        "${context.getString(R.string.home_widget_spent)} ${formatDecimalMoney(state.expenses, state.currency)}",
-                        style = TextStyle(color = widgetColor(palette.expense), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
-                        maxLines = 1,
-                    )
-                }
-            }
         }
+    }
+    if (showChart && !chartFirst) {
+        Spacer(GlanceModifier.height(5.dp))
+        val bitmap = HomeWidgetCharts.trend(
+            points, state.trendMetrics, palette,
+            widthPx = widthPx(context, size, 24), heightPx = heightPx(context, chartHeight),
+        )
+        if (bitmap != null) Image(
+            provider = ImageProvider(bitmap),
+            contentDescription = "Balance trend chart",
+            modifier = GlanceModifier.fillMaxWidth().height(chartHeight),
+        )
     }
 }
 
@@ -341,18 +333,63 @@ private fun SpendingWidget(
     val foreground = widgetColor(palette.onSurface)
     val secondary = widgetColor(palette.onSurfaceVariant)
     if (state.spendingRows.isEmpty()) {
-        Text(context.getString(R.string.home_widget_spending_empty), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 2)
+        WidgetMessage(context.getString(R.string.home_widget_spending_empty), palette)
         return
     }
-    if (layout == HomeWidgetLayout.CHART || (layout != HomeWidgetLayout.COMPACT && !denseSize(size))) {
-        val chartSize = if (size.height > 170.dp) 78.dp else 48.dp
+    val showChart = layout != HomeWidgetLayout.COMPACT &&
+        size.width >= (if (layout == HomeWidgetLayout.CHART) 110.dp else 150.dp) &&
+        size.height >= (if (layout == HomeWidgetLayout.CHART) 84.dp else 100.dp)
+    val chartSize = when {
+        size.height >= 175.dp -> 68.dp
+        size.height >= 125.dp -> 48.dp
+        else -> 34.dp
+    }
+    if (layout == HomeWidgetLayout.CHART && showChart) {
         val bitmap = HomeWidgetCharts.spending(
             state.spendingRows, palette,
             widthPx = dp(context, chartSize), heightPx = dp(context, chartSize),
         )
-        if (bitmap != null) {
-            Box(modifier = GlanceModifier.fillMaxWidth().height(chartSize), contentAlignment = Alignment.Center) {
-                Image(
+        if (bitmap != null) Box(
+            modifier = GlanceModifier.fillMaxWidth().height(chartSize),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(bitmap),
+                contentDescription = "Spending breakdown donut chart",
+                modifier = GlanceModifier.size(chartSize),
+            )
+        }
+        if (size.height >= 130.dp) {
+            Spacer(GlanceModifier.height(3.dp))
+            SpendingTotal(state, palette)
+        }
+    } else {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = GlanceModifier.defaultWeight()) {
+                Text(
+                    context.getString(R.string.home_widget_spent),
+                    style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+                    maxLines = 1,
+                )
+                Text(
+                    formatDecimalMoney(state.spendingTotal, state.currency),
+                    style = TextStyle(
+                        color = foreground,
+                        fontSize = widgetHeroSize(size, denseSize(size)),
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    maxLines = 1,
+                )
+            }
+            if (showChart) {
+                val bitmap = HomeWidgetCharts.spending(
+                    state.spendingRows, palette,
+                    widthPx = dp(context, chartSize), heightPx = dp(context, chartSize),
+                )
+                if (bitmap != null) Image(
                     provider = ImageProvider(bitmap),
                     contentDescription = "Spending breakdown donut chart",
                     modifier = GlanceModifier.size(chartSize),
@@ -360,33 +397,56 @@ private fun SpendingWidget(
             }
         }
     }
-    if (layout != HomeWidgetLayout.CHART || size.height >= 130.dp) {
-        Text(
-            formatDecimalMoney(state.spendingTotal, state.currency),
-            style = TextStyle(color = foreground, fontSize = if (denseSize(size)) JvyTypography.AmountSmall.fontSize else JvyTypography.SectionTitle.fontSize, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
-    }
-    if (layout != HomeWidgetLayout.COMPACT && layout != HomeWidgetLayout.CHART) {
-        val maxRows = if (size.height > 170.dp) 3 else 1
-        state.spendingRows.take(maxRows).forEach { row ->
-            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = GlanceModifier.size(7.dp).background(Color(row.color)).cornerRadius(4.dp)) {}
-                Spacer(GlanceModifier.width(5.dp))
+    if (layout != HomeWidgetLayout.COMPACT && layout != HomeWidgetLayout.CHART && size.height >= 110.dp) {
+        Spacer(GlanceModifier.height(4.dp))
+        val maxRows = when {
+            size.height >= 200.dp -> 4
+            size.height >= 155.dp -> 3
+            else -> 1
+        }
+        state.spendingRows.take(maxRows).forEachIndexed { index, row ->
+            if (index > 0) WidgetDivider(palette)
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().padding(vertical = if (size.height >= 155.dp) 3.dp else 1.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(GlanceModifier.size(8.dp).background(Color(row.color)).cornerRadius(4.dp)) {}
+                Spacer(GlanceModifier.width(6.dp))
                 Text(
                     row.label,
                     modifier = GlanceModifier.defaultWeight(),
-                    style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize),
+                    style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
                     maxLines = 1,
                 )
+                if (size.height >= 155.dp) {
+                    Text(
+                        "${(row.percentage * 100).roundToInt()}%",
+                        modifier = GlanceModifier.padding(end = 8.dp),
+                        style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+                        maxLines = 1,
+                    )
+                }
                 Text(
                     formatDecimalMoney(row.amount, state.currency),
-                    style = TextStyle(color = foreground, fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
+                    style = TextStyle(color = foreground, fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
                     maxLines = 1,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun SpendingTotal(state: HomeWidgetData.Ready, palette: WidgetPalette) {
+    Text(
+        formatDecimalMoney(state.spendingTotal, state.currency),
+        style = TextStyle(
+            color = widgetColor(palette.onSurface),
+            fontSize = JvyWidgetDesign.CompactHero.fontSize,
+            fontWeight = FontWeight.Bold,
+        ),
+        maxLines = 1,
+    )
 }
 
 @Composable
@@ -400,28 +460,52 @@ private fun RecentWidget(
     val foreground = widgetColor(palette.onSurface)
     val secondary = widgetColor(palette.onSurfaceVariant)
     if (state.recentActivity.isEmpty()) {
-        Text(context.getString(R.string.home_widget_recent_empty), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
+        WidgetMessage(context.getString(R.string.home_widget_recent_empty), palette)
         return
     }
+    val compactRow = layout == HomeWidgetLayout.COMPACT || denseSize(size)
     val maxRows = when {
-        layout == HomeWidgetLayout.COMPACT || size.height < 100.dp -> 1
+        compactRow -> 1
         size.height >= 200.dp -> 6
         size.height >= 150.dp -> 4
-        else -> 2
+        size.height >= 100.dp -> 2
+        else -> 1
     }
-    state.recentActivity.take(maxRows).forEach { row ->
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    state.recentActivity.take(maxRows).forEachIndexed { index, row ->
+        if (index > 0) WidgetDivider(palette)
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().padding(vertical = if (compactRow) 1.dp else 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WidgetBadge(
+                text = row.title,
+                color = row.color,
+                size = if (compactRow) 20.dp else 28.dp,
+            )
+            Spacer(GlanceModifier.width(if (compactRow) 6.dp else 8.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
-                Text(row.title, style = TextStyle(color = foreground, fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium), maxLines = 1)
-                if (layout != HomeWidgetLayout.COMPACT && row.subtitle.isNotBlank() && size.height >= 110.dp) {
-                    Text(row.subtitle, style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
+                Text(
+                    row.title,
+                    style = TextStyle(
+                        color = foreground,
+                        fontSize = if (compactRow) JvyWidgetDesign.Meta.fontSize else JvyWidgetDesign.Label.fontSize,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    maxLines = 1,
+                )
+                if (!compactRow && row.subtitle.isNotBlank() && size.height >= 120.dp) {
+                    Text(
+                        row.subtitle,
+                        style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+                        maxLines = 1,
+                    )
                 }
             }
             Text(
                 (if (row.income) "+" else "-") + formatDecimalMoney(row.amount, state.currency),
                 style = TextStyle(
                     color = widgetColor(if (row.income) palette.income else palette.expense),
-                    fontSize = JvyTypography.Label.fontSize,
+                    fontSize = JvyWidgetDesign.Meta.fontSize,
                     fontWeight = FontWeight.Bold,
                 ),
                 maxLines = 1,
@@ -440,38 +524,79 @@ private fun AccountsWidget(
 ) {
     val foreground = widgetColor(palette.onSurface)
     val secondary = widgetColor(palette.onSurfaceVariant)
-    if (layout == HomeWidgetLayout.COMPACT || (layout == HomeWidgetLayout.AUTO && denseSize(size))) {
-        Text(context.getString(R.string.home_widget_balance), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
+    if (layout == HomeWidgetLayout.COMPACT || denseSize(size)) {
+        Text(
+            context.getString(R.string.home_widget_balance),
+            style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+            maxLines = 1,
+        )
         Text(
             formatDecimalMoney(state.totalBalance, state.currency),
-            style = TextStyle(color = foreground, fontSize = JvyTypography.SectionTitle.fontSize, fontWeight = FontWeight.Bold),
+            style = TextStyle(color = foreground, fontSize = widgetHeroSize(size, true), fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
         return
     }
+    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Column(modifier = GlanceModifier.defaultWeight()) {
+            Text(
+                context.getString(R.string.home_widget_balance),
+                style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+                maxLines = 1,
+            )
+            Text(
+                formatDecimalMoney(state.totalBalance, state.currency),
+                style = TextStyle(color = foreground, fontSize = widgetHeroSize(size, false), fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+        }
+        if (state.accounts.isNotEmpty()) {
+            WidgetPill(
+                context.getString(R.string.home_widget_accounts_title),
+                palette.secondary,
+            )
+        }
+    }
     if (state.accounts.isEmpty()) {
-        Text(context.getString(R.string.home_widget_accounts_empty), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 2)
+        Spacer(GlanceModifier.height(4.dp))
+        WidgetMessage(context.getString(R.string.home_widget_accounts_empty), palette)
         return
     }
+    Spacer(GlanceModifier.height(5.dp))
     val maxRows = when {
         size.height >= 200.dp -> 5
         size.height >= 150.dp -> 4
-        else -> 2
+        size.height >= 115.dp -> 2
+        else -> 1
     }
-    state.accounts.take(maxRows).forEach { account ->
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = GlanceModifier.size(7.dp).background(Color(account.color)).cornerRadius(4.dp)) {}
-            Spacer(GlanceModifier.width(5.dp))
-            Text(account.name, modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
+    state.accounts.take(maxRows).forEachIndexed { index, account ->
+        if (index > 0) WidgetDivider(palette)
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().padding(vertical = if (size.height >= 150.dp) 4.dp else 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WidgetBadge(account.name, account.color, size = if (denseSize(size)) 20.dp else 24.dp)
+            Spacer(GlanceModifier.width(7.dp))
+            Text(
+                account.name,
+                modifier = GlanceModifier.defaultWeight(),
+                style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+                maxLines = 1,
+            )
             Text(
                 formatDecimalMoney(account.balance, account.currency),
-                style = TextStyle(color = foreground, fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = foreground, fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
                 maxLines = 1,
             )
         }
     }
-    if (layout != HomeWidgetLayout.COMPACT && state.accounts.size > maxRows) {
-        Text("+${state.accounts.size - maxRows} more", style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
+    if (state.accounts.size > maxRows && size.height >= 160.dp) {
+        Text(
+            "+${state.accounts.size - maxRows}",
+            modifier = GlanceModifier.padding(top = 2.dp),
+            style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+            maxLines = 1,
+        )
     }
 }
 
@@ -485,28 +610,74 @@ private fun SafeToSpendWidget(
 ) {
     val foreground = widgetColor(palette.onSurface)
     val secondary = widgetColor(palette.onSurfaceVariant)
-    val label = context.getString(R.string.home_widget_safe_to_spend_label)
-    val amount = formatDecimalMoney(state.safeToSpend, state.currency)
-    Text(label, style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
-    Text(amount, style = TextStyle(color = foreground, fontSize = if (denseSize(size)) JvyTypography.SectionTitle.fontSize else JvyTypography.Amount.fontSize, fontWeight = FontWeight.Bold), maxLines = 1)
-    if (state.shortfall.signum() > 0) {
+    Text(
+        context.getString(R.string.home_widget_safe_to_spend_label),
+        style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+        maxLines = 1,
+    )
+    Row(
+        modifier = GlanceModifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            formatDecimalMoney(state.safeToSpend, state.currency),
+            modifier = GlanceModifier.defaultWeight(),
+            style = TextStyle(
+                color = foreground,
+                fontSize = widgetHeroSize(size, denseSize(size)),
+                fontWeight = FontWeight.Bold,
+            ),
+            maxLines = 1,
+        )
+        if (state.shortfall.signum() > 0 && !denseSize(size)) {
+            WidgetPill(
+                "${context.getString(R.string.home_widget_shortfall)} ${formatDecimalMoney(state.shortfall, state.currency)}",
+                palette.error,
+            )
+        }
+    }
+    if (state.shortfall.signum() > 0 && denseSize(size)) {
         Text(
             "${context.getString(R.string.home_widget_shortfall)} ${formatDecimalMoney(state.shortfall, state.currency)}",
-            style = TextStyle(color = widgetColor(palette.error), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
+            style = TextStyle(color = widgetColor(palette.error), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
     }
-    if (layout != HomeWidgetLayout.COMPACT && !denseSize(size)) {
-        val fraction = if (state.availableNow.signum() > 0) state.safeToSpend.divide(state.availableNow, 4, RoundingMode.HALF_UP).toFloat().coerceIn(0f, 1f) else 0f
-        val bitmap = HomeWidgetCharts.progress(fraction, palette.secondary, palette, widthPx(context, size, 24), heightPx(context, 6.dp))
-        if (bitmap != null) Image(ImageProvider(bitmap), "Safe to spend progress", GlanceModifier.fillMaxWidth().height(6.dp))
-        if (size.height >= 145.dp) {
-            MetricLine(context.getString(R.string.home_widget_available_now), formatDecimalMoney(state.availableNow, state.currency), palette)
-            MetricLine(
-                context.getString(R.string.home_widget_going_out),
-                formatDecimalMoney(state.upcomingExpenses, state.currency),
-                palette,
+    if (layout != HomeWidgetLayout.COMPACT || size.height >= 90.dp) {
+        val fraction = if (state.availableNow.signum() > 0) {
+            state.safeToSpend.divide(state.availableNow, 4, RoundingMode.HALF_UP).toFloat().coerceIn(0f, 1f)
+        } else 0f
+        val barColor = if (state.shortfall.signum() > 0) palette.error else palette.secondary
+        val barHeight = if (denseSize(size)) JvyWidgetDesign.ThinProgressHeight else JvyWidgetDesign.ProgressHeight
+        val bitmap = HomeWidgetCharts.progress(
+            fraction, barColor, palette,
+            widthPx(context, size, 24), heightPx(context, barHeight),
+        )
+        if (bitmap != null) {
+            Spacer(GlanceModifier.height(if (denseSize(size)) 3.dp else 6.dp))
+            Image(
+                provider = ImageProvider(bitmap),
+                contentDescription = "Safe to spend progress",
+                modifier = GlanceModifier.fillMaxWidth().height(barHeight),
+            )
+        }
+    }
+    if (layout != HomeWidgetLayout.COMPACT && !denseSize(size) && size.height >= 135.dp) {
+        Spacer(GlanceModifier.height(6.dp))
+        Row(modifier = GlanceModifier.fillMaxWidth()) {
+            WidgetMetric(
+                label = context.getString(R.string.home_widget_available_now),
+                value = formatDecimalMoney(state.availableNow, state.currency),
+                valueColor = palette.onSurface,
+                palette = palette,
+                modifier = GlanceModifier.defaultWeight(),
+            )
+            WidgetMetric(
+                label = context.getString(R.string.home_widget_going_out),
+                value = formatDecimalMoney(state.upcomingExpenses, state.currency),
                 valueColor = palette.expense,
+                palette = palette,
+                modifier = GlanceModifier.defaultWeight(),
             )
         }
     }
@@ -520,64 +691,94 @@ private fun MoneyComingUpWidget(
     size: DpSize,
     context: Context,
 ) {
-    val secondary = widgetColor(palette.onSurfaceVariant)
+    val foreground = widgetColor(palette.onSurface)
     if (state.events.isEmpty()) {
-        Text(context.getString(R.string.home_widget_forecast_empty), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 2)
+        WidgetMessage(context.getString(R.string.home_widget_forecast_empty), palette)
         return
     }
-    if (layout == HomeWidgetLayout.COMPACT || (layout == HomeWidgetLayout.AUTO && denseSize(size))) {
-        Text(
-            context.getString(R.string.home_widget_going_out),
-            style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize),
-            maxLines = 1,
-        )
-        Text(
-            formatDecimalMoney(state.upcomingExpenses, state.currency),
-            style = TextStyle(color = widgetColor(palette.expense), fontSize = JvyTypography.SectionTitle.fontSize, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
-        Text(
-            "${context.getString(R.string.home_widget_coming_in)} ${formatDecimalMoney(state.upcomingIncome, state.currency)}",
-            style = TextStyle(color = widgetColor(palette.income), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
-            maxLines = 1,
-        )
+    val compact = layout == HomeWidgetLayout.COMPACT || denseSize(size)
+    if (compact) {
+        Row(modifier = GlanceModifier.fillMaxWidth()) {
+            WidgetMetric(
+                label = context.getString(R.string.home_widget_coming_in),
+                value = formatDecimalMoney(state.upcomingIncome, state.currency),
+                valueColor = palette.income,
+                palette = palette,
+                modifier = GlanceModifier.defaultWeight(),
+                valueSize = JvyWidgetDesign.SmallHero.fontSize,
+            )
+            WidgetMetric(
+                label = context.getString(R.string.home_widget_going_out),
+                value = formatDecimalMoney(state.upcomingExpenses, state.currency),
+                valueColor = palette.expense,
+                palette = palette,
+                modifier = GlanceModifier.defaultWeight(),
+                valueSize = JvyWidgetDesign.SmallHero.fontSize,
+            )
+        }
         return
+    }
+    Row(modifier = GlanceModifier.fillMaxWidth()) {
+        if (size.height >= 145.dp) {
+            WidgetMetric(
+                label = context.getString(R.string.home_widget_available_now),
+                value = formatDecimalMoney(state.availableNow, state.currency),
+                valueColor = palette.onSurface,
+                palette = palette,
+                modifier = GlanceModifier.defaultWeight(),
+            )
+        }
+        WidgetMetric(
+            label = context.getString(R.string.home_widget_coming_in),
+            value = formatDecimalMoney(state.upcomingIncome, state.currency),
+            valueColor = palette.income,
+            palette = palette,
+            modifier = GlanceModifier.defaultWeight(),
+        )
+        WidgetMetric(
+            label = context.getString(R.string.home_widget_going_out),
+            value = formatDecimalMoney(state.upcomingExpenses, state.currency),
+            valueColor = palette.expense,
+            palette = palette,
+            modifier = GlanceModifier.defaultWeight(),
+        )
     }
     val maxRows = when {
-        size.height >= 210.dp -> 5
-        size.height >= 160.dp -> 3
-        else -> 2
+        size.height >= 200.dp -> 4
+        size.height >= 160.dp -> 2
+        size.height >= 135.dp -> 1
+        else -> 0
     }
-    if (size.height >= 145.dp) {
-        Row(modifier = GlanceModifier.fillMaxWidth()) {
-            Column(modifier = GlanceModifier.defaultWeight()) {
-                Text(context.getString(R.string.home_widget_coming_in), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
-                Text(formatDecimalMoney(state.upcomingIncome, state.currency), style = TextStyle(color = widgetColor(palette.income), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold), maxLines = 1)
+    if (maxRows > 0) {
+        Spacer(GlanceModifier.height(5.dp))
+        state.events.take(maxRows).forEachIndexed { index, event ->
+            if (index > 0) WidgetDivider(palette)
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                WidgetBadge(
+                    text = event.date.dayOfMonth.toString(),
+                    color = if (event.income) palette.income else palette.expense,
+                    size = 22.dp,
+                )
+                Spacer(GlanceModifier.width(7.dp))
+                Text(
+                    event.title,
+                    modifier = GlanceModifier.defaultWeight(),
+                    style = TextStyle(color = foreground, fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                )
+                Text(
+                    formatDecimalMoney(event.amount, state.currency),
+                    style = TextStyle(
+                        color = widgetColor(if (event.income) palette.income else palette.expense),
+                        fontSize = JvyWidgetDesign.Meta.fontSize,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    maxLines = 1,
+                )
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(context.getString(R.string.home_widget_going_out), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
-                Text(formatDecimalMoney(state.upcomingExpenses, state.currency), style = TextStyle(color = widgetColor(palette.expense), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold), maxLines = 1)
-            }
-        }
-    }
-    state.events.take(maxRows).forEach { event ->
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "${event.date.dayOfMonth}",
-                modifier = GlanceModifier.width(24.dp),
-                style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold),
-                maxLines = 1,
-            )
-            Text(event.title, modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = widgetColor(palette.onSurface), fontSize = JvyTypography.Label.fontSize), maxLines = 1)
-            Text(
-                formatDecimalMoney(event.amount, state.currency),
-                style = TextStyle(
-                    color = widgetColor(if (event.income) palette.income else palette.expense),
-                    fontSize = JvyTypography.Label.fontSize,
-                    fontWeight = FontWeight.Bold,
-                ),
-                maxLines = 1,
-            )
         }
     }
 }
@@ -590,25 +791,54 @@ private fun SavedReportsWidget(
     size: DpSize,
     context: Context,
 ) {
+    val foreground = widgetColor(palette.onSurface)
     val secondary = widgetColor(palette.onSurfaceVariant)
     if (state.savedReports.isEmpty()) {
-        Text(context.getString(R.string.home_widget_reports_empty), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 2)
+        WidgetMessage(context.getString(R.string.home_widget_reports_empty), palette)
         return
     }
-    Text(
-        "${state.savedReports.size}",
-        style = TextStyle(color = widgetColor(palette.onSurface), fontSize = if (denseSize(size)) JvyTypography.SectionTitle.fontSize else JvyTypography.Amount.fontSize, fontWeight = FontWeight.Bold),
-        maxLines = 1,
-    )
-    Text(
-        context.getString(R.string.home_widget_reports_title),
-        style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize),
-        maxLines = 1,
-    )
-    if (layout != HomeWidgetLayout.COMPACT && !denseSize(size)) {
-        val maxRows = if (size.height >= 170.dp) 4 else 2
-        state.savedReports.take(maxRows).forEach { name ->
-            Text("• $name", style = TextStyle(color = widgetColor(palette.onSurface), fontSize = JvyTypography.Label.fontSize), maxLines = 1)
+    Row(
+        modifier = GlanceModifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(
+            state.savedReports.size.toString(),
+            style = TextStyle(
+                color = foreground,
+                fontSize = widgetHeroSize(size, denseSize(size)),
+                fontWeight = FontWeight.Bold,
+            ),
+            maxLines = 1,
+        )
+        Spacer(GlanceModifier.width(6.dp))
+        Text(
+            context.getString(R.string.home_widget_reports_title),
+            modifier = GlanceModifier.padding(bottom = 2.dp),
+            style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+            maxLines = 1,
+        )
+    }
+    if (layout != HomeWidgetLayout.COMPACT && !denseSize(size) && size.height >= 110.dp) {
+        val maxRows = when {
+            size.height >= 170.dp -> 4
+            size.height >= 130.dp -> 2
+            else -> 1
+        }
+        Spacer(GlanceModifier.height(4.dp))
+        state.savedReports.take(maxRows).forEachIndexed { index, name ->
+            if (index > 0) WidgetDivider(palette)
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                WidgetBadge(name, palette.secondary, size = 22.dp)
+                Spacer(GlanceModifier.width(7.dp))
+                Text(
+                    name,
+                    style = TextStyle(color = foreground, fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -621,9 +851,12 @@ private fun WealthWidget(
     size: DpSize,
     context: Context,
 ) {
-    val score = state.wealthScore ?: return
-    val foreground = widgetColor(palette.onSurface)
+    val score = state.wealthScore
     val secondary = widgetColor(palette.onSurfaceVariant)
+    if (score == null) {
+        WidgetMessage(context.getString(R.string.home_widget_essential_refine), palette)
+        return
+    }
     val bandColor = when (score.band) {
         com.ivy.domain.usecase.financialhealth.WealthScoreBand.NEEDS_ATTENTION -> palette.error
         com.ivy.domain.usecase.financialhealth.WealthScoreBand.BALANCED -> palette.onSurface
@@ -636,39 +869,59 @@ private fun WealthWidget(
             com.ivy.domain.usecase.financialhealth.WealthScoreBand.GOOD -> R.string.home_widget_band_good
         },
     )
-    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        Text(
-            context.getString(R.string.home_widget_score_value, score.score),
-            style = TextStyle(color = widgetColor(bandColor), fontSize = if (denseSize(size)) JvyTypography.SectionTitle.fontSize else JvyTypography.Amount.fontSize, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
-        Spacer(GlanceModifier.width(6.dp))
-        Text(
-            bandLabel,
-            modifier = GlanceModifier.defaultWeight(),
-            style = TextStyle(color = widgetColor(bandColor), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
-        if (score.tentative) {
+    val dense = denseSize(size)
+    Row(
+        modifier = GlanceModifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
-                context.getString(R.string.home_widget_tentative),
-                style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize),
+                context.getString(R.string.home_widget_wealth_title),
+                style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+                maxLines = 1,
+            )
+            Text(
+                context.getString(R.string.home_widget_score_value, score.score),
+                style = TextStyle(
+                    color = widgetColor(bandColor),
+                    fontSize = widgetHeroSize(size, dense),
+                    fontWeight = FontWeight.Bold,
+                ),
                 maxLines = 1,
             )
         }
+        if (dense) {
+            Text(
+                bandLabel,
+                style = TextStyle(color = widgetColor(bandColor), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+        } else {
+            WidgetPill(bandLabel, bandColor)
+        }
     }
-    val scale = HomeWidgetCharts.scoreScale(score.score, palette, widthPx(context, size, 24), heightPx(context, 7.dp))
-    if (scale != null) Image(ImageProvider(scale), "Wealth score scale", GlanceModifier.fillMaxWidth().height(7.dp))
-    if (layout == HomeWidgetLayout.COMPACT && denseSize(size)) return
+    val scale = HomeWidgetCharts.scoreScale(
+        score.score, palette, widthPx(context, size, 24), heightPx(context, JvyWidgetDesign.ProgressHeight),
+    )
+    if (scale != null) {
+        Spacer(GlanceModifier.height(4.dp))
+        Image(
+            provider = ImageProvider(scale),
+            contentDescription = "Wealth score scale",
+            modifier = GlanceModifier.fillMaxWidth().height(JvyWidgetDesign.ProgressHeight),
+        )
+    }
+    if (layout == HomeWidgetLayout.COMPACT && dense) return
     val target = state.safetyNetTarget
     if (target?.hasTarget == true) {
+        Spacer(GlanceModifier.height(5.dp))
         val coverage = target.coverageMonths?.setScale(1, RoundingMode.HALF_UP)?.toPlainString() ?: "0.0"
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${context.getString(R.string.home_widget_safety_title)} · " +
                     context.getString(R.string.home_widget_safety_coverage, coverage, target.targetMonths),
                 modifier = GlanceModifier.defaultWeight(),
-                style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Medium),
+                style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Medium),
                 maxLines = 1,
             )
             Text(
@@ -677,48 +930,44 @@ private fun WealthWidget(
                     R.string.home_widget_safety_remaining,
                     formatDecimalMoney(target.remainingAmount ?: BigDecimal.ZERO, target.currency),
                 ),
-                style = TextStyle(color = foreground, fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = widgetColor(palette.onSurface), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
                 maxLines = 1,
             )
         }
         val progress = HomeWidgetCharts.progress(
             target.progressFraction ?: 0f, palette.secondary, palette,
-            widthPx(context, size, 24), heightPx(context, 5.dp),
+            widthPx(context, size, 24), heightPx(context, JvyWidgetDesign.ThinProgressHeight),
         )
-        if (progress != null) Image(ImageProvider(progress), "Safety net progress", GlanceModifier.fillMaxWidth().height(5.dp))
-        if (size.height >= 150.dp && target.tentative) {
-            Text(context.getString(R.string.home_widget_essential_refine), style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize), maxLines = 1)
+        if (progress != null) {
+            Spacer(GlanceModifier.height(3.dp))
+            Image(
+                provider = ImageProvider(progress),
+                contentDescription = "Safety net progress",
+                modifier = GlanceModifier.fillMaxWidth().height(JvyWidgetDesign.ThinProgressHeight),
+            )
         }
-    } else {
+        if (size.height >= 150.dp && target.tentative) {
+            Text(
+                context.getString(R.string.home_widget_essential_refine),
+                style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+                maxLines = 1,
+            )
+        }
+    } else if (!dense) {
         Text(
             context.getString(R.string.home_widget_essential_refine),
-            style = TextStyle(color = secondary, fontSize = JvyTypography.Label.fontSize),
+            style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
             maxLines = 1,
         )
     }
 }
 
-@Composable
-private fun MetricLine(label: String, value: String, palette: WidgetPalette, valueColor: Int = palette.onSurface) {
-    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = GlanceModifier.defaultWeight(), style = TextStyle(color = widgetColor(palette.onSurfaceVariant), fontSize = JvyTypography.Label.fontSize), maxLines = 1)
-        Text(value, style = TextStyle(color = widgetColor(valueColor), fontSize = JvyTypography.Label.fontSize, fontWeight = FontWeight.Bold), maxLines = 1)
-    }
-}
-
-private fun widgetColor(argb: Int): ColorProvider =
-    androidx.glance.unit.ColorProvider(Color(argb))
-
 private fun denseSize(size: DpSize): Boolean = size.height < 108.dp || size.width < 160.dp
 
-private fun dp(context: Context, value: Dp): Int =
+private fun dp(context: Context, value: androidx.compose.ui.unit.Dp): Int =
     (value.value * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
 
 private fun widthPx(context: Context, size: DpSize, horizontalPaddingDp: Int): Int =
     dp(context, (size.width.value - horizontalPaddingDp).coerceAtLeast(40f).dp)
 
-private fun heightPx(context: Context, value: Dp): Int = dp(context, value)
-
-internal fun HomeWidgetSettings.saveInto(preferences: Preferences) {
-    // Kept for compatibility with previews/tests; configuration writes keys directly.
-}
+private fun heightPx(context: Context, value: androidx.compose.ui.unit.Dp): Int = dp(context, value)

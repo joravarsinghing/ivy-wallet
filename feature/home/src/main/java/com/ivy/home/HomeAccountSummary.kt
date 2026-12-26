@@ -39,8 +39,9 @@ internal fun HomeAccountSummary(accounts: List<CalcAccBalanceAct.Output>, hidden
         Column {
             Text(stringResource(R.string.jvy_home_account_summary),
                 Modifier.padding(start = JvySpacing.Group, top = JvySpacing.Group, bottom = JvySpacing.Tight),
-                style = JvyTypography.SectionTitle)
-            visible.forEach { (account, balance) ->
+                style = JvyWidgetDesign.Title)
+            visible.forEachIndexed { index, (account, balance) ->
+                if (index > 0) HomeWidgetDivider(Modifier.padding(horizontal = JvySpacing.Group))
                 val currency = account.asset.code
                 val amount = if (hidden) FinancialVisibility.REDACTED else financialText(
                     formatDecimalMoney(balance, currency, maxOf(2, IvyCurrency.getDecimalPlaces(currency)))
@@ -57,15 +58,15 @@ internal fun HomeAccountSummary(accounts: List<CalcAccBalanceAct.Output>, hidden
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
                 ) {
-                    Box(Modifier.size(30.dp).background(badge, CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(JvyWidgetDesign.BadgeSize).background(badge, CircleShape), contentAlignment = Alignment.Center) {
                         ItemIconSDefaultIcon(iconName = account.icon?.id, defaultIcon = R.drawable.ic_custom_account_s,
                             tint = readableAccent(accent, badge))
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(account.name.value, style = MaterialTheme.typography.titleSmall)
-                        if (stacked) Text(amount, style = JvyTypography.AmountSmall)
+                        Text(account.name.value, style = JvyTypography.Material.titleSmall)
+                        if (stacked) Text(amount, style = JvyWidgetDesign.Value)
                     }
-                    if (!stacked) Text(amount, style = JvyTypography.AmountSmall)
+                    if (!stacked) Text(amount, style = JvyWidgetDesign.Value)
                 }
             }
             if (accounts.size > 3) {

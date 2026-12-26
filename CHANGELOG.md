@@ -12,6 +12,18 @@ The current distribution channel is **prerelease**, not device-certified stable.
   now renders and applies RemoteViews in a Robolectric regression test; widget
   refreshes also preserve each receiver's default card.
 
+- Refreshed the linked Home/Android widget system with reference-inspired
+  hierarchy: each card keeps its existing purpose but leads with one prominent
+  figure, muted metadata, compact metric columns, rounded identifier badges,
+  thin progress/trend visuals and clean dividers. Home and Android widgets now
+  share the `HomeWidgetCardId`/`HomeWidgetCatalog` identity, labels, default
+  order and `JvyWidgetDesign` presentation tokens; changing a widget card means
+  updating both surfaces. Android trend widgets gained translucent area fills,
+  dashed spending series and endpoint markers; spending, activity, account,
+  safe-to-spend, upcoming, reports and wealth cards were aligned to the same
+  hierarchy. Candidate Home renders were generated for review; committed golden
+  images were not updated.
+
 - Expanded home-screen widgets to cover every Jvy Home card: Balance trend,
   Spending breakdown, Recent activity, Account summary, Safe to spend, Money
   coming up, Saved reports, and Wealth score & safety net. Each uses Glance

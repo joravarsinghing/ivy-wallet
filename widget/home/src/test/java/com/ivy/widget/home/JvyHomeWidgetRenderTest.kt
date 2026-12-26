@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import java.math.BigDecimal
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -22,6 +23,14 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class JvyHomeWidgetRenderTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun catalogIsTheSingleSharedCardSource() {
+        assertEquals(HomeWidgetCardId.entries.toList(), HomeWidgetCatalog.defaultOrder)
+        assertEquals(HomeWidgetCatalog.defaultOrder.toSet(), HomeWidgetCatalog.defaultVisible)
+        assertEquals(HomeWidgetCardId.entries.map { it.stableId }.toSet(), HomeWidgetCatalog.allStableIds)
+        assertEquals(HomeWidgetCardId.entries.map { it.title }, HomeWidgetCardId.entries.map { it.label })
+    }
 
     @OptIn(ExperimentalGlanceRemoteViewsApi::class)
     @Test

@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +20,7 @@ import com.ivy.design.system.JvySectionHelp
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyTypography
+import com.ivy.design.system.JvyWidgetDesign
 import com.ivy.design.system.LocalFinancialVisibility
 import com.ivy.ui.R as HelpStrings
 import com.ivy.ui.money.formatDecimalMoney
@@ -59,10 +62,39 @@ internal fun SafeToSpendCard(
             Text(
                 if (concealed) FinancialVisibility.REDACTED
                 else com.ivy.design.system.financialText(formatDecimalMoney(forecast.safeToSpend, currency)),
-                style = JvyTypography.Amount,
+                style = JvyWidgetDesign.Hero,
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
-        Text(stringResource(details), style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!concealed && forecast.status == MoneyComingUpStatus.CONTENT &&
+            forecast.canEstimateSpendability && forecast.currentAvailable.signum() > 0
+        ) {
+            val fraction = forecast.safeToSpend.divide(
+                forecast.currentAvailable, 4, java.math.RoundingMode.HALF_UP,
+            ).toFloat().coerceIn(0f, 1f)
+            val accent = if (forecast.shortfall.signum() > 0) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.secondary
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth().height(JvyWidgetDesign.ProgressHeight),
+                color = accent,
+                trackColor = MaterialTheme.colorScheme.surface,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(JvyWidgetDesign.RowGap)) {
+                HomeWidgetMetric(
+                    label = stringResource(HelpStrings.string.jvy_forecast_available_now),
+                    value = formatDecimalMoney(forecast.currentAvailable, currency),
+                    valueColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                HomeWidgetMetric(
+                    label = "Expenses",
+                    value = formatDecimalMoney(forecast.upcomingExpenses, currency),
+                    valueColor = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Text(stringResource(details), style = JvyWidgetDesign.Label, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

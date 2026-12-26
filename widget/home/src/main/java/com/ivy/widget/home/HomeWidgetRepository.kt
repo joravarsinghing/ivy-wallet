@@ -217,6 +217,8 @@ internal class HomeWidgetRepository @Inject constructor(
                 recent = period.take(12).map { (transaction, converted) ->
                     val account = accountById[transaction.accountId]
                     val category = transaction.categoryId?.let { categoryDao.findById(it) }
+                    val assignedColor = category?.color ?: account?.color?.value
+                        ?: if (transaction.type == TransactionType.INCOME) 0xFF18A879.toInt() else 0xFFDF506F.toInt()
                     WidgetActivityRow(
                         title = transaction.title?.trim()?.takeIf { it.isNotEmpty() }
                             ?: if (transaction.type == TransactionType.INCOME) "Income" else "Expense",
@@ -224,6 +226,7 @@ internal class HomeWidgetRepository @Inject constructor(
                         amount = converted.abs().setScale(2, RoundingMode.HALF_UP),
                         income = transaction.type == TransactionType.INCOME,
                         date = transaction.dateTime?.atZone(timeProvider.getZoneId())?.toLocalDate() ?: today,
+                        color = assignedColor,
                     )
                 }
             }

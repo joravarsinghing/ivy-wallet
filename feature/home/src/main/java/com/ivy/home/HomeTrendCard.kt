@@ -1,6 +1,8 @@
 package com.ivy.home
 
 import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyWidgetDesign
+import com.ivy.widget.home.HomeWidgetCardId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,8 +99,8 @@ fun HomeTrendCard(
                 .padding(start = JvySpacing.Group, end = JvySpacing.Group, top = JvySpacing.Group),
             heading = {
                 Text(
-                    text = "Balance trend",
-                    style = JvyTypography.SectionTitle,
+                    text = HomeWidgetCardId.MONEY_TRENDS.title,
+                    style = JvyWidgetDesign.Title,
                 )
                 Spacer(Modifier.height(2.dp))
                 if (state.window == null) Text(

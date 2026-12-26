@@ -14,7 +14,7 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.ivy.wallet.io.persistence.datastore.IvyDataStore
 
-/** Every Home dashboard card has an Android home-screen widget entry. */
+/** Shared by Jvy Home customization and Android widgets; neither surface owns a separate card list. */
 enum class HomeWidgetCardId(val stableId: String, val title: String) {
     MONEY_TRENDS("money_trends", "Balance trend"),
     SPENDING_BREAKDOWN("spending_breakdown", "Spending breakdown"),
@@ -24,6 +24,25 @@ enum class HomeWidgetCardId(val stableId: String, val title: String) {
     MONEY_COMING_UP("money_coming_up", "Money coming up"),
     SAVED_REPORTS("saved_reports", "Saved reports"),
     FINANCIAL_HEALTH("financial_health", "Wealth score & safety net"),
+    ;
+
+    val label: String get() = title
+}
+
+/** Canonical Home order and visibility used by Home and the Android widget picker. */
+object HomeWidgetCatalog {
+    val defaultOrder: List<HomeWidgetCardId> = listOf(
+        HomeWidgetCardId.MONEY_TRENDS,
+        HomeWidgetCardId.SPENDING_BREAKDOWN,
+        HomeWidgetCardId.RECENT_ACTIVITY,
+        HomeWidgetCardId.ACCOUNT_SUMMARY,
+        HomeWidgetCardId.SAFE_TO_SPEND,
+        HomeWidgetCardId.MONEY_COMING_UP,
+        HomeWidgetCardId.SAVED_REPORTS,
+        HomeWidgetCardId.FINANCIAL_HEALTH,
+    )
+    val defaultVisible: Set<HomeWidgetCardId> = defaultOrder.toSet()
+    val allStableIds: Set<String> = defaultOrder.mapTo(mutableSetOf()) { it.stableId }
 }
 
 enum class HomeWidgetLayout(val label: String) {
@@ -76,7 +95,7 @@ object HomeWidgetSharedPreferences {
     val trendMetricsKey = stringSetPreferencesKey("home_trend_metrics")
     val periodKey = stringPreferencesKey("home_period_v1")
 
-    val allCardIds: Set<String> = HomeWidgetCardId.entries.mapTo(linkedSetOf()) { it.stableId }
+    val allCardIds: Set<String> = HomeWidgetCatalog.allStableIds
     val defaultTrendMetrics: Set<String> = setOf("INCOME", "EXPENSES", "BALANCE")
 
     suspend fun visibleCardIds(store: IvyDataStore): Set<String> =
@@ -86,7 +105,8 @@ object HomeWidgetSharedPreferences {
         store.get(trendMetricsKey) ?: defaultTrendMetrics
 
     suspend fun order(store: IvyDataStore): List<String> =
-        store.get(dashboardOrderKey)?.split(',')?.filter { it.isNotBlank() } ?: allCardIds.toList()
+        store.get(dashboardOrderKey)?.split(',')?.filter { it.isNotBlank() }
+            ?: HomeWidgetCatalog.defaultOrder.map { it.stableId }
 }
 
 object HomeWidgetRefresh {

@@ -31,6 +31,7 @@ data class WidgetActivityRow(
     val amount: BigDecimal,
     val income: Boolean,
     val date: LocalDate,
+    val color: Int = 0xFF777777.toInt(),
 )
 
 data class WidgetEventRow(

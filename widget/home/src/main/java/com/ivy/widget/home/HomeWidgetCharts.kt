@@ -75,35 +75,64 @@ internal object HomeWidgetCharts {
             if ("BALANCE" in metrics) add(Triple("BALANCE", points.map { it.balance }, palette.balance))
         }
         if (series.isEmpty()) return bitmap
-        val all = series.flatMap { it.second }.filter { true }
+        val all = series.flatMap { it.second }
         val min = all.minOfOrNull { it.toFloat() } ?: 0f
         val max = all.maxOfOrNull { it.toFloat() } ?: 0f
         val span = (max - min).takeIf { it > 0.0001f } ?: 1f
         val width = widthPx - pad * 2
         val height = heightPx - pad * 2
-        series.forEach { (_, values, color) ->
-            val p = paint(color, max(1.5f, widthPx / 80f), false)
-            val filled = paint(color)
-            val path = Path()
-            var lastX = 0f
-            var lastY = 0f
-            var started = false
+        val bottom = heightPx - pad
+        fun xAt(index: Int, values: List<BigDecimal>): Float =
+            pad + if (values.size == 1) width / 2f else width * index / (values.size - 1)
+        fun yAt(value: BigDecimal): Float =
+            pad + height - ((value.toFloat() - min) / span) * height
+        fun runs(values: List<BigDecimal>): List<List<Pair<Int, BigDecimal>>> {
+            val result = mutableListOf<List<Pair<Int, BigDecimal>>>()
+            var current = mutableListOf<Pair<Int, BigDecimal>>()
             values.forEachIndexed { index, value ->
-                if (!points[index].observed) {
-                    started = false
-                    return@forEachIndexed
+                if (points[index].observed) current += index to value else if (current.isNotEmpty()) {
+                    result += current
+                    current = mutableListOf()
                 }
-                val x = pad + if (values.size == 1) width / 2f else width * index / (values.size - 1)
-                val y = pad + height - ((value.toFloat() - min) / span) * height
-                if (!started) {
-                    path.moveTo(x, y)
-                    started = true
-                } else path.lineTo(x, y)
-                lastX = x
-                lastY = y
             }
-            if (started) canvas.drawPath(path, p)
-            if (values.size == 1) canvas.drawCircle(lastX, lastY, max(2f, widthPx / 70f), filled)
+            if (current.isNotEmpty()) result += current
+            return result
+        }
+
+        // Translucent fills first, then crisp outlines, like the reference chart card.
+        series.forEach { (_, values, color) ->
+            val fill = paint((color and 0x00FFFFFF) or (0x24 shl 24), 0f, true)
+            runs(values).forEach { run ->
+                if (run.size < 2) return@forEach
+                val path = Path()
+                path.moveTo(xAt(run.first().first, values), bottom)
+                run.forEach { (index, value) -> path.lineTo(xAt(index, values), yAt(value)) }
+                path.lineTo(xAt(run.last().first, values), bottom)
+                path.close()
+                canvas.drawPath(path, fill)
+            }
+        }
+        series.forEach { (key, values, color) ->
+            val strokeWidth = max(1.8f, widthPx / 85f)
+            val stroke = paint(color, strokeWidth, false)
+            if (key == "EXPENSES") stroke.pathEffect = android.graphics.DashPathEffect(
+                floatArrayOf(strokeWidth * 2.6f, strokeWidth * 1.8f), 0f,
+            )
+            val dot = paint(color)
+            runs(values).forEach { run ->
+                val path = Path()
+                run.forEachIndexed { i, (index, value) ->
+                    val x = xAt(index, values)
+                    val y = yAt(value)
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                canvas.drawPath(path, stroke)
+                val (lastIndex, lastValue) = run.last()
+                if (key == "BALANCE" || run.size == 1) {
+                    val radius = max(2.2f, widthPx / 70f)
+                    canvas.drawCircle(xAt(lastIndex, values), yAt(lastValue), radius, dot)
+                }
+            }
         }
         return bitmap
     }

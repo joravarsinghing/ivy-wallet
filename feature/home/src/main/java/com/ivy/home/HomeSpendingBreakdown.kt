@@ -20,8 +20,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import com.ivy.design.system.FinancialVisibility
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvyTypography
+import com.ivy.design.system.JvyWidgetDesign
+import com.ivy.widget.home.HomeWidgetCardId
 import com.ivy.design.system.LocalFinancialVisibility
 import com.ivy.ui.money.formatDecimalMoney
 import androidx.compose.material3.Text
@@ -93,6 +96,7 @@ fun HomeSpendingBreakdownCard(
 ) {
     val nav = navigation()
     val converter = LocalTimeConverter.current
+    val hidden = hideBalance || LocalFinancialVisibility.current.hidden
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -110,23 +114,30 @@ fun HomeSpendingBreakdownCard(
             .padding(JvySpacing.Group),
     ) {
         HomeCardHeading(heading = {
-            Text("Where your money went", style = JvyTypography.SectionTitle)
+            Text(HomeWidgetCardId.SPENDING_BREAKDOWN.title, style = JvyWidgetDesign.Title)
         }, action = {
             if (dateWindow != null) Icon(Icons.Outlined.BarChart, null, tint = MaterialTheme.colorScheme.primary)
         })
+        if (state.hasSpending) {
+            Text(
+                if (hidden) FinancialVisibility.REDACTED else formatDecimalMoney(state.total, currency),
+                style = JvyWidgetDesign.Hero,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(JvyWidgetDesign.HeroGap))
+        }
         Text(
             text = dateWindow?.let { stringResource(R.string.home_chart_range_caption, it.displayLabel()) }
                 ?: stringResource(R.string.home_chart_range_loading),
-            style = JvyTypography.Supporting,
+            style = JvyWidgetDesign.Label,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(JvySpacing.Group))
 
         if (!state.hasSpending) {
-            Text(stringResource(R.string.home_spending_range_empty), style = JvyTypography.Supporting,
+            Text(stringResource(R.string.home_spending_range_empty), style = JvyWidgetDesign.Label,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            val hidden = hideBalance || LocalFinancialVisibility.current.hidden
             if (!hidden) {
                 val colors = state.rows.map { it.color.toComposeColor() }
                 val other = state.rows.drop(4).firstOrNull()

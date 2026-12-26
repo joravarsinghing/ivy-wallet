@@ -1,36 +1,11 @@
 package com.ivy.home
 
 import androidx.compose.runtime.Immutable
+import com.ivy.widget.home.HomeWidgetCardId
+import com.ivy.widget.home.HomeWidgetCatalog
 
-/** Stable identifiers for the user-configurable Home cards. */
-enum class HomeDashboardCardId(
-    val stableId: String,
-    val label: String,
-) {
-    SAFE_TO_SPEND(
-        stableId = "safe_to_spend",
-        label = "Safe to spend",
-    ),
-    MONEY_COMING_UP(
-        stableId = "money_coming_up",
-        label = "Money coming up",
-    ),
-    MONEY_TRENDS(
-        stableId = "money_trends",
-        label = "Balance trend",
-    ),
-    SPENDING_BREAKDOWN(
-        stableId = "spending_breakdown",
-        label = "Where your money went",
-    ),
-    SAVED_REPORTS(
-        stableId = "saved_reports",
-        label = "Saved reports",
-    ),
-    ACCOUNT_SUMMARY("account_summary", "Account summary"),
-    RECENT_ACTIVITY("recent_activity", "Recent activity"),
-    FINANCIAL_HEALTH("financial_health", "Wealth score & safety net"),
-}
+/** Jvy Home cards and Android widgets share one card identity and label catalog. */
+typealias HomeDashboardCardId = HomeWidgetCardId
 
 @Immutable
 data class HomeDashboardCardDefinition(
@@ -38,12 +13,9 @@ data class HomeDashboardCardDefinition(
     val label: String = id.label,
 )
 
-/** The initial Home order is intentionally the same as the current Home composition. */
+/** The initial Home order is shared with Android widgets through HomeWidgetCatalog. */
 val defaultHomeDashboardCards: List<HomeDashboardCardDefinition> =
-    listOf(HomeDashboardCardId.MONEY_TRENDS, HomeDashboardCardId.SPENDING_BREAKDOWN,
-        HomeDashboardCardId.RECENT_ACTIVITY, HomeDashboardCardId.ACCOUNT_SUMMARY, HomeDashboardCardId.SAFE_TO_SPEND,
-         HomeDashboardCardId.MONEY_COMING_UP, HomeDashboardCardId.SAVED_REPORTS,
-         HomeDashboardCardId.FINANCIAL_HEALTH).map(::HomeDashboardCardDefinition)
+    HomeWidgetCatalog.defaultOrder.map(::HomeDashboardCardDefinition)
 
 fun normalizedHomeCardOrder(stored: List<String>): List<HomeDashboardCardId> =
     (stored.mapNotNull { value -> HomeDashboardCardId.entries.firstOrNull { it.stableId == value } } +
@@ -56,8 +28,7 @@ fun moveHomeCard(order: List<HomeDashboardCardId>, card: HomeDashboardCardId, of
 }
 
 /** The automatic Wealth score and Safety net card is visible by default and can be hidden in Home customization. */
-val defaultVisibleHomeDashboardCards: Set<HomeDashboardCardId> =
-    defaultHomeDashboardCards.mapTo(linkedSetOf()) { it.id }
+val defaultVisibleHomeDashboardCards: Set<HomeDashboardCardId> = HomeWidgetCatalog.defaultVisible
 
 /** Pure toggle behavior for a future Home preference holder or ViewModel. */
 fun toggleHomeDashboardCard(

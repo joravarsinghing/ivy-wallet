@@ -87,7 +87,7 @@ class HomeWidgetConfigurationActivity : ComponentActivity() {
                             val order = HomeWidgetSharedPreferences.order(dataStore)
                             cardOptions = (order.mapNotNull { id ->
                                 HomeWidgetCardId.entries.firstOrNull { it.stableId == id }
-                            } + HomeWidgetCardId.entries).distinct()
+                            } + HomeWidgetCatalog.defaultOrder + HomeWidgetCardId.entries).distinct()
                             val prefs = getAppWidgetState(
                                 this@HomeWidgetConfigurationActivity,
                                 PreferencesGlanceStateDefinition,

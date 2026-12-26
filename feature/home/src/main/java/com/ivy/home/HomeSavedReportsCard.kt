@@ -4,6 +4,8 @@ import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvySpacing
 import androidx.compose.material3.MaterialTheme
 import com.ivy.design.system.JvyTypography
+import com.ivy.design.system.JvyWidgetDesign
+import com.ivy.widget.home.HomeWidgetCardId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -36,8 +38,8 @@ fun HomeSavedReportsCard(
         Row(modifier = Modifier.fillMaxWidth()) {
             Text(
                 modifier = Modifier.weight(1f),
-                text = "Saved reports",
-                style = JvyTypography.SectionTitle,
+                text = HomeWidgetCardId.SAVED_REPORTS.title,
+                style = JvyWidgetDesign.Title,
             )
             Text(
                 text = "Open reports",
@@ -45,12 +47,24 @@ fun HomeSavedReportsCard(
             )
         }
         Spacer(Modifier.height(8.dp))
-        reports.take(3).forEach { report ->
-            Text(
-                text = report.name,
-                style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(3.dp))
+        reports.take(3).forEachIndexed { index, report ->
+            if (index > 0) HomeWidgetDivider()
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = JvySpacing.Tight),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(JvyWidgetDesign.RowGap),
+            ) {
+                HomeWidgetBadge(
+                    text = report.name,
+                    color = MaterialTheme.colorScheme.secondary,
+                    size = 24.dp,
+                )
+                Text(
+                    text = report.name,
+                    style = JvyWidgetDesign.Label,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }

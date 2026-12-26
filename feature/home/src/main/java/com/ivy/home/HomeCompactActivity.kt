@@ -2,6 +2,7 @@ package com.ivy.home
 
 import com.ivy.design.system.JvyTypography
 import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyWidgetDesign
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.clickable
@@ -100,7 +101,7 @@ fun HomeCompactActivity(
             HomeCardHeading(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group),
                 heading = {
-                    Text("Recent activity", style = JvyTypography.SectionTitle)
+                    Text(com.ivy.widget.home.HomeWidgetCardId.RECENT_ACTIVITY.title, style = JvyWidgetDesign.Title)
                     Text(dateWindow?.let { stringResource(R.string.home_chart_range_caption, it.displayLabel()) }
                         ?: stringResource(R.string.home_chart_range_loading),
                         style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -199,11 +200,11 @@ internal fun CompactActivityRow(
             horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
         ) {
             androidx.compose.foundation.layout.Box(
-                modifier = Modifier.size(30.dp).background(color, CircleShape),
+                modifier = Modifier.size(JvyWidgetDesign.BadgeSize).background(color, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 ItemIconSDefaultIcon(
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(JvyWidgetDesign.BadgeGlyphSize),
                     iconName = if (category == null) account?.icon else category.icon?.id,
                     defaultIcon = if (category == null && account != null) R.drawable.ic_custom_account_s else R.drawable.ic_custom_category_s,
                     tint = findContrastTextColor(color),
@@ -214,19 +215,22 @@ internal fun CompactActivityRow(
                     text = transaction.title?.takeIf { it.isNotBlank() } ?: "Transaction",
                     maxLines = if (stacked || actionLabel != null) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = JvyTypography.Body, color = MaterialTheme.colorScheme.onSurface,
+                    style = com.ivy.design.system.JvyTypography.Material.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = account?.name ?: "Account",
                     maxLines = if (stacked || actionLabel != null) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = JvyWidgetDesign.Meta, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (stacked) Text(amount, Modifier.padding(top = JvySpacing.Tight),
-                    style = com.ivy.design.system.JvyTypography.AmountSmall, color = amountColor)
-                if (isOverdue) Text(stringResource(R.string.overdue),
-                    style = com.ivy.design.system.JvyTypography.Supporting,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    style = JvyWidgetDesign.Value, color = amountColor)
+                if (isOverdue) HomeWidgetPill(
+                    text = stringResource(R.string.overdue),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = JvySpacing.Tight),
+                )
             }
             if (!stacked) Text(amount, style = com.ivy.design.system.JvyTypography.AmountSmall, color = amountColor)
         }
@@ -236,6 +240,7 @@ internal fun CompactActivityRow(
                 modifier = Modifier.align(Alignment.End).padding(end = JvySpacing.Related),
             ) { Text(actionLabel) }
         }
+        if (actionLabel == null) HomeWidgetDivider(Modifier.padding(horizontal = JvySpacing.Group))
     }
 }
 

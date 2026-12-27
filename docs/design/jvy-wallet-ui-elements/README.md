@@ -6,8 +6,8 @@ Canonical visual reference for Jvy Wallet's Android component library and design
 
 - [`jvy-wallet-ui-elements.fig`](jvy-wallet-ui-elements.fig) — Figma-compatible file with both editable frames (`Light` and `Dark`).
 - [`jvy-wallet-ui-elements.figcraft`](jvy-wallet-ui-elements.figcraft) — native FigCraft source with the full editable layer tree.
-- [`jvy-wallet-ui-elements-light.png`](jvy-wallet-ui-elements-light.png) — light reference render, 1900 × 2045.
-- [`jvy-wallet-ui-elements-dark.png`](jvy-wallet-ui-elements-dark.png) — dark reference render, 1900 × 2045.
+- [`jvy-wallet-ui-elements-light.png`](jvy-wallet-ui-elements-light.png) — light reference render, 1900 × 2665.
+- [`jvy-wallet-ui-elements-dark.png`](jvy-wallet-ui-elements-dark.png) — dark reference render, 1900 × 2665.
 
 ## What it covers
 
@@ -20,6 +20,7 @@ Canonical visual reference for Jvy Wallet's Android component library and design
 - Empty-state illustration, Help dialog, 14 shared Iconoir `JvyIcons` vectors, and the Material icons used by the app.
 - Accent surface tokens: selected, positive, debt, warning and error containers.
 - 2.2 refinements band: amount hierarchy, component hierarchy, account squircles, category states, payment timeline, dense transaction rows, financial health assessment, chart interaction rules and custom-accent compatibility.
+- Sync additions band: auto-coloured person badges, claim/split status pills, tag chips, attachment metadata, Money coming up, Recent activity, Saved reports, compact Spending breakdown, Wealth score & safety net, and the added Material icon coverage used by the expanded 42-screen board.
 
 ## Source of truth
 

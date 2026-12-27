@@ -10,6 +10,7 @@ Reuse existing translated string resources when restyling an established label. 
 
 ## Source of truth
 
+- Visual component kit (canonical): [`Jvy Wallet UI elements`](jvy-wallet-ui-elements/README.md) — `.fig` / `.figcraft` plus light and dark reference renders. Keep this visual kit in sync with the code tokens below whenever a shared token, icon or reusable component changes.
 - Shared tokens and components: [`JvyDesign.kt`](../../shared/ui/core/src/main/java/com/ivy/design/system/JvyDesign.kt).
 - Planning-page headers, primary actions and empty states: [`JvyPlanningComponents.kt`](../../shared/ui/core/src/main/java/com/ivy/design/system/JvyPlanningComponents.kt).
 - Subsection shell, canonical Back/Close controls and standalone app bars: [`JvySubsectionScaffold.kt`](../../shared/ui/core/src/main/java/com/ivy/design/system/JvySubsectionScaffold.kt).

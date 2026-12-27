@@ -10,7 +10,9 @@ Installing a skill does not authorize app changes, dependency upgrades or migrat
 
 ## UI design language is mandatory
 
-Before any UI work, read [`docs/design/JVY-DESIGN-LANGUAGE.md`](docs/design/JVY-DESIGN-LANGUAGE.md) and the relevant [`Mobile UI Standards`](docs/guidelines/Mobile-UI-Standards.md). Use the shared Jvy typography, shape, theme, logo and button components; retain Ivy's bundled Raleway/Open Sans families. Do not add a feature-specific font, duplicated global navigation, baked-in logo tile or another account net-worth summary.
+Before any UI work, read [`docs/design/JVY-DESIGN-LANGUAGE.md`](docs/design/JVY-DESIGN-LANGUAGE.md), the canonical visual kit in [`docs/design/jvy-wallet-ui-elements/`](docs/design/jvy-wallet-ui-elements/README.md), and the relevant [`Mobile UI Standards`](docs/guidelines/Mobile-UI-Standards.md). Use the shared Jvy typography, shape, theme, logo and button components; retain Ivy's bundled Raleway/Open Sans families. Do not add a feature-specific font, duplicated global navigation, baked-in logo tile or another account net-worth summary.
+
+Keep the canonical visual kit's `Light` and `Dark` frames in sync with code tokens in the same change whenever a shared color, typography role, icon, radius, spacing token or reusable component changes. Do not create feature-specific copies of the kit under `artifacts/` or elsewhere.
 
 Every new or modified feature must follow this design language, including plain-language financial explanations, hidden-balance behavior, large-text/phone/foldable/DeX layouts and protected credential flows. Update the standard and token tests when intentionally changing shared tokens. Render candidate previews and request visual approval before updating screenshot goldens. UI work must preserve financial calculations, stored data, backups, app identity and signing.
 

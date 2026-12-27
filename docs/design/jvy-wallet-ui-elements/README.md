@@ -11,12 +11,13 @@ Canonical visual reference for Jvy Wallet's Android component library and design
 
 ## What it covers
 
-- Colour roles for light and dark: primary, containers, income/secondary, debt/tertiary, error, surfaces, outlines and chart colours.
-- Raleway interface typography and Open Sans tabular amounts.
-- Buttons, text fields, period chips, filter chip, FAB, switches, spacing and radius scales.
-- Home cards: Safe to spend, Account summary, Income / Expenses, Budget insight, Money trends.
-- Help dialog, 14 shared Iconoir `JvyIcons` vectors, and the Material icons used by the app.
-- Accent surface tokens: selected, positive, debt and error containers.
+- Design System 2.1 colour roles for light and dark: Harbour Blue primary / containers, secondary, tertiary, warning, error, surfaces, outlines and chart colours.
+- Raleway headings and Open Sans body, labels and tabular amounts.
+- Buttons (primary, neutral secondary, disabled, text), filled text fields with validation, period chips, filter chip, FAB, Material switches, spacing and radius scales.
+- Home cards: Safe to spend, Account summary, Income / Expenses, Spending breakdown with the multicolor category bar, Money trends with the retained gradient chart, and Monthly budget.
+- Forecast panel with dashed projected series; actual recorded history remains solid.
+- Empty-state illustration, Help dialog, 14 shared Iconoir `JvyIcons` vectors, and the Material icons used by the app.
+- Accent surface tokens: selected, positive, debt, warning and error containers.
 
 ## Source of truth
 

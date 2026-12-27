@@ -6,10 +6,10 @@ Editable FigCraft companion to the Jvy Wallet Android app. It is a design refere
 
 - [`jvy-wallet-screens.figcraft`](jvy-wallet-screens.figcraft) — native editable FigCraft source with Light and Dark boards.
 - [`jvy-wallet-screens.fig`](jvy-wallet-screens.fig) — Figma-compatible export of both boards.
-- [`jvy-wallet-screens-light.png`](jvy-wallet-screens-light.png) — light board, 2464 × 6180.
-- [`jvy-wallet-screens-dark.png`](jvy-wallet-screens-dark.png) — dark board, 2464 × 6180.
+- [`jvy-wallet-screens-light.png`](jvy-wallet-screens-light.png) — light board, 2464 × 7000.
+- [`jvy-wallet-screens-dark.png`](jvy-wallet-screens-dark.png) — dark board, 2464 × 7000.
 
-Each board contains 42 phone frames in a 6 × 7 grid (380 × 820 each), kept in matching light and dark pairs.
+Each board contains 42 phone frames in a 6 × 7 grid (380 × 820 each), kept in matching light and dark pairs, followed by a homepage-widget gallery.
 
 ## Screen coverage
 
@@ -40,6 +40,21 @@ Each board contains 42 phone frames in a 6 × 7 grid (380 × 820 each), kept in 
 - Onboarding, Onboarding – Set currency, Onboarding – Set up accounts, Onboarding – Set up categories
 - App locked, Security & screen capture, Important User Agreement, Features
 - Settings, Settings – support, links & data, Releases
+
+### Homepage widgets
+
+All eight shared Home / Android Glance widgets are rendered below the phone grid in default Home order:
+
+- Balance trend
+- Spending breakdown
+- Recent activity
+- Account summary
+- Safe to spend
+- Money coming up
+- Saved reports
+- Wealth score & safety net
+
+Widget tiles use the shared Home/widget palette and the wide-card DETAILS layout from `JvyHomeWidget.kt`.
 
 ## Source inventory notes
 

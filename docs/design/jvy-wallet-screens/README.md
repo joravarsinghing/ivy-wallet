@@ -35,6 +35,8 @@ Each board contains 42 phone frames in a 6 × 7 grid (380 × 820 each), kept in 
 - Add transaction
 - Wallet data & backups, Import data, Import CSV / Excel, Other app / AI import, Exchange rates
 
+Wallet data & backups shows the official Google Drive logo on the Drive backup tile and the four-colour Google G on the connected Google account row, matching the `ic_google_sign_in` sign-in mark used in the app.
+
 ### Onboarding, security and legal
 
 - Onboarding, Onboarding – Set currency, Onboarding – Set up accounts, Onboarding – Set up categories

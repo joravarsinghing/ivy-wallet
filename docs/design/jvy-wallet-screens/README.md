@@ -43,7 +43,7 @@ Each board contains 42 phone frames in a 6 × 7 grid (380 × 820 each), kept in 
 
 ### Homepage widgets
 
-The **Jvy homepage widgets** band renders the shared card system as wide Home-style cards in default Home order:
+The **Jvy homepage widgets** band is the source widget design; it applies the in-app Home card visual language (shared Home typography, account squircles with colored icons, category circles, gradient Balance trend chart with selected point, Home financial-summary hierarchy) to the eight `HomeWidgetCatalog` cards in default Home order:
 
 - Balance trend
 - Spending breakdown
@@ -54,7 +54,7 @@ The **Jvy homepage widgets** band renders the shared card system as wide Home-st
 - Saved reports
 - Wealth score & safety net
 
-The **Android home-screen widgets** band renders all eight cards again as Glance launcher tiles in three sizes per widget (maximum 3): Small compact, Medium details and Wide details. Layout follows `JvyHomeWidget.kt` size thresholds and the `HomeWidgetCatalog` titles/order.
+The **Android home-screen widgets** band is derived from those redesigned homepage widgets, not from the older letter-badge/plain-sparkline style. Each widget is rendered in three sizes (maximum 3): Small compact, Medium details and Wide details. Layout follows `JvyHomeWidget.kt` size thresholds and the `HomeWidgetCatalog` titles/order, while the visual language matches the Home cards above.
 
 ## Source inventory notes
 

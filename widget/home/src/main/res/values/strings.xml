@@ -40,10 +40,11 @@
     <string name="home_widget_wealth_title">Wealth score</string>
     <string name="home_widget_safety_title">Safety net</string>
     <string name="home_widget_tentative">Tentative</string>
-    <string name="home_widget_score_value">%1$d / 10</string>
+    <string name="home_widget_score_value">%1$d.0</string>
+    <string name="home_widget_out_of">out of 10</string>
     <string name="home_widget_band_low">Needs attention</string>
-    <string name="home_widget_band_balanced">Balanced</string>
-    <string name="home_widget_band_good">Good</string>
+    <string name="home_widget_band_balanced">Balanced financial health</string>
+    <string name="home_widget_band_good">Good financial health</string>
     <string name="home_widget_safety_coverage">%1$s of %2$d months</string>
     <string name="home_widget_safety_remaining">%1$s to go</string>
     <string name="home_widget_safety_met">Target met</string>

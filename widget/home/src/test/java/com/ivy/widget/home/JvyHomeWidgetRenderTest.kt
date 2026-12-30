@@ -141,4 +141,39 @@ class JvyHomeWidgetRenderTest {
             }
         }
     }
+
+    @OptIn(ExperimentalGlanceRemoteViewsApi::class)
+    @Test
+    fun rendersMixedCurrencyAccountSummaryWithBaseEquivalent() = runBlocking {
+        val ready = HomeWidgetData.Ready(
+            card = HomeWidgetCardId.ACCOUNT_SUMMARY,
+            currency = "AED",
+            totalBalance = BigDecimal("239.91"),
+            accounts = listOf(
+                WidgetAccountRow("Everyday AED", BigDecimal("200.00"), "AED", 0xFF168059.toInt(), baseBalance = null),
+                WidgetAccountRow("Travel USD", BigDecimal("100.00"), "USD", 0xFF487CCC.toInt(), baseBalance = BigDecimal("27.25")),
+                WidgetAccountRow("Holiday EUR", BigDecimal("50.00"), "EUR", 0xFF8964CE.toInt(), baseBalance = BigDecimal("12.66")),
+            ),
+            spendingRows = emptyList(),
+            spendingTotal = BigDecimal.ZERO,
+            recentActivity = emptyList(),
+            events = emptyList(),
+        )
+        val configure = Intent(context, HomeWidgetConfigurationActivity::class.java)
+        val open = Intent(Intent.ACTION_MAIN)
+        for (layout in HomeWidgetLayout.entries) for (size in listOf(DpSize(250.dp, 180.dp), DpSize(320.dp, 250.dp))) {
+            val result = GlanceRemoteViews().compose(
+                context = context, size = size, state = null, appWidgetOptions = Bundle(),
+            ) {
+                JvyHomeWidgetContent(
+                    settings = HomeWidgetSettings(cardId = HomeWidgetCardId.ACCOUNT_SUMMARY, layout = layout),
+                    defaultCard = HomeWidgetCardId.ACCOUNT_SUMMARY,
+                    data = ready,
+                    configure = configure,
+                    open = open,
+                )
+            }
+            result.remoteViews.apply(context, FrameLayout(context))
+        }
+    }
 }

@@ -5,10 +5,10 @@
     <string name="financial_health_home_review">Review your outlook or try a what-if scenario.</string>
     <string name="financial_health_home_review_safety_net">Review in Goals</string>
     <string name="financial_health_wealth_title">Wealth score</string>
-    <string name="financial_health_wealth_score">%1$d / 10</string>
+    <string name="financial_health_wealth_score">%1$d.0 / 10</string>
     <string name="financial_health_wealth_needs_attention">Needs attention</string>
-    <string name="financial_health_wealth_balanced">Balanced</string>
-    <string name="financial_health_wealth_good">Good</string>
+    <string name="financial_health_wealth_balanced">Balanced financial health</string>
+    <string name="financial_health_wealth_good">Good financial health</string>
     <string name="financial_health_wealth_tentative">Tentative baseline</string>
     <string name="financial_health_wealth_income">Avg income</string>
     <string name="financial_health_wealth_spending">Avg spending</string>
@@ -240,6 +240,10 @@
     <string name="financial_health_dial_savings_rate">Savings rate</string>
     <string name="financial_health_dial_debt">Debt management</string>
     <string name="financial_health_dial_review_repayment">Review repayment</string>
+    <string name="financial_health_dial_target">Target %1$s</string>
+    <string name="financial_health_dial_of_income_saved">Share of income saved</string>
+    <string name="financial_health_dial_of_income_debt">Share of take-home income</string>
+    <string name="financial_health_dial_cash_score">%1$s · score %2$d/10</string>
     <string name="financial_health_dial_cash_flow">Cash flow</string>
     <string name="financial_health_dial_positive">Positive</string>
     <string name="financial_health_dial_negative">Negative</string>

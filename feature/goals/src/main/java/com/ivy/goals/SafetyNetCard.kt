@@ -27,6 +27,7 @@ import com.ivy.design.system.JvySectionHelp
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvyTextButton
 import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.jvyFilterChipColors
 import com.ivy.design.system.JvyTypography
 import com.ivy.design.system.LocalFinancialVisibility
 import com.ivy.design.system.financialText
@@ -84,6 +85,7 @@ internal fun SafetyNetCard(
                             onClick = { onEvent(GoalsScreenEvent.SetSafetyNetMonths(months)) },
                             enabled = !state.saving,
                             shape = JvyShapes.Control,
+                            colors = jvyFilterChipColors(),
                             label = { Text(stringResource(R.string.safety_net_months_choice, months)) },
                         )
                     }
@@ -222,6 +224,7 @@ internal fun SafetyNetCard(
                                     onClick = { onEvent(GoalsScreenEvent.ToggleEssentialCategory(category.id)) },
                                     enabled = !state.saving,
                                     shape = JvyShapes.Control,
+                                    colors = jvyFilterChipColors(),
                                     label = { Text(category.name) },
                                 )
                             }

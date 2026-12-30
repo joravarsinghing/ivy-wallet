@@ -114,6 +114,8 @@ fun BoxWithConstraintsScope.OnboardingSplashLogin(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
+                    Spacer(Modifier.heightIn(min = JvySpacing.Related))
+                    com.ivy.design.system.JvyLegalLinks(Modifier.fillMaxWidth())
                     Spacer(Modifier.heightIn(min = JvySpacing.Group))
                 }
                 Column(

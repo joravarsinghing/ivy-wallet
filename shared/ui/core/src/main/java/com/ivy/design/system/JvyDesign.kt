@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
@@ -53,23 +55,19 @@ object JvyFonts {
 }
 
 object JvyTypography {
-    private fun heading(size: Int, line: Int, weight: FontWeight) = TextStyle(
+    private fun interfaceStyle(size: Int, line: Int, weight: FontWeight) = TextStyle(
         fontFamily = JvyFonts.Interface, fontWeight = weight,
         fontSize = size.sp, lineHeight = line.sp, letterSpacing = 0.sp,
     )
-    private fun body(size: Int, line: Int, weight: FontWeight) = TextStyle(
-        fontFamily = JvyFonts.Numbers, fontWeight = weight,
-        fontSize = size.sp, lineHeight = line.sp, letterSpacing = 0.sp,
-    )
-    val PageTitle = heading(28, 36, FontWeight.ExtraBold)
-    val SubpageTitle = heading(24, 32, FontWeight.Bold)
-    val SectionTitle = heading(20, 28, FontWeight.Bold)
-    val CardTitle = heading(18, 24, FontWeight.Bold)
-    val StrongRow = body(16, 24, FontWeight.SemiBold)
-    val Body = body(16, 24, FontWeight.Normal)
-    val Supporting = body(14, 20, FontWeight.Normal)
-    val Button = body(14, 20, FontWeight.SemiBold)
-    val Caption = body(12, 16, FontWeight.SemiBold)
+    val PageTitle = interfaceStyle(28, 36, FontWeight.ExtraBold)
+    val SubpageTitle = interfaceStyle(24, 32, FontWeight.Bold)
+    val SectionTitle = interfaceStyle(20, 28, FontWeight.Bold)
+    val CardTitle = interfaceStyle(18, 24, FontWeight.Bold)
+    val StrongRow = interfaceStyle(16, 24, FontWeight.SemiBold)
+    val Body = interfaceStyle(16, 24, FontWeight.Medium)
+    val Supporting = interfaceStyle(14, 20, FontWeight.Medium)
+    val Button = interfaceStyle(14, 20, FontWeight.Bold)
+    val Caption = interfaceStyle(12, 16, FontWeight.SemiBold)
     /** Legacy alias for short metadata; the same 12/16 caption role. */
     val Label = Caption
     val Amount = TextStyle(fontFamily = JvyFonts.Numbers, fontSize = 24.sp, lineHeight = 32.sp,
@@ -153,6 +151,21 @@ fun JvyOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enable
 fun JvyTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
                   content: @Composable RowScope.() -> Unit) {
     androidx.compose.material3.TextButton(onClick, modifier.heightIn(min = JvySpacing.TouchTarget), enabled, shape = JvyShapes.Control, content = content)
+}
+
+/** Shared filter/selection chip palette: selected state follows the user's accent with themed foreground. */
+@Composable
+fun jvyFilterChipColors(): SelectableChipColors {
+    val colors = MaterialTheme.colorScheme
+    return FilterChipDefaults.filterChipColors(
+        containerColor = colors.surfaceVariant,
+        labelColor = colors.onSurface,
+        iconColor = colors.onSurface,
+        selectedContainerColor = colors.primary,
+        selectedLabelColor = colors.onPrimary,
+        selectedLeadingIconColor = colors.onPrimary,
+        selectedTrailingIconColor = colors.onPrimary,
+    )
 }
 
 /** Shared Material3 switch: primary/onPrimary checked, outlined unchecked, 48dp touch target. */

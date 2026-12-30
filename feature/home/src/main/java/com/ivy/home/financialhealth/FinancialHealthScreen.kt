@@ -3,6 +3,8 @@ package com.ivy.home.financialhealth
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box as LayoutBox
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -36,10 +39,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ivy.base.analytics.AnalyticsCard
 import com.ivy.base.analytics.ChartKind
 import com.ivy.base.analytics.ChartSeries
@@ -156,6 +161,11 @@ private fun LazyListScope.overviewItems(state: FinancialHealthState.Ready, open:
     }
 }
 
+private val GaugeMaxDiameter = 280.dp
+private val GaugeLargeTextMaxDiameter = 340.dp
+private const val GaugeWidthFraction = 0.73f
+private const val GaugeStrokeFraction = 0.074f
+
 @Composable
 private fun WealthScoreDial(state: FinancialHealthState.Ready) {
     val score = state.report.wealthScore
@@ -177,34 +187,52 @@ private fun WealthScoreDial(state: FinancialHealthState.Ready) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight),
     ) {
-        LayoutBox(
-            Modifier.fillMaxWidth().widthIn(max = 340.dp).aspectRatio(2f)
-                .semantics { contentDescription = description },
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val strokeWidth = 20.dp.toPx()
-                val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                val diameter = (size.width - strokeWidth).coerceAtLeast(0f)
-                val topLeft = Offset(strokeWidth / 2f, 0f)
-                val arcSize = Size(diameter, diameter)
-                drawArc(colors.outlineVariant, 180f, 180f, false, topLeft, arcSize, style = stroke)
-                drawArc(colors.primary, 180f, 180f * progress, false, topLeft, arcSize, style = stroke)
-            }
-            Column(
-                Modifier.padding(bottom = JvySpacing.ActionInset, start = JvySpacing.Related, end = JvySpacing.Related),
-                horizontalAlignment = Alignment.CenterHorizontally,
+        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val largeText = LocalDensity.current.fontScale > 1.3f
+            val widthFraction = if (largeText) 1f else GaugeWidthFraction
+            val maxDiameter = if (largeText) GaugeLargeTextMaxDiameter else GaugeMaxDiameter
+            val diameter = (maxWidth * widthFraction).coerceAtMost(maxDiameter)
+            val strokeWidth = diameter * GaugeStrokeFraction
+            val arcHeight = diameter / 2 + strokeWidth
+            val scoreSize = (diameter.value * 0.19f).coerceIn(30f, if (largeText) 40f else 48f)
+            val scoreStyle = JvyTypography.AmountLarge.copy(
+                fontSize = scoreSize.sp,
+                lineHeight = (scoreSize * 1.2f).sp,
+            )
+            LayoutBox(
+                Modifier.width(diameter).heightIn(min = arcHeight)
+                    .semantics { contentDescription = description },
+                contentAlignment = Alignment.TopCenter,
             ) {
-                Text(
-                    "${score.score}.0",
-                    style = JvyTypography.AmountLarge,
-                    color = colors.primary,
-                )
-                Text(
-                    stringResource(R.string.financial_health_dial_out_of),
-                    style = JvyTypography.Supporting,
-                    color = colors.onSurfaceVariant,
-                )
+                Canvas(Modifier.matchParentSize()) {
+                    val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
+                    val diameterPx = diameter.toPx()
+                    val arcSpan = (diameterPx - stroke.width).coerceAtLeast(0f)
+                    val topLeft = Offset(stroke.width / 2f, stroke.width / 2f)
+                    val arcSize = Size(arcSpan, arcSpan)
+                    drawArc(colors.outlineVariant, 180f, 180f, false, topLeft, arcSize, style = stroke)
+                    drawArc(colors.primary, 180f, 180f * progress, false, topLeft, arcSize, style = stroke)
+                }
+                LayoutBox(
+                    Modifier.width(diameter).heightIn(min = diameter / 2),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Column(
+                        Modifier.padding(bottom = JvySpacing.Tight),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            "${score.score}.0",
+                            style = scoreStyle,
+                            color = colors.primary,
+                        )
+                        Text(
+                            stringResource(R.string.financial_health_dial_out_of),
+                            style = JvyTypography.Supporting,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
         Text(
@@ -231,56 +259,79 @@ private fun DialMetricList(state: FinancialHealthState.Ready) {
     val metrics = state.report.metrics.associateBy { it.id }
     val colors = MaterialTheme.colorScheme
     val warning = com.ivy.design.system.LocalJvyWarningPalette.current
+    fun statusColor(status: FinancialMetricStatus): Color = when (status) {
+        FinancialMetricStatus.HEALTHY -> colors.secondary
+        FinancialMetricStatus.NEEDS_ATTENTION -> warning.warning
+        FinancialMetricStatus.AT_RISK -> colors.error
+        FinancialMetricStatus.NOT_APPLICABLE -> colors.primary
+        FinancialMetricStatus.INSUFFICIENT_DATA -> colors.onSurfaceVariant
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
-        metrics["emergency_coverage"]?.value?.let { value ->
-            val target = metrics["emergency_coverage"]?.targetValue
-            DialMetricRow(
-                title = stringResource(R.string.financial_health_dial_emergency),
-                value = formatMetricValue(metrics.getValue("emergency_coverage"), value, state.currency),
-                valueColor = colors.secondary,
-                progress = target?.takeIf { it.signum() > 0 }?.let {
-                    value.divide(it, 4, RoundingMode.HALF_UP).toFloat()
-                } ?: (value.toFloat() / 6f),
-                barColor = colors.secondary,
-            )
+        metrics["emergency_coverage"]?.let { metric ->
+            metric.value?.let { value ->
+                val target = metric.targetValue
+                val attainment = target?.takeIf { it.signum() > 0 }?.let {
+                    value.divide(it, 4, RoundingMode.HALF_UP).toFloat().coerceIn(0f, 1f)
+                }
+                if (attainment != null) {
+                    DialMetricRow(
+                        title = stringResource(R.string.financial_health_dial_emergency),
+                        value = formatMetricValue(metric, value, state.currency),
+                        supporting = stringResource(
+                            R.string.financial_health_dial_target,
+                            formatMetricValue(metric, target, state.currency),
+                        ),
+                        valueColor = statusColor(metric.status),
+                        progress = attainment,
+                        barColor = statusColor(metric.status),
+                    )
+                }
+            }
         }
-        metrics["savings_rate"]?.value?.let { value ->
-            DialMetricRow(
-                title = stringResource(R.string.financial_health_dial_savings_rate),
-                value = formatMetricValue(metrics.getValue("savings_rate"), value, state.currency),
-                valueColor = colors.primary,
-                progress = (value.toFloat() / 100f),
-                barColor = colors.primary,
-            )
+        metrics["savings_rate"]?.let { metric ->
+            metric.value?.let { value ->
+                DialMetricRow(
+                    title = stringResource(R.string.financial_health_dial_savings_rate),
+                    value = formatMetricValue(metric, value, state.currency),
+                    supporting = stringResource(R.string.financial_health_dial_of_income_saved),
+                    valueColor = statusColor(metric.status),
+                    progress = (value.toFloat() / 100f).coerceIn(0f, 1f),
+                    barColor = statusColor(metric.status),
+                )
+            }
         }
         metrics["debt_affordability"]?.let { metric ->
             metric.value?.let { value ->
-                val needsReview = metric.status == FinancialMetricStatus.NEEDS_ATTENTION ||
-                    metric.status == FinancialMetricStatus.AT_RISK
                 DialMetricRow(
                     title = stringResource(R.string.financial_health_dial_debt),
-                    value = if (needsReview) stringResource(R.string.financial_health_dial_review_repayment)
-                    else formatMetricValue(metric, value, state.currency),
-                    valueColor = if (needsReview) warning.warning else colors.secondary,
-                    progress = (value.toFloat() / 100f).coerceAtLeast(0.08f),
-                    barColor = if (needsReview) warning.warning else colors.secondary,
+                    value = formatMetricValue(metric, value, state.currency),
+                    supporting = stringResource(R.string.financial_health_dial_of_income_debt),
+                    valueColor = statusColor(metric.status),
+                    progress = (value.toFloat() / 100f).coerceIn(0f, 1f),
+                    barColor = statusColor(metric.status),
                 )
             }
         }
         metrics["cash_flow"]?.let { metric ->
             metric.value?.let { value ->
                 val healthy = metric.status == FinancialMetricStatus.HEALTHY
+                val amount = formatMetricValue(metric, value, state.currency)
                 DialMetricRow(
                     title = stringResource(R.string.financial_health_dial_cash_flow),
                     value = when {
                         healthy && value.signum() > 0 -> stringResource(R.string.financial_health_dial_positive)
-                        healthy -> formatMetricValue(metric, value, state.currency)
+                        healthy -> amount
                         value.signum() < 0 -> stringResource(R.string.financial_health_dial_negative)
                         else -> stringResource(R.string.financial_health_dial_balance_state)
                     },
-                    valueColor = if (healthy) colors.secondary else warning.warning,
-                    progress = state.report.wealthScore.cashFlowScore / 10f,
-                    barColor = if (healthy) colors.secondary else warning.warning,
+                    supporting = stringResource(
+                        R.string.financial_health_dial_cash_score,
+                        amount,
+                        state.report.wealthScore.cashFlowScore,
+                    ),
+                    valueColor = statusColor(metric.status),
+                    progress = (state.report.wealthScore.cashFlowScore / 10f).coerceIn(0f, 1f),
+                    barColor = statusColor(metric.status),
                 )
             }
         }
@@ -291,6 +342,7 @@ private fun DialMetricList(state: FinancialHealthState.Ready) {
 private fun DialMetricRow(
     title: String,
     value: String,
+    supporting: String?,
     valueColor: Color,
     progress: Float,
     barColor: Color,
@@ -304,6 +356,13 @@ private fun DialMetricRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(value, style = JvyTypography.Label, color = valueColor)
+        }
+        if (supporting != null) {
+            Text(
+                supporting,
+                style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         LinearProgressIndicator(
             progress = progress.coerceIn(0f, 1f),

@@ -1,5 +1,14 @@
 package com.ivy.main
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -154,34 +163,78 @@ internal fun MainNavigation(
                 Surface(modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
                     shape = JvyShapes.Card, color = scheme.surface,
                     border = BorderStroke(1.dp, scheme.outlineVariant)) {
-                    Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-                        destinations.forEach { item ->
-                            val active = tab == item.tab
-                            Box(Modifier.weight(1f).fillMaxHeight()) {
-                                TooltipBox(
-                                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                                    tooltip = { PlainTooltip { Text(item.editorLabel) } },
-                                    state = rememberTooltipState(),
-                                ) {
-                                    Box(Modifier.fillMaxSize()
-                                        .selectable(active, role = Role.Tab, onClick = { selectTab(item.tab) })
-                                        .semantics { contentDescription = item.editorLabel }
-                                        .testTag("nav_${item.tab.name.lowercase()}"),
-                                        contentAlignment = Alignment.Center) {
-                                        val contentColor = if (active) selectedForeground else scheme.onSurfaceVariant
-                                        Column(
-                                            Modifier.widthIn(min = 54.dp).height(44.dp)
-                                                .background(
-                                                    if (active) selectedBackground else Color.Transparent,
-                                                    RoundedCornerShape(12.dp),
-                                                ),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-                                        ) {
-                                            Icon(item.icon, null, Modifier.size(16.dp), tint = contentColor)
-                                            Text(item.label, style = MaterialTheme.typography.labelSmall,
-                                                color = contentColor, maxLines = 1, textAlign = TextAlign.Center,
-                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    BoxWithConstraints(Modifier.fillMaxWidth().height(60.dp), contentAlignment = Alignment.CenterStart) {
+                        val slots = destinations.size.coerceAtLeast(1)
+                        val slotWidth = maxWidth / slots
+                        val selectedIndex = destinations.indexOfFirst { it.tab == tab }
+                        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                        val targetOffset = if (rtl) {
+                            maxWidth - slotWidth * (selectedIndex.coerceAtLeast(0) + 1)
+                        } else {
+                            slotWidth * selectedIndex.coerceAtLeast(0)
+                        }
+                        val indicatorOffset by animateDpAsState(
+                            targetValue = if (selectedIndex >= 0) targetOffset else slotWidth * (slots - 1) / 2,
+                            animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                            label = "navIndicatorOffset",
+                        )
+                        val indicatorAlpha by animateFloatAsState(
+                            targetValue = if (selectedIndex >= 0) 1f else 0f,
+                            label = "navIndicatorAlpha",
+                        )
+                        Box(
+                            Modifier.offset(x = indicatorOffset)
+                                .graphicsLayer { alpha = indicatorAlpha }
+                                .padding(horizontal = JvySpacing.Tight, vertical = JvySpacing.Related)
+                                .width(slotWidth - JvySpacing.Tight * 2).height(44.dp)
+                                .background(selectedBackground, JvyShapes.Control),
+                        )
+                        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                            destinations.forEach { item ->
+                                val active = tab == item.tab
+                                val contentColor by animateColorAsState(
+                                    targetValue = if (active) selectedForeground else scheme.onSurfaceVariant,
+                                    label = "navContentColor-${item.tab}",
+                                )
+                                val iconScale by animateFloatAsState(
+                                    targetValue = if (active) 1f else 0.92f,
+                                    label = "navIconScale-${item.tab}",
+                                )
+                                val interactionSource = remember(item.tab) { MutableInteractionSource() }
+                                Box(Modifier.weight(1f).fillMaxHeight()) {
+                                    TooltipBox(
+                                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                        tooltip = { PlainTooltip { Text(item.editorLabel) } },
+                                        state = rememberTooltipState(),
+                                    ) {
+                                        Box(Modifier.fillMaxSize()
+                                            .selectable(
+                                                selected = active,
+                                                interactionSource = interactionSource,
+                                                indication = null,
+                                                role = Role.Tab,
+                                                onClick = { selectTab(item.tab) },
+                                            )
+                                            .semantics { contentDescription = item.editorLabel }
+                                            .testTag("nav_${item.tab.name.lowercase()}"),
+                                            contentAlignment = Alignment.Center) {
+                                            Column(
+                                                Modifier.widthIn(min = 54.dp).height(44.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                                            ) {
+                                                Icon(
+                                                    item.icon, null,
+                                                    Modifier.size(16.dp).graphicsLayer {
+                                                        scaleX = iconScale
+                                                        scaleY = iconScale
+                                                    },
+                                                    tint = contentColor,
+                                                )
+                                                Text(item.label, style = MaterialTheme.typography.labelSmall,
+                                                    color = contentColor, maxLines = 1, textAlign = TextAlign.Center,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                            }
                                         }
                                     }
                                 }

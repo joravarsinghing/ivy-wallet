@@ -113,7 +113,15 @@ internal fun WealthScoreSummary(
                 style = JvyTypography.Amount,
                 color = accent,
             )
-            if (score.tentative) {
+            if (!showTitle) {
+                Text(
+                    wealthScoreBandLabel(score.band),
+                    modifier = Modifier.weight(1f),
+                    style = JvyTypography.Label,
+                    color = accent,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                )
+            } else if (score.tentative) {
                 Text(
                     stringResource(R.string.financial_health_wealth_tentative),
                     modifier = Modifier.weight(1f),

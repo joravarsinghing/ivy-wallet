@@ -36,6 +36,38 @@ class JvyAccentTest {
         }
     }
 
+    @Test fun selectionAndDialogRolesKeepReadableForegroundsWithCustomAccents() {
+        val seeds = listOf(
+            Color(0xFFF2C94C), Color(0xFF7B1FA2), Color(0xFF00A86B), Color(0xFFE91E63),
+            Color.Black, Color.White, Color(0xFF487CCC), Color(0xFF315C88),
+        )
+        seeds.forEach { seed ->
+            listOf(ivyLightColorScheme(seed), ivyDarkColorScheme(false, seed), ivyDarkColorScheme(true, seed)).forEach { scheme ->
+                val pairs = listOf(
+                    // selected navigation / chip / switch / filled button
+                    scheme.primary to scheme.onPrimary,
+                    scheme.onPrimary to scheme.primary,
+                    // unselected navigation / chip / dialog body
+                    scheme.onSurfaceVariant to scheme.surface,
+                    scheme.onSurface to scheme.surface,
+                    scheme.onSurface to scheme.surfaceVariant,
+                    // selection container (accent dialog previews) and semantic status controls
+                    scheme.onPrimaryContainer to scheme.primaryContainer,
+                    scheme.onSecondaryContainer to scheme.secondaryContainer,
+                    scheme.onErrorContainer to scheme.errorContainer,
+                    scheme.onSecondary to scheme.secondary,
+                    // outlined / text buttons and links on surfaces
+                    scheme.primary to scheme.background,
+                    scheme.primary to scheme.surfaceVariant,
+                )
+                pairs.forEach { (foreground, background) ->
+                    val ratio = accentContrast(foreground, background)
+                    assertTrue("$seed produced $ratio for $foreground on $background", ratio >= 4.5)
+                }
+            }
+        }
+    }
+
     @Test fun customAccentPreservesSurfacesAndFinancialSemanticColors() {
         val baseline = ivyDarkColorScheme(true)
         val custom = ivyDarkColorScheme(true, Color.Blue)

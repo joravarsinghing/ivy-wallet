@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.jvyFilterChipColors
 
 /** Local filters sit by the content, not in a second app-like bottom navigation bar. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -17,7 +18,8 @@ internal fun LoanTabControls(tab: LoanTab, select: (LoanTab) -> Unit) {
         LoanTab.entries.forEach { item ->
             val label = if (item == LoanTab.PENDING) "Pending" else "Completed"
             FilterChip(tab == item, { select(item) }, label = { Text(label) },
-                modifier = Modifier.heightIn(min = JvySpacing.TouchTarget).testTag(label.lowercase()))
+                modifier = Modifier.heightIn(min = JvySpacing.TouchTarget).testTag(label.lowercase()),
+                colors = jvyFilterChipColors())
         }
     }
 }

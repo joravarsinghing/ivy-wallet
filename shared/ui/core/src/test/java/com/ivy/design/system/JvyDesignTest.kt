@@ -29,15 +29,18 @@ class JvyDesignTest {
         assertEquals(360, JvyMotion.ChartUpdateMillis)
         assertTrue(JvyMotion.FeedbackMillis < JvyMotion.ChartUpdateMillis)
     }
-    @Test fun `headings use Raleway and body labels use Open Sans`() {
+    @Test fun `interface, body and label roles use Raleway and money uses Open Sans`() {
         val type = JvyTypography.Material
-        listOf(type.displayLarge, type.displayMedium, type.displaySmall,
+        listOf(
+            type.displayLarge, type.displayMedium, type.displaySmall,
             type.headlineLarge, type.headlineMedium, type.headlineSmall,
-            type.titleLarge, type.titleMedium).forEach {
+            type.titleLarge, type.titleMedium, type.titleSmall,
+            type.bodyLarge, type.bodyMedium, type.bodySmall,
+            type.labelLarge, type.labelMedium, type.labelSmall,
+        ).forEach {
             assertEquals(JvyFonts.Interface, it.fontFamily)
         }
-        listOf(type.titleSmall, type.bodyLarge, type.bodyMedium, type.bodySmall,
-            type.labelLarge, type.labelMedium, type.labelSmall).forEach {
+        listOf(JvyTypography.Amount, JvyTypography.AmountLarge, JvyTypography.AmountSmall).forEach {
             assertEquals(JvyFonts.Numbers, it.fontFamily)
         }
     }
@@ -60,14 +63,14 @@ class JvyDesignTest {
         assertEquals(16.sp, JvyTypography.StrongRow.fontSize)
         assertEquals(FontWeight.SemiBold, JvyTypography.StrongRow.fontWeight)
         assertEquals(14.sp, JvyTypography.Material.labelLarge.fontSize)
-        assertEquals(FontWeight.SemiBold, JvyTypography.Button.fontWeight)
+        assertEquals(FontWeight.Bold, JvyTypography.Button.fontWeight)
         assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(16.dp), JvyShapes.Control)
         assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(20.dp), JvyShapes.Card)
         assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(24.dp), JvyShapes.Sheet)
         assertEquals(16.sp, JvyTypography.Body.fontSize)
-        assertEquals(FontWeight.Normal, JvyTypography.Body.fontWeight)
+        assertEquals(FontWeight.Medium, JvyTypography.Body.fontWeight)
         assertEquals(14.sp, JvyTypography.Supporting.fontSize)
-        assertEquals(FontWeight.Normal, JvyTypography.Supporting.fontWeight)
+        assertEquals(FontWeight.Medium, JvyTypography.Supporting.fontWeight)
         assertEquals(12.sp, JvyTypography.Label.fontSize)
         assertEquals(FontWeight.SemiBold, JvyTypography.Label.fontWeight)
         assertEquals(JvyShapes.Control, JvyShapes.Material.extraSmall)

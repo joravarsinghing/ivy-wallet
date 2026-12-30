@@ -92,7 +92,7 @@ internal class HomeWidgetRepository @Inject constructor(
         val accountById = accounts.associateBy { it.id.value }
         val allowedIds = included.mapTo(hashSetOf()) { it.id.value }
         val rateCache = mutableMapOf<String, BigDecimal?>()
-        suspend fun toBase(amount: BigDecimal, currency: String?): BigDecimal {
+        suspend fun toBase(amount: BigDecimal, currency: String?): BigDecimal? {
             val code = currency?.uppercase()?.takeIf { it.isNotBlank() } ?: base
             if (code == base || amount.signum() == 0) return amount
             if (code !in rateCache) {
@@ -100,7 +100,9 @@ internal class HomeWidgetRepository @Inject constructor(
                     ?.takeIf { it.isFinite() && it > 0 }?.let(BigDecimal::valueOf)
                 rateCache[code] = rate
             }
-            return rateCache[code]?.let { amount.divide(it, MathContext.DECIMAL128) } ?: amount
+            // Never combine an unconverted foreign amount into a base-currency total.
+            // Missing or invalid rates drop the row, matching CalcWalletBalanceAct.
+            return rateCache[code]?.let { amount.divide(it, MathContext.DECIMAL128) }
         }
         fun closedRange(from: LocalDate, through: LocalDate): ClosedTimeRange = with(timeConverter) {
             ClosedTimeRange(
@@ -114,7 +116,10 @@ internal class HomeWidgetRepository @Inject constructor(
             return items.filterIsInstance<Transaction>()
                 .filter { !it.isDeleted && it.accountId in allowedIds && it.id !in nonPersonal }
                 .filter(::isWalletCashFlowTransaction)
-                .map { it to toBase(it.amount, accountById[it.accountId]?.asset?.code) }
+                .mapNotNull { transaction ->
+                    toBase(transaction.amount, accountById[transaction.accountId]?.asset?.code)
+                        ?.let { converted -> transaction to converted }
+                }
         }
         val today = timeProvider.localDateNow()
         val start = today.minusDays(range.days.toLong() - 1)
@@ -147,12 +152,17 @@ internal class HomeWidgetRepository @Inject constructor(
                 totalBalance = calcWalletBalanceAct(CalcWalletBalanceAct.Input(baseCurrency = base))
                 accountRows = included.sortedBy { it.orderNum }.map { account ->
                     val balance = calcAccBalanceAct(CalcAccBalanceAct.Input(account)).balance
+                    val baseBalance = if (account.asset.code.equals(base, ignoreCase = true)) null
+                    else account.asset.code.takeIf { it.isNotBlank() }?.let { currency ->
+                        toBase(balance, currency)?.setScale(2, RoundingMode.HALF_UP)
+                    }
                     WidgetAccountRow(
                         name = account.name.value,
                         balance = balance,
                         currency = account.asset.code,
                         color = account.color.value,
                         iconName = account.icon?.id,
+                        baseBalance = baseBalance,
                     )
                 }
             }
@@ -241,7 +251,7 @@ internal class HomeWidgetRepository @Inject constructor(
                     .flatMap { goalRepository.findAllocations(it.id) }
                     .fold(BigDecimal.ZERO) { sum, allocation ->
                         val currency = accountById[allocation.accountId]?.asset?.code
-                        sum + toBase(BigDecimal.valueOf(allocation.reservedAmount), currency)
+                        sum + (toBase(BigDecimal.valueOf(allocation.reservedAmount), currency) ?: BigDecimal.ZERO)
                     }
                 val scheduled = (transactionDao.findScheduledByType(TransactionType.EXPENSE) +
                     transactionDao.findScheduledByType(TransactionType.INCOME)).mapNotNull { row ->
@@ -249,6 +259,7 @@ internal class HomeWidgetRepository @Inject constructor(
                     val due = row.dueDate?.atZone(zone)?.toLocalDate() ?: return@mapNotNull null
                     if (due < openingDate || due >= endExclusive) return@mapNotNull null
                     val amount = toBase(BigDecimal.valueOf(row.amount), accountById[row.accountId]?.asset?.code)
+                        ?: return@mapNotNull null
                     PlannedCashflowEntry(
                         id = row.id.toString(),
                         date = due,
@@ -278,6 +289,7 @@ internal class HomeWidgetRepository @Inject constructor(
                             val reserved = if (record.payer == payment.payee) payment.amount.min(available) else BigDecimal.ZERO
                             remaining[record.id] = available.subtract(reserved)
                             val amount = toBase(payment.amount.subtract(reserved), payment.currency)
+                                ?: return@mapNotNull null
                             if (amount.signum() <= 0) null else PlannedCashflowEntry(
                                 id = "shared:${payment.recordId}:${payment.balanceIndex}",
                                 date = if (payment.date < openingDate) openingDate else payment.date,

@@ -59,7 +59,7 @@ internal fun HomeAccountSummary(accounts: List<CalcAccBalanceAct.Output>, hidden
                     horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
                 ) {
                     Box(
-                        Modifier.size(JvyWidgetDesign.BadgeSize).background(badge, RoundedCornerShape(9.dp)),
+                        Modifier.size(JvyWidgetDesign.BadgeSize).background(badge, JvyShapes.Marker),
                         contentAlignment = Alignment.Center,
                     ) {
                         ItemIconSDefaultIcon(iconName = account.icon?.id, defaultIcon = R.drawable.ic_custom_account_s,

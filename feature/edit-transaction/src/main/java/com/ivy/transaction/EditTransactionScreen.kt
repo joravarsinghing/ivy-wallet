@@ -754,11 +754,7 @@ private fun TransactionTypeChoices(
                 enabled = enabled,
                 shape = com.ivy.design.system.JvyShapes.Control,
                 border = null,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = colors.surfaceVariant,
-                    selectedContainerColor = colors.primary,
-                    selectedLabelColor = colors.onPrimary,
-                ),
+                colors = com.ivy.design.system.jvyFilterChipColors(),
             )
         }
     }

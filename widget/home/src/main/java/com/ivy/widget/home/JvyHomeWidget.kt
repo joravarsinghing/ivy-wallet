@@ -622,12 +622,20 @@ private fun AccountsWidget(
                 )
             }
             Spacer(GlanceModifier.width(7.dp))
-            Text(
-                account.name,
-                modifier = GlanceModifier.defaultWeight(),
-                style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
-                maxLines = 1,
-            )
+            Column(GlanceModifier.defaultWeight()) {
+                Text(
+                    account.name,
+                    style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+                    maxLines = 1,
+                )
+                if (account.baseBalance != null && !account.currency.equals(state.currency, ignoreCase = true)) {
+                    Text(
+                        formatDecimalMoney(account.baseBalance, state.currency),
+                        style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
+                        maxLines = 1,
+                    )
+                }
+            }
             Text(
                 formatDecimalMoney(account.balance, account.currency),
                 style = TextStyle(color = foreground, fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
@@ -926,31 +934,36 @@ private fun WealthWidget(
         },
     )
     val dense = denseSize(size)
-    Row(
-        modifier = GlanceModifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = GlanceModifier.defaultWeight()) {
+    val scoreText = context.getString(R.string.home_widget_score_value, score.score)
+    val outOfText = context.getString(R.string.home_widget_out_of)
+    val scoreStyle = TextStyle(
+        color = widgetColor(bandColor),
+        fontSize = widgetHeroSize(size, dense),
+        fontWeight = FontWeight.Bold,
+    )
+    val metaStyle = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize)
+    val bandStyle = TextStyle(color = widgetColor(bandColor), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold)
+    if (!dense && size.width >= 220.dp) {
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(scoreText, style = scoreStyle, maxLines = 1)
+                Spacer(GlanceModifier.width(4.dp))
+                Text(outOfText, modifier = GlanceModifier.padding(bottom = 3.dp), style = metaStyle, maxLines = 1)
+            }
             Text(
-                context.getString(R.string.home_widget_score_value, score.score),
-                style = TextStyle(
-                    color = widgetColor(bandColor),
-                    fontSize = widgetHeroSize(size, dense),
-                    fontWeight = FontWeight.Bold,
-                ),
+                bandLabel,
+                modifier = GlanceModifier.defaultWeight().padding(start = 8.dp),
+                style = bandStyle,
                 maxLines = 1,
             )
-            if (dense || size.width < 200.dp) {
-                Text(
-                    bandLabel,
-                    style = TextStyle(color = widgetColor(bandColor), fontSize = JvyWidgetDesign.Meta.fontSize, fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                )
-            }
         }
-        if (!dense && size.width >= 200.dp) {
-            WidgetPill(bandLabel, bandColor)
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(scoreText, style = scoreStyle, maxLines = 1)
+            Spacer(GlanceModifier.width(4.dp))
+            Text(outOfText, modifier = GlanceModifier.padding(bottom = 3.dp), style = metaStyle, maxLines = 1)
         }
+        Text(bandLabel, style = bandStyle, maxLines = 1)
     }
     val scale = HomeWidgetCharts.scoreScale(
         score.score, palette, widthPx(context, size, 24), heightPx(context, JvyWidgetDesign.ProgressHeight),

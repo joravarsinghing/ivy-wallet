@@ -43,9 +43,9 @@ internal fun ReportModeControls(explore: Boolean, onExplore: (Boolean) -> Unit) 
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected = !explore, onClick = { onExplore(false) }, label = { Text("Transactions") },
-            modifier = Modifier.heightIn(min = 48.dp), shape = JvyShapes.Control)
+            modifier = Modifier.heightIn(min = 48.dp), shape = JvyShapes.Control, colors = jvyFilterChipColors())
         FilterChip(selected = explore, onClick = { onExplore(true) }, label = { Text("Explore") },
-            modifier = Modifier.heightIn(min = 48.dp), shape = JvyShapes.Control)
+            modifier = Modifier.heightIn(min = 48.dp), shape = JvyShapes.Control, colors = jvyFilterChipColors())
     }
 }
 
@@ -76,7 +76,8 @@ internal fun ExploreControls(section: ExploreSection, onSection: (ExploreSection
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ExploreSection.entries.forEach { item ->
                 FilterChip(selected = section == item, onClick = { onSection(item) },
-                    label = { Text(item.label()) }, modifier = Modifier.heightIn(min = 48.dp), shape = JvyShapes.Control)
+                    label = { Text(item.label()) }, modifier = Modifier.heightIn(min = 48.dp),
+                    shape = JvyShapes.Control, colors = jvyFilterChipColors())
             }
         }
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = advanced, role = Role.Checkbox, onValueChange = onAdvanced),

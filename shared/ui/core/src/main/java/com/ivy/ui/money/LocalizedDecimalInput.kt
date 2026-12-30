@@ -21,10 +21,14 @@ fun canonicalDecimalInput(input: String, locale: Locale, precision: Int = 2): St
     val symbols = DecimalFormatSymbols.getInstance(locale)
     val decimal = symbols.decimalSeparator
     val group = symbols.groupingSeparator
+    // JDK 23+ may return '.'/',' for ar-AE; still accept Arabic-Indic decimal and grouping marks.
+    val arabicIndic = locale.language == "ar"
     val normalized = input.trim().map { char ->
         val digit = Character.digit(char, 10)
         when {
             digit >= 0 -> ('0'.code + digit).toChar()
+            arabicIndic && char == '\u066B' -> decimal
+            arabicIndic && char == '\u066C' -> group
             group.isWhitespace() || group == '\u00A0' || group == '\u202F' ->
                 if (char == ' ' || char == '\u00A0' || char == '\u202F') group else char
             else -> char

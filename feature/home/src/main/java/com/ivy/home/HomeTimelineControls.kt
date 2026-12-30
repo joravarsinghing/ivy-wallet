@@ -96,8 +96,7 @@ internal fun HomeTimelineControls(selection: HomePeriodSelection, applied: HomeP
                         else -> homePeriodLabel(choice)
                     }) },
                         modifier = Modifier.heightIn(min = 48.dp).testTag("home_period_${choice.encode()}").semantics { contentDescription = accessibleLabel }, shape = JvyShapes.Control,
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer))
+                        colors = com.ivy.design.system.jvyFilterChipColors())
                 }
             }
             OutlinedIconButton(

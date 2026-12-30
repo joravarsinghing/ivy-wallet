@@ -13,6 +13,7 @@ import com.ivy.domain.usecase.cashflow.CashflowForecastRequest
 import com.ivy.domain.usecase.cashflow.PlannedCashflowEntry
 import com.ivy.domain.usecase.cashflow.PlannedCashflowType
 import com.ivy.domain.usecase.cashflow.calculateCashflowForecast
+import com.ivy.domain.usecase.financialhealth.DebtSnapshot
 import com.ivy.domain.usecase.financialhealth.FinancialAccountSnapshot
 import com.ivy.domain.usecase.financialhealth.FinancialHealthInput
 import com.ivy.domain.usecase.financialhealth.MonthlyFinancialSnapshot
@@ -50,12 +51,18 @@ class FinancialHealthCandidatePaparazziTest(
             FinancialHealthInput(
                 date, "AED",
                 accounts = listOf(FinancialAccountSnapshot("checking", "Checking", "AED", BigDecimal("28700"))),
+                debts = listOf(DebtSnapshot(
+                    id = "car", name = "Car repayment", outstandingPrincipal = BigDecimal("5000"),
+                    requiredMonthlyPayment = BigDecimal("800"), contractualDataComplete = true,
+                )),
+                debtRecordsConfirmed = true,
                 months = listOf(
                     java.time.YearMonth.of(2026, 7), java.time.YearMonth.of(2026, 8), java.time.YearMonth.of(2026, 9),
                 ).map { month ->
                     MonthlyFinancialSnapshot(
                         month, income = BigDecimal("10000"), essentialExpenses = BigDecimal("7000"),
                         discretionaryExpenses = BigDecimal("2200"),
+                        reconciled = month == java.time.YearMonth.of(2026, 9),
                     )
                 },
             ),

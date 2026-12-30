@@ -135,6 +135,7 @@ internal fun SearchUi(
                         label = { androidx.compose.material3.Text(label) },
                         modifier = Modifier.heightIn(min = 48.dp),
                         shape = com.ivy.design.system.JvyShapes.Control,
+                        colors = com.ivy.design.system.jvyFilterChipColors(),
                     )
                 }
             }
@@ -234,7 +235,7 @@ internal fun SearchUi(
 
             }
         }
-        if (!focusSearch) JvyFloatingAddMenu("Transaction", "Add transaction", listOf(
+        JvyFloatingAddMenu("Transaction", "Add transaction", listOf(
             stringResource(R.string.expense) to { nav.navigateTo(com.ivy.navigation.EditTransactionScreen(null, TransactionType.EXPENSE)) },
             stringResource(R.string.income) to { nav.navigateTo(com.ivy.navigation.EditTransactionScreen(null, TransactionType.INCOME)) },
             stringResource(R.string.transfer) to { nav.navigateTo(com.ivy.navigation.EditTransactionScreen(null, TransactionType.TRANSFER)) },

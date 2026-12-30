@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -176,11 +178,11 @@ private fun WealthScoreDial(state: FinancialHealthState.Ready) {
         verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight),
     ) {
         LayoutBox(
-            Modifier.fillMaxWidth().height(176.dp)
+            Modifier.fillMaxWidth().widthIn(max = 340.dp).aspectRatio(2f)
                 .semantics { contentDescription = description },
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.BottomCenter,
         ) {
-            Canvas(Modifier.fillMaxSize().padding(horizontal = 48.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
                 val strokeWidth = 20.dp.toPx()
                 val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                 val diameter = (size.width - strokeWidth).coerceAtLeast(0f)
@@ -190,7 +192,7 @@ private fun WealthScoreDial(state: FinancialHealthState.Ready) {
                 drawArc(colors.primary, 180f, 180f * progress, false, topLeft, arcSize, style = stroke)
             }
             Column(
-                Modifier.padding(top = 56.dp),
+                Modifier.padding(bottom = JvySpacing.ActionInset, start = JvySpacing.Related, end = JvySpacing.Related),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(

@@ -113,7 +113,7 @@ internal fun WalletLocalBackupCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 androidx.compose.foundation.layout.Box(
-                    Modifier.size(44.dp).clip(JvyShapes.Card).background(colors.surface),
+                    Modifier.size(JvySpacing.TouchTarget).clip(JvyShapes.Card).background(colors.surface),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(JvyIcons.Download, contentDescription = null, tint = colors.primary)

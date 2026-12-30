@@ -44,6 +44,8 @@ All Material display roles are deliberately capped at the page-heading size. Do 
 
 Money uses zero letter spacing and tabular figures (`tnum`). Keep an amount and its currency visually together where space allows. At large text sizes, wrap or stack supporting content rather than ellipsizing a financial value or shrinking the font. Mixed explanatory sentences use the interface family; standalone amounts use Open Sans. Never reduce helper copy below 14sp to fit another card.
 
+Dense list-page headers that must stay on one line at 360 dp (CSV mapping, Wallet data & backups) use `SectionTitle` 20/28 Bold in the header slot; standard subsection pages use `SubpageTitle` / `headlineSmall` 24/32 Bold. This is the intentional compact-header exception, not a per-screen font override.
+
 ## Spacing
 
 Use `JvySpacing` for shared layout rhythm. Use 4dp between tightly paired

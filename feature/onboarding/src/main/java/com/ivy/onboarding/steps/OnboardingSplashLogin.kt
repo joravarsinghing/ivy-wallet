@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -105,10 +106,21 @@ fun BoxWithConstraintsScope.OnboardingSplashLogin(
                         stringResource(R.string.jvy_onboarding_private_title),
                         stringResource(R.string.jvy_onboarding_private_body),
                     )
-                    Spacer(Modifier.height(JvySpacing.Related))
+                    Spacer(Modifier.heightIn(min = JvySpacing.Group))
+                    Text(
+                        stringResource(R.string.jvy_onboarding_welcome_legal),
+                        Modifier.fillMaxWidth(),
+                        style = JvyTypography.Supporting,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.heightIn(min = JvySpacing.Group))
                 }
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter),
+                    Modifier.fillMaxWidth().padding(
+                        start = JvySpacing.PageGutter, end = JvySpacing.PageGutter,
+                        bottom = JvySpacing.ActionInset,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
                 ) {
                     JvyButton(onSkip, Modifier.fillMaxWidth(), enabled = onboardingState != OnboardingState.SPLASH) {
@@ -118,13 +130,6 @@ fun BoxWithConstraintsScope.OnboardingSplashLogin(
                         enabled = onboardingState != OnboardingState.SPLASH) {
                         Text(stringResource(R.string.jvy_onboarding_restore_backup))
                     }
-                    Text(
-                        stringResource(R.string.jvy_onboarding_welcome_legal),
-                        Modifier.fillMaxWidth().padding(bottom = JvySpacing.ActionInset),
-                        style = JvyTypography.Supporting,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
                 }
             }
         }
@@ -134,36 +139,46 @@ fun BoxWithConstraintsScope.OnboardingSplashLogin(
 @Composable
 private fun WelcomeIllustration() {
     val colors = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.fillMaxWidth().widthIn(max = IllustrationMaxWidth).padding(horizontal = JvySpacing.Group),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.matchParentSize().clip(JvyShapes.Card).background(colors.secondaryContainer))
         Box(
-            Modifier.width(228.dp).height(124.dp).clip(JvyShapes.Card)
-                .background(colors.primaryContainer),
+            Modifier.matchParentSize().padding(end = JvySpacing.Group, bottom = JvySpacing.Group)
+                .clip(JvyShapes.Card).background(colors.primaryContainer),
         )
         Box(
-            Modifier.padding(start = 36.dp, top = 26.dp).width(220.dp).height(118.dp)
-                .clip(JvyShapes.Card).background(colors.secondaryContainer),
-        )
-        Column(
-            Modifier.width(200.dp).height(112.dp).clip(JvyShapes.Card)
-                .background(colors.surface)
-                .border(1.dp, colors.outlineVariant, JvyShapes.Card)
-                .padding(JvySpacing.Group),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+            Modifier.padding(
+                start = JvySpacing.Group, top = JvySpacing.Group,
+                end = JvySpacing.Section, bottom = JvySpacing.Section,
+            ),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
-                Icon(Icons.Outlined.AccountBalanceWallet, null, tint = colors.primary, modifier = Modifier.size(24.dp))
-                Icon(Icons.Outlined.EventNote, null, tint = colors.primary, modifier = Modifier.size(24.dp))
-                Icon(JvyIcons.HealthShield, null, tint = colors.primary, modifier = Modifier.size(24.dp))
+            Column(
+                Modifier.fillMaxWidth().clip(JvyShapes.Card)
+                    .background(colors.surface)
+                    .border(1.dp, colors.outlineVariant, JvyShapes.Card)
+                    .padding(JvySpacing.Group),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
+                    Icon(Icons.Outlined.AccountBalanceWallet, null, tint = colors.primary, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Outlined.EventNote, null, tint = colors.primary, modifier = Modifier.size(24.dp))
+                    Icon(JvyIcons.HealthShield, null, tint = colors.primary, modifier = Modifier.size(24.dp))
+                }
+                Text(
+                    stringResource(R.string.jvy_onboarding_track_plan_protect),
+                    style = JvyTypography.Supporting,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
             }
-            Text(
-                stringResource(R.string.jvy_onboarding_track_plan_protect),
-                style = JvyTypography.Supporting,
-                color = colors.onSurfaceVariant,
-            )
         }
     }
 }
+
+private val IllustrationMaxWidth = 272.dp
 
 @Composable
 private fun WelcomeFeature(icon: ImageVector, title: String, body: String) {

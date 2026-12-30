@@ -312,7 +312,7 @@ private fun Header(
 
         BalanceRow(
             modifier = Modifier
-                .padding(horizontal = com.ivy.design.system.JvySpacing.PageGutter)
+                .padding(horizontal = JvySpacing.Group)
                 .testTag("loan_amount")
                 .clickableNoIndication(rememberInteractionSource()) {
                     onAmountClick()
@@ -323,7 +323,7 @@ private fun Header(
         )
         Text(
             com.ivy.design.system.financialText("Original amount · ${loanTotalAmount.format(baseCurrency)} $baseCurrency"),
-            Modifier.padding(horizontal = JvySpacing.PageGutter),
+            Modifier.padding(horizontal = JvySpacing.Group),
             style = JvyTypography.Supporting,
             color = colors.onPrimaryContainer,
         )
@@ -349,7 +349,7 @@ private fun LoanItem(
 ) {
     Row(
         modifier = Modifier
-            .fillMaxWidth().padding(horizontal = com.ivy.design.system.JvySpacing.PageGutter)
+            .fillMaxWidth().padding(horizontal = JvySpacing.Group)
             .clickableNoIndication(rememberInteractionSource()) {
                 onClick()
             },
@@ -416,7 +416,7 @@ private fun LoanInfoCard(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                modifier = Modifier.padding(top = JvySpacing.Related, start = JvySpacing.PageGutter),
+                modifier = Modifier.padding(top = JvySpacing.Related, start = JvySpacing.Group),
                 text = stringResource(R.string.paid),
                 style = JvyTypography.Label,
                 color = contrastColor,
@@ -453,7 +453,7 @@ private fun LoanInfoCard(
 
         Text(
             modifier = Modifier
-                .padding(horizontal = JvySpacing.PageGutter)
+                .padding(horizontal = JvySpacing.Group)
                 .testTag("amount_paid"),
             text = com.ivy.design.system.financialText("${amountPaid.format(baseCurrency)} $baseCurrency"),
             style = JvyTypography.AmountSmall,
@@ -465,7 +465,7 @@ private fun LoanInfoCard(
         FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = JvySpacing.PageGutter),
+                .padding(horizontal = JvySpacing.Group),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -493,7 +493,7 @@ private fun LoanInfoCard(
         if (!com.ivy.design.system.LocalFinancialVisibility.current.hidden) androidx.compose.material3.LinearProgressIndicator(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = JvySpacing.PageGutter)
+                .padding(horizontal = JvySpacing.Group)
                 .height(8.dp)
                 .clip(JvyShapes.Control),
             progress = percentPaid.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)?.toFloat() ?: 0f,
@@ -504,14 +504,14 @@ private fun LoanInfoCard(
         if (loanAmountPaid != 0.0) {
             Divider(
                 modifier = Modifier
-                    .padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Group)
+                    .padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Group)
                     .fillMaxWidth(),
                 thickness = 1.dp,
                 color = contrastColor
             )
 
             Text(
-                modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
+                modifier = Modifier.padding(horizontal = JvySpacing.Group),
                 text = stringResource(R.string.loan_interest),
                 style = JvyTypography.Label,
                 color = contrastColor,
@@ -522,7 +522,7 @@ private fun LoanInfoCard(
             FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = JvySpacing.PageGutter),
+                    .padding(horizontal = JvySpacing.Group),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -551,7 +551,7 @@ private fun LoanInfoCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(24.dp)
-                    .padding(horizontal = JvySpacing.PageGutter),
+                    .padding(horizontal = JvySpacing.Group),
                 notFilledColor = MaterialTheme.colorScheme.surface,
                 percent = loanPercentPaid
             )
@@ -597,7 +597,7 @@ private fun LoanRecordItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = JvySpacing.Group)
+            .padding(horizontal = JvySpacing.PageGutter)
             .clip(JvyShapes.Card)
             .clickable {
                 onClick()
@@ -659,7 +659,7 @@ private fun LoanRecordItem(
 
         val timeFormatter = LocalTimeFormatter.current
         Text(
-            modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
+            modifier = Modifier.padding(horizontal = JvySpacing.Group),
             text = with(timeFormatter) {
                 loanRecord.dateTime.formatLocal(
                     TimeFormatter.Style.DateAndTime(includeWeekDay = true)
@@ -671,7 +671,7 @@ private fun LoanRecordItem(
 
         if (loanRecord.note.isNotNullOrBlank()) {
             Text(
-                modifier = Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
+                modifier = Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
                 text = loanRecord.note!!,
                 style = JvyTypography.SectionTitle,
             )
@@ -724,7 +724,7 @@ private fun InitialRecordItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = JvySpacing.Group)
+            .padding(horizontal = JvySpacing.PageGutter)
             .clip(JvyShapes.Card)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .testTag("loan_record_item")
@@ -746,7 +746,7 @@ private fun InitialRecordItem(
 
         loan.dateTime?.let { dateTime ->
             Text(
-                modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
+                modifier = Modifier.padding(horizontal = JvySpacing.Group),
                 text = with(timeFormatter) {
                     dateTime.format(
                         TimeFormatter.Style.DateAndTime(includeWeekDay = true)
@@ -759,7 +759,7 @@ private fun InitialRecordItem(
 
         if (loan.note.isNotNullOrBlank()) {
             Text(
-                modifier = Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
+                modifier = Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
                 text = loan.note!!,
                 style = JvyTypography.SectionTitle,
             )
@@ -803,7 +803,7 @@ private fun NoLoanRecordsEmptyState() {
         Spacer(Modifier.height(8.dp))
 
         Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
+            modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
             text = stringResource(R.string.no_records_for_the_loan),
             style = JvyTypography.Supporting,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

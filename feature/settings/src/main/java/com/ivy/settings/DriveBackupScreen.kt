@@ -190,10 +190,10 @@ internal fun WalletDataLayout(
     exportOptions: @Composable () -> Unit,
 ) {
     JvySubsectionScaffold(title, onBack, backEnabled = !busy,
-        titleStyle = JvyTypography.SectionTitle.copy(fontSize = 24.sp, lineHeight = 30.sp)) {
+        titleStyle = JvyTypography.SectionTitle) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(JvySpacing.PageGutter),
-            verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+            verticalArrangement = Arrangement.spacedBy(JvySpacing.Group),
         ) {
             importOptions()
             driveOptions()
@@ -265,7 +265,7 @@ internal fun DriveBackupCard(
                 }
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                if (showUpload && allowRestore && maxWidth >= 272.dp && LocalDensity.current.fontScale <= 1.3f) {
+                if (showUpload && allowRestore && maxWidth >= 330.dp && LocalDensity.current.fontScale <= 1.3f) {
                     Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
                         upload(Modifier.weight(1f))
                         restore(Modifier.weight(1f))

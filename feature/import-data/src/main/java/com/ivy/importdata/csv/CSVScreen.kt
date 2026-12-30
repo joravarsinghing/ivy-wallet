@@ -110,15 +110,12 @@ internal fun ImportUI(
             .systemBarsPadding(),
         contentPadding = PaddingValues(
             horizontal = JvySpacing.PageGutter,
-            vertical = JvySpacing.Related,
         )
     ) {
         item(key = "navigation_header") {
             com.ivy.design.system.JvyScreenHeader(
                 stringResource(R.string.jvy_import_csv_title), onBack,
-                titleStyle = JvyTypography.SectionTitle.copy(
-                    fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold,
-                ),
+                titleStyle = JvyTypography.SectionTitle,
             )
         }
         item(key = "intro") {
@@ -310,7 +307,7 @@ private fun <M> LazyListScope.mappingRow(
             status.success -> colors.secondary
             else -> colors.outlineVariant
         }
-        Spacer8()
+        Spacer(Modifier.height(JvySpacing.ActionInset))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -389,7 +386,6 @@ fun LazyListScope.sectionDivider(text: String) {
         Text(text = text, style = JvyTypography.SectionTitle)
     }
 }
-
 // region Important
 fun LazyListScope.importantFields(
     columns: CSVRow,

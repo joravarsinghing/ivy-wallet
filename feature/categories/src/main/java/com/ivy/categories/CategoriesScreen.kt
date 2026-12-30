@@ -249,7 +249,7 @@ private fun DefaultCategoryCard(
 ) {
     Column(
         modifier = Modifier
-            .padding(horizontal = JvySpacing.Group)
+            .padding(horizontal = JvySpacing.PageGutter)
             .fillMaxWidth()
             .clip(JvyShapes.Card)
             .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -312,7 +312,7 @@ internal fun CompactCategoryCard(
 
     Box(
         modifier = Modifier
-            .padding(horizontal = JvySpacing.Group)
+            .padding(horizontal = JvySpacing.PageGutter)
             .fillMaxWidth()
             .clip(JvyShapes.Card)
             .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -575,7 +575,7 @@ private fun SelectTypeButton(
 ) {
     Row(
         modifier = Modifier
-            .padding(horizontal = JvySpacing.Group)
+            .padding(horizontal = JvySpacing.PageGutter)
             .fillMaxWidth()
             .heightIn(min = JvySpacing.TouchTarget)
             .clip(com.ivy.design.system.JvyShapes.Control)
@@ -812,7 +812,7 @@ private fun SearchField(
     androidx.compose.material3.OutlinedTextField(
         value = query,
         onValueChange = { query = it; onSearch(it) },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter),
         placeholder = { Text("Search categories") },
         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
         singleLine = true,

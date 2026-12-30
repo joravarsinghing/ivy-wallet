@@ -156,7 +156,8 @@ fun BoxWithConstraintsScope.ImportFrom(
         item(key = "external-imports-heading") {
             Text(
                 stringResource(ImportDataR.string.import_data_other_apps),
-                Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
+                Modifier.padding(horizontal = JvySpacing.PageGutter)
+                    .padding(top = JvySpacing.Related, bottom = JvySpacing.Group),
                 style = JvyTypography.SectionTitle,
             )
         }
@@ -217,7 +218,7 @@ private fun ImportOption(
         }
     }
 
-    Spacer(Modifier.height(JvySpacing.Related))
+    Spacer(Modifier.height(JvySpacing.Group))
 }
 
 @ExperimentalFoundationApi

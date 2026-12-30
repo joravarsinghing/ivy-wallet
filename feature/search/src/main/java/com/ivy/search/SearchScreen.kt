@@ -87,7 +87,7 @@ internal fun SearchUi(
     val nav = navigation()
     Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         Column(Modifier.fillMaxSize()) {
-            JvyScreenHeader(if (focusSearch) "Search" else "Transactions", { nav.back() }, horizontalPadding = com.ivy.design.system.JvySpacing.Group, actions = {
+            JvyScreenHeader(if (focusSearch) "Search" else "Transactions", { nav.back() }, horizontalPadding = com.ivy.design.system.JvySpacing.PageGutter, actions = {
                 com.ivy.design.system.JvySectionHelp(
                     HelpStrings.string.help_transactions_title,
                     HelpStrings.string.help_transactions_body,
@@ -109,6 +109,7 @@ internal fun SearchUi(
                 focus = focusSearch && !searchFocusUsed,
                 onInitialFocus = { searchFocusUsed = true },
                 showClearIcon = searchQueryTextFieldValue.text.isNotEmpty(),
+                horizontalPadding = com.ivy.design.system.JvySpacing.PageGutter,
                 onSetSearchQueryTextField = {
                     searchQueryTextFieldValue = it
                     onEvent(SearchEvent.Search(it.text, typing = true))
@@ -117,7 +118,7 @@ internal fun SearchUi(
 
             Spacer(Modifier.height(com.ivy.design.system.JvySpacing.Related))
             androidx.compose.foundation.layout.FlowRow(
-                Modifier.fillMaxWidth().padding(horizontal = com.ivy.design.system.JvySpacing.Group),
+                Modifier.fillMaxWidth().padding(horizontal = com.ivy.design.system.JvySpacing.PageGutter),
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.ivy.design.system.JvySpacing.Related),
             ) {
                 listOf(
@@ -138,18 +139,20 @@ internal fun SearchUi(
                 }
             }
             if (searchQueryTextFieldValue.text.isNotBlank() && uiState.resultsMatchQuery && !uiState.loading) {
+                Spacer(Modifier.height(com.ivy.design.system.JvySpacing.Related))
                 val count = uiState.transactions.count { it is com.ivy.base.legacy.Transaction }
                 androidx.compose.material3.Text(
                     "$count matches for “${searchQueryTextFieldValue.text}”",
-                    Modifier.padding(horizontal = com.ivy.design.system.JvySpacing.Group, vertical = com.ivy.design.system.JvySpacing.Tight),
+                    Modifier.padding(horizontal = com.ivy.design.system.JvySpacing.PageGutter),
                     style = com.ivy.design.system.JvyTypography.Supporting,
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Spacer(Modifier.height(com.ivy.design.system.JvySpacing.Related))
             var filtersOpen by rememberSaveable { mutableStateOf(false) }
             var summaryOpen by rememberSaveable { mutableStateOf(false) }
             androidx.compose.foundation.layout.Row(
-                Modifier.fillMaxWidth().padding(horizontal = com.ivy.design.system.JvySpacing.Group),
+                Modifier.fillMaxWidth().padding(horizontal = com.ivy.design.system.JvySpacing.PageGutter),
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.ivy.design.system.JvySpacing.Related),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {

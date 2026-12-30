@@ -657,22 +657,41 @@ private fun ActivityHeader(showTrend: Boolean, onToggleTrend: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActivityTotals(income: Double, expenses: Double, currency: String) {
-    FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
-        horizontalArrangement = Arrangement.SpaceBetween,
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Group),
+        horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group),
+    ) {
+        ActivityTotalColumn(stringResource(R.string.income), income, currency, Modifier.weight(1f))
+        ActivityTotalColumn(stringResource(R.string.expenses), expenses, currency, Modifier.weight(1f), alignEnd = true)
+    }
+}
+
+@Composable
+private fun ActivityTotalColumn(
+    label: String,
+    amount: Double,
+    currency: String,
+    modifier: Modifier = Modifier,
+    alignEnd: Boolean = false,
+) {
+    val value = if (amount.isFinite()) com.ivy.ui.money.formatDecimalMoney(amount.toBigDecimal(), currency) else "—"
+    Column(
+        modifier,
+        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight),
     ) {
-        listOf(R.string.income to income, R.string.expenses to expenses).forEach { (label, amount) ->
-            val value = if (amount.isFinite()) com.ivy.ui.money.formatDecimalMoney(amount.toBigDecimal(), currency) else "—"
-            Text(
-                "${stringResource(label)} ${com.ivy.design.system.financialText(value)}",
-                style = JvyTypography.Label,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            label,
+            style = JvyTypography.Label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            com.ivy.design.system.financialText(value),
+            style = JvyTypography.AmountSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

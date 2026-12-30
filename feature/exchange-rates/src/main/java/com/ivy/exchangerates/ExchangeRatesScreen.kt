@@ -1,8 +1,7 @@
 package com.ivy.exchangerates
 
 import androidx.compose.foundation.layout.PaddingValues
-import com.ivy.design.system.JvyFloatingAddClearance
-import com.ivy.design.system.JvyFloatingAdd
+import com.ivy.design.system.JvyPrimaryAction
 import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
@@ -26,8 +25,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ivy.base.legacy.Theme
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
+import com.ivy.design.system.JvyTypography
 import com.ivy.design.l1_buildingBlocks.ColumnRoot
 import com.ivy.design.l1_buildingBlocks.DividerW
 import com.ivy.design.l1_buildingBlocks.SpacerHor
@@ -76,14 +74,14 @@ internal fun BoxWithConstraintsScope.ExchangeRatesContent(
     }
 
     var addRateModalVisible by remember { mutableStateOf(false) }
-    com.ivy.design.system.JvySubsectionScaffold(stringResource(R.string.exchange_rates), { nav.back() }, floatingAction = {
-        JvyFloatingAdd("Manual rate", stringResource(R.string.add_manual_exchange_rate), { addRateModalVisible = true })
+    com.ivy.design.system.JvySubsectionScaffold(stringResource(R.string.exchange_rates), { nav.back() }, footer = {
+        JvyPrimaryAction(stringResource(R.string.add_manual_exchange_rate), { addRateModalVisible = true })
     }) {
       ColumnRoot(statusBarPadding = false, navigationBarsPadding = false) {
         SpacerVer(height = 16.dp)
         SearchField(onSearch = { onEvent(RatesEvent.Search(it)) })
         SpacerVer(height = 4.dp)
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = JvyFloatingAddClearance)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = JvySpacing.Group)) {
             item(key = "freshness", contentType = "status") {
                 androidx.compose.material3.Surface(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
                     shape = com.ivy.design.system.JvyShapes.Card, color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant) {
@@ -156,10 +154,9 @@ internal fun BoxWithConstraintsScope.ExchangeRatesContent(
                         .fillMaxWidth()
                         .padding(horizontal = JvySpacing.Group),
                     text = "${it.from}-${it.to}",
-                    style = UI.typo.nH2.style(
-                        textAlign = TextAlign.Center,
-                        color = UI.colors.primary
-                    )
+                    style = JvyTypography.Amount,
+                    textAlign = TextAlign.Center,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
                 )
             }
         },
@@ -181,7 +178,7 @@ private fun LazyListScope.ratesSection(
             SpacerHor(width = 16.dp)
             Text(
                 text = text,
-                style = UI.typo.h2
+                style = JvyTypography.SectionTitle
             )
             SpacerHor(width = 16.dp)
             DividerW()

@@ -29,14 +29,16 @@ class JvyDesignTest {
         assertEquals(360, JvyMotion.ChartUpdateMillis)
         assertTrue(JvyMotion.FeedbackMillis < JvyMotion.ChartUpdateMillis)
     }
-    @Test fun `all Material roles retain Ivy's interface family`() {
+    @Test fun `headings use Raleway and body labels use Open Sans`() {
         val type = JvyTypography.Material
         listOf(type.displayLarge, type.displayMedium, type.displaySmall,
             type.headlineLarge, type.headlineMedium, type.headlineSmall,
-            type.titleLarge, type.titleMedium, type.titleSmall,
-            type.bodyLarge, type.bodyMedium, type.bodySmall,
-            type.labelLarge, type.labelMedium, type.labelSmall).forEach {
+            type.titleLarge, type.titleMedium).forEach {
             assertEquals(JvyFonts.Interface, it.fontFamily)
+        }
+        listOf(type.titleSmall, type.bodyLarge, type.bodyMedium, type.bodySmall,
+            type.labelLarge, type.labelMedium, type.labelSmall).forEach {
+            assertEquals(JvyFonts.Numbers, it.fontFamily)
         }
     }
     @Test fun `money keeps Open Sans tabular figures and a bounded scale`() {
@@ -49,17 +51,29 @@ class JvyDesignTest {
     }
     @Test fun `body and page sizes come from the shared readable scale`() {
         assertEquals(28.sp, JvyTypography.PageTitle.fontSize)
+        assertEquals(36.sp, JvyTypography.PageTitle.lineHeight)
+        assertEquals(FontWeight.ExtraBold, JvyTypography.PageTitle.fontWeight)
+        assertEquals(24.sp, JvyTypography.SubpageTitle.fontSize)
+        assertEquals(32.sp, JvyTypography.SubpageTitle.lineHeight)
         assertEquals(20.sp, JvyTypography.SectionTitle.fontSize)
+        assertEquals(18.sp, JvyTypography.CardTitle.fontSize)
+        assertEquals(16.sp, JvyTypography.StrongRow.fontSize)
+        assertEquals(FontWeight.SemiBold, JvyTypography.StrongRow.fontWeight)
         assertEquals(14.sp, JvyTypography.Material.labelLarge.fontSize)
+        assertEquals(FontWeight.SemiBold, JvyTypography.Button.fontWeight)
         assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(16.dp), JvyShapes.Control)
         assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(20.dp), JvyShapes.Card)
         assertEquals(androidx.compose.foundation.shape.RoundedCornerShape(24.dp), JvyShapes.Sheet)
         assertEquals(16.sp, JvyTypography.Body.fontSize)
+        assertEquals(FontWeight.Normal, JvyTypography.Body.fontWeight)
         assertEquals(14.sp, JvyTypography.Supporting.fontSize)
+        assertEquals(FontWeight.Normal, JvyTypography.Supporting.fontWeight)
         assertEquals(12.sp, JvyTypography.Label.fontSize)
+        assertEquals(FontWeight.SemiBold, JvyTypography.Label.fontWeight)
         assertEquals(JvyShapes.Control, JvyShapes.Material.extraSmall)
         assertEquals(JvyShapes.Control, JvyShapes.Material.small)
         assertEquals(JvyShapes.Card, JvyShapes.Material.medium)
+        assertEquals(JvyShapes.Sheet, JvyShapes.Material.large)
     }
     @Test fun `text and financial accent pairs meet AA in light dark and AMOLED`() {
         listOf(ivyLightColorScheme(), ivyDarkColorScheme(false), ivyDarkColorScheme(true)).forEach { color ->
@@ -77,15 +91,66 @@ class JvyDesignTest {
             assertTrue(contrast(color.outline, color.surface) >= 3.0)
         }
     }
-    @Test fun `red accent is shared across dark themes and AMOLED retains a black canvas`() {
+    @Test fun `Harbour Blue is the shared default and AMOLED retains a black canvas`() {
+        val light = ivyLightColorScheme()
         val dark = ivyDarkColorScheme(false)
         val amoled = ivyDarkColorScheme(true)
-        assertEquals(Color(0xFF9E343D), ivyLightColorScheme().primary)
-        assertEquals(Color(0xFFFFAAA9), dark.primary)
+        assertEquals(Color(0xFF315C88), light.primary)
+        assertEquals(Color(0xFFFAFAFC), light.onPrimary)
+        assertEquals(Color(0xFFDAE8F8), light.primaryContainer)
+        assertEquals(Color(0xFF173B60), light.onPrimaryContainer)
+        assertEquals(Color(0xFFA8C9F1), light.inversePrimary)
+        assertEquals(Color(0xFFA8C9F1), dark.primary)
+        assertEquals(Color(0xFF14344F), dark.onPrimary)
+        assertEquals(Color(0xFF25496D), dark.primaryContainer)
+        assertEquals(Color(0xFFDCEAFF), dark.onPrimaryContainer)
+        assertEquals(Color(0xFF2B527A), dark.inversePrimary)
         assertEquals(dark.primary, amoled.primary)
         assertEquals(Color.Black, amoled.background)
+        assertEquals(Color(0xFF141418), amoled.surface)
+        assertEquals(Color.Black, amoled.inverseOnSurface)
         assertNotEquals(dark.background, amoled.background)
         assertNotEquals(amoled.background, amoled.surface)
+        assertEquals(Color(0xFF315C88), ivyLightColorScheme(null).primary)
+        assertEquals(Color(0xFFA8C9F1), ivyDarkColorScheme(false, null).primary)
+        assertEquals(Color(0xFFFAFAFC), light.background)
+        assertEquals(Color(0xFF09090A), light.onBackground)
+        assertEquals(Color(0xFF141418), dark.background)
+        assertEquals(Color(0xFF1C1C21), dark.surface)
+    }
+
+    @Test fun `an explicit legacy red seed stays a valid custom preference`() {
+        val legacy = Color(0xFF9E343D)
+        listOf(ivyLightColorScheme(legacy), ivyDarkColorScheme(false, legacy), ivyDarkColorScheme(true, legacy))
+            .forEach { scheme ->
+                assertNotEquals(Color(0xFF315C88), scheme.primary)
+                assertNotEquals(Color(0xFFA8C9F1), scheme.primary)
+            }
+    }
+
+    @Test fun `warning roles are separate from error and debt and meet AA`() {
+        listOf(
+            JvyWarningPalette.Light to ivyLightColorScheme(),
+            JvyWarningPalette.Dark to ivyDarkColorScheme(false),
+            JvyWarningPalette.Dark to ivyDarkColorScheme(true),
+        ).forEach { (warning, scheme) ->
+            assertNotEquals(scheme.error, warning.warning)
+            assertNotEquals(scheme.tertiary, warning.warning)
+            assertTrue(contrast(warning.warning, scheme.surface) >= 4.5)
+            assertTrue(contrast(warning.warning, scheme.surfaceVariant) >= 4.5)
+            assertTrue(contrast(warning.onWarning, warning.warning) >= 4.5)
+            assertTrue(contrast(warning.onWarningContainer, warning.warningContainer) >= 4.5)
+            assertTrue(contrast(warning.warningContainer, scheme.surface) >= 1.0)
+        }
+    }
+
+    @Test fun `chart palette stays purple green red regardless of accent`() {
+        assertEquals(Color(0xFF5C3DF5), JvyChartColors.Light.balance)
+        assertEquals(Color(0xFF008663), JvyChartColors.Light.income)
+        assertEquals(Color(0xFFE0264B), JvyChartColors.Light.spending)
+        assertEquals(Color(0xFF9265FF), JvyChartColors.Dark.balance)
+        assertEquals(Color(0xFF14CC9E), JvyChartColors.Dark.income)
+        assertEquals(Color(0xFFFF4060), JvyChartColors.Dark.spending)
     }
 
     private fun contrast(a: Color, b: Color): Double {

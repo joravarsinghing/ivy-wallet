@@ -54,12 +54,12 @@ The parent owns the gap between cards so adjacent widgets do not double it.
 
 ## Color and surfaces
 
-Use theme roles, not raw hex values in features. Muted logo red is the default accent for selection, focus and primary actions. Settings can supply an opaque sRGB accent. Resolve it through the shared color scheme for the current theme, and use the corresponding foreground role for every filled control. Darken or lighten the chosen shade against its actual surface and retain at least 4.5:1 for normal text. Cards are neutral, with subtle borders/dividers and no default shadow stack. Support light, dark and AMOLED.
+Use theme roles, not raw hex values in features. Harbour Blue is the default accent for selection, focus and primary actions. Settings can supply an opaque sRGB accent. Resolve it through the shared color scheme for the current theme, and use the corresponding foreground role for every filled control. Darken or lighten the chosen shade against its actual surface and retain at least 4.5:1 for normal text. Cards are neutral, with subtle borders/dividers and no default shadow stack. Support light, dark and AMOLED.
 
 | Meaning | Light | Dark | Use |
 | --- | --- | --- | --- |
-| Brand action | `primary` #9E343D on Light | #FFAAA9 on Dark and AMOLED | Pair filled actions with `onPrimary` #FAFAFC in Light or #491319 in Dark and AMOLED |
-| Selection container | `primaryContainer` #FFE1DF | #65242C | Pair with `onPrimaryContainer` #74232C in Light or #FFE1DF in Dark and AMOLED |
+| Brand action | `primary` #315C88 on Light | #A8C9F1 on Dark and AMOLED | Pair filled actions with `onPrimary` #FAFAFC in Light or #14344F in Dark and AMOLED |
+| Selection container | `primaryContainer` #DAE8F8 | #25496D | Pair with `onPrimaryContainer` #173B60 in Light or #DCEAFF in Dark and AMOLED |
 | Error | `error` #B3262D | #FFB4AD | Error message and icon, paired with `onError` on filled surfaces |
 | What I own / money coming in | `secondary` #0C7A56 | #8ADBBC | Ownership and inflow accents |
 | Ownership container | `secondaryContainer` #E7F4ED | #19372F | Small supporting surfaces |

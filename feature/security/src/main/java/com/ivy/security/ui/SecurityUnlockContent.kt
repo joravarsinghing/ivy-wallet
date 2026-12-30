@@ -1,25 +1,21 @@
 package com.ivy.security.ui
 
 import com.ivy.design.system.JvySpacing
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ivy.security.SecuritySettings
 import com.ivy.security.UnlockMode
-import com.ivy.design.system.JvyLogo
 import com.ivy.design.system.JvyButton as Button
 import com.ivy.design.system.JvyOutlinedButton as OutlinedButton
 import com.ivy.design.system.JvyTextButton as TextButton
@@ -41,13 +37,21 @@ internal fun SecurityUnlockContent(
         Box(Modifier.fillMaxSize().systemBarsPadding().imePadding(), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(JvySpacing.Section),
                 verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                JvyLogo(Modifier.size(88.dp))
-                Text("Jvy Wallet", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp))
-                    Text(if (recoveryVerified) "Choose a new PIN" else if (recovering) "Recover your wallet" else "Welcome back", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (recoveryVerified) "Choose a new PIN" else if (recovering) "Recover your wallet" else "App locked",
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                )
+                if (!recovering && !recoveryVerified && settings.permitsBiometric) {
+                    Icon(Icons.Outlined.Fingerprint, null, Modifier.size(88.dp),
+                        tint = MaterialTheme.colorScheme.primary)
                 }
-                Text(if (recovering || recoveryVerified) "Recover access without deleting your entries." else "Your money stays private. Unlock to pick up where you left off.", textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    if (recovering || recoveryVerified) "Recover access without deleting your entries."
+                    else "Authenticate to continue.",
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (recoveryVerified) {
                     SecretField("New six-digit Jvy PIN", pin, { pin = it })
                     SecretField("Confirm your new PIN", confirmation, { confirmation = it })
@@ -55,7 +59,6 @@ internal fun SecurityUnlockContent(
                 } else {
                     if (settings.permitsBiometric && !recovering) {
                         Button(onClick = onBiometric, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                            Icon(Icons.Outlined.Fingerprint, null); Spacer(Modifier.width(8.dp))
                             Text(if (settings.mode == UnlockMode.LEGACY_SYSTEM) "Use fingerprint or phone PIN" else "Unlock with fingerprint or face")
                         }
                     }

@@ -2,6 +2,9 @@ package com.ivy.main
 
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvyFloatingAdd
@@ -125,9 +128,8 @@ internal fun MainNavigation(
     floating: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val customAccent = com.ivy.design.system.LocalJvyAccent.current != null
-    val selectedBackground = if (customAccent) scheme.primaryContainer else scheme.primary.copy(alpha = 0.12f)
-    val selectedForeground = if (customAccent) scheme.onPrimaryContainer else scheme.primary
+    val selectedBackground = scheme.primary
+    val selectedForeground = scheme.onPrimary
     val largeText = LocalDensity.current.fontScale > 1.3f
     if (railWidth == 0.dp) {
         if (largeText) {
@@ -150,9 +152,9 @@ internal fun MainNavigation(
         } else {
             if (floating) {
                 Surface(modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
-                    shape = JvyShapes.Sheet, color = scheme.surface,
-                    border = BorderStroke(1.dp, scheme.outlineVariant), shadowElevation = 2.dp) {
-                    Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                    shape = JvyShapes.Card, color = scheme.surface,
+                    border = BorderStroke(1.dp, scheme.outlineVariant)) {
+                    Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
                         destinations.forEach { item ->
                             val active = tab == item.tab
                             Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -166,7 +168,21 @@ internal fun MainNavigation(
                                         .semantics { contentDescription = item.editorLabel }
                                         .testTag("nav_${item.tab.name.lowercase()}"),
                                         contentAlignment = Alignment.Center) {
-                                        Icon(item.icon, null, tint = if (active) scheme.primary else scheme.onSurfaceVariant)
+                                        val contentColor = if (active) selectedForeground else scheme.onSurfaceVariant
+                                        Column(
+                                            Modifier.widthIn(min = 54.dp).height(44.dp)
+                                                .background(
+                                                    if (active) selectedBackground else Color.Transparent,
+                                                    RoundedCornerShape(12.dp),
+                                                ),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                                        ) {
+                                            Icon(item.icon, null, Modifier.size(16.dp), tint = contentColor)
+                                            Text(item.label, style = MaterialTheme.typography.labelSmall,
+                                                color = contentColor, maxLines = 1, textAlign = TextAlign.Center,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                        }
                                     }
                                 }
                             }
@@ -181,7 +197,7 @@ internal fun MainNavigation(
                         label = { Text(item.label, Modifier.wrapContentWidth(unbounded = true), textAlign = TextAlign.Center) },
                         modifier = Modifier.testTag("nav_${item.tab.name.lowercase()}"),
                         colors = NavigationBarItemDefaults.colors(indicatorColor = selectedBackground,
-                            selectedIconColor = selectedForeground, selectedTextColor = scheme.onSurface))
+                            selectedIconColor = selectedForeground, selectedTextColor = scheme.primary))
                 }
             }
         }
@@ -197,9 +213,9 @@ internal fun MainNavigation(
                         contentColor = if (tab == item.tab) selectedForeground else scheme.onSurface,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("nav_${item.tab.name.lowercase()}").semantics { role = Role.Tab; selected = tab == item.tab }) {
                         if (railWidth >= 200.dp && !largeText) Row(Modifier.padding(JvySpacing.ActionInset), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(item.icon, null); Text(item.label, style = MaterialTheme.typography.labelLarge, color = if (tab == item.tab && customAccent) selectedForeground else scheme.onSurface)
+                            Icon(item.icon, null); Text(item.label, style = MaterialTheme.typography.labelLarge)
                         } else Column(Modifier.padding(vertical = JvySpacing.Related, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(item.icon, null); Text(item.label, style = if (largeText) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)
+                            Icon(item.icon, null); Text(item.label, style = if (largeText) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                         }
                     }
                 }

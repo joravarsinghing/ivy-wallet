@@ -5,13 +5,14 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -57,11 +59,11 @@ internal fun GoogleAccountSection(
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
-    OutlinedCard(
-        Modifier.fillMaxWidth(),
-        shape = JvyShapes.Card,
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, JvyShapes.Control)
+            .padding(JvySpacing.Related),
+        verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
     ) {
-        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
             Text(stringResource(R.string.google_account_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.google_account_help), style = JvyTypography.Supporting,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -100,7 +102,13 @@ internal fun GoogleAccountSection(
                     Text(stringResource(R.string.google_account_sign_in))
                 }
             } else {
-                Text(email, style = JvyTypography.Body)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(R.drawable.ic_google_sign_in), null, tint = Color.Unspecified)
+                    Text(email, style = JvyTypography.Body)
+                }
                 JvyTextButton({
                     if (enabled && !busy) {
                         error = null
@@ -119,7 +127,6 @@ internal fun GoogleAccountSection(
                 }, enabled = enabled && !busy) { Text(stringResource(R.string.google_account_disconnect)) }
             }
             error?.let { Text(stringResource(it), style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.error) }
-        }
     }
 }
 

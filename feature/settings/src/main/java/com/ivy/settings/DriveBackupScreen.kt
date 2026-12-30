@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,7 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -38,12 +41,15 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import com.ivy.design.system.JvyButton
 import com.ivy.design.system.JvyFormDialogFrame
+import com.ivy.design.system.JvyOutlinedButton
 import com.ivy.design.system.JvyShapes
 import com.ivy.design.system.JvySpacing
 import com.ivy.design.system.JvySubsectionScaffold
@@ -131,29 +137,31 @@ internal fun DriveBackupScreen(
     val uploadError = vm.driveError.takeIf { vm.driveAction == DriveAction.Upload }
     val restoreError = vm.driveError.takeIf { vm.driveAction == DriveAction.Restore }
 
-    JvySubsectionScaffold(title, onBack, backEnabled = !busy) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(JvySpacing.PageGutter),
-            verticalArrangement = Arrangement.spacedBy(JvySpacing.Group),
-        ) {
-            importOptions(busy)
+    WalletDataLayout(
+        title = title,
+        onBack = onBack,
+        busy = busy,
+        importOptions = { importOptions(busy) },
+        exportOptions = { exportOptions(busy) },
+        driveOptions = {
             if (showDrive) {
-                GoogleAccountSection(email, vm::setGoogleAccountEmail, enabled = !busy)
-                if (allowUpload) {
-                    DriveUploadCard(vm, email != null && client != null && !busy, uploadStatus, uploadError) { confirm = true }
-                }
-                if (allowRestore) {
-                    DriveRestoreCard(email != null && client != null && !busy, restoreStatus, vm.driveStage, restoreError) {
-                        authorize(DriveAction.Restore)
-                    }
-                } else {
-                    Text("To restore from Drive, open Jvy in a separate unlinked installation or profile.",
-                        style = JvyTypography.Supporting)
-                }
+                DriveBackupCard(
+                    email = vm.googleAccountEmail,
+                    onEmailChange = vm::setGoogleAccountEmail,
+                    lastBackup = vm.lastDriveBackup,
+                    stage = vm.driveStage,
+                    busy = busy,
+                    enabled = email != null && client != null && !busy,
+                    allowUpload = allowUpload,
+                    allowRestore = allowRestore,
+                    working = uploadStatus || restoreStatus,
+                    error = uploadError ?: restoreError,
+                    onUpload = { confirm = true },
+                    onRestore = { authorize(DriveAction.Restore) },
+                )
             }
-            exportOptions(busy)
-        }
-    }
+        },
+    )
 
     if (confirm && email != null) {
         val close = { confirm = false }
@@ -173,28 +181,67 @@ internal fun DriveBackupScreen(
 }
 
 @Composable
-private fun DriveUploadCard(
-    vm: SettingsViewModel,
+internal fun WalletDataLayout(
+    title: String,
+    onBack: () -> Unit,
+    busy: Boolean,
+    importOptions: @Composable () -> Unit,
+    driveOptions: @Composable () -> Unit,
+    exportOptions: @Composable () -> Unit,
+) {
+    JvySubsectionScaffold(title, onBack, backEnabled = !busy,
+        titleStyle = JvyTypography.SectionTitle.copy(fontSize = 24.sp, lineHeight = 30.sp)) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(JvySpacing.PageGutter),
+            verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+        ) {
+            importOptions()
+            driveOptions()
+            exportOptions()
+        }
+    }
+}
+
+@Composable
+internal fun DriveBackupCard(
+    email: String?,
+    onEmailChange: (String?) -> Unit,
+    lastBackup: SavedWalletBackup?,
+    stage: Int?,
+    busy: Boolean,
     enabled: Boolean,
+    allowUpload: Boolean,
+    allowRestore: Boolean,
     working: Boolean,
     error: Int?,
     onUpload: () -> Unit,
+    onRestore: () -> Unit,
 ) {
-    OutlinedCard(Modifier.fillMaxWidth(), shape = JvyShapes.Card) {
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = JvyShapes.Card,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
         Column(
             Modifier.padding(JvySpacing.Group),
             verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_google_sign_in), null, tint = Color.Unspecified)
-                Text(stringResource(R.string.drive_backup_upload), style = JvyTypography.SectionTitle)
+                Icon(painterResource(R.drawable.ic_google_drive), null, tint = Color.Unspecified)
+                Text(stringResource(if (allowUpload) R.string.drive_backup_title else R.string.drive_backup_restore),
+                    style = JvyTypography.SectionTitle)
             }
-            Text(stringResource(R.string.drive_backup_manual), style = JvyTypography.Supporting,
+            Text(stringResource(when {
+                allowUpload && allowRestore -> R.string.drive_backup_and_restore_help
+                allowUpload -> R.string.drive_backup_manual
+                else -> R.string.drive_backup_restore_help
+            }), style = JvyTypography.Supporting,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            GoogleAccountSection(email, onEmailChange, enabled = !busy)
+            if (allowUpload) Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-                val saved = vm.lastDriveBackup
+                val saved = lastBackup
                 if (saved != null) {
                     val date = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
                         .withLocale(LocalConfiguration.current.locales[0])
@@ -204,33 +251,35 @@ private fun DriveUploadCard(
                 } else {
                     Text(stringResource(R.string.drive_backup_none), style = JvyTypography.Supporting)
                 }
-                DriveOperationFeedback(working, vm.driveStage, error)
             }
-            if (vm.googleAccountEmail != null) {
-                JvyButton(onUpload, Modifier.fillMaxWidth(), enabled = enabled) {
+            DriveOperationFeedback(working, stage, error)
+            val showUpload = allowUpload && email != null
+            val upload: @Composable (Modifier) -> Unit = { modifier ->
+                JvyButton(onUpload, modifier, enabled = enabled) {
                     Text(stringResource(R.string.drive_backup_upload))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun DriveRestoreCard(
-    enabled: Boolean,
-    working: Boolean,
-    stage: Int?,
-    error: Int?,
-    onRestore: () -> Unit,
-) {
-    OutlinedCard(Modifier.fillMaxWidth(), shape = JvyShapes.Card) {
-        Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
-            Text(stringResource(R.string.drive_backup_restore), style = JvyTypography.SectionTitle)
-            Text(stringResource(R.string.drive_backup_restore_help), style = JvyTypography.Supporting,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            DriveOperationFeedback(working, stage, error)
-            JvyButton(onRestore, Modifier.fillMaxWidth(), enabled = enabled) {
-                Text(stringResource(R.string.drive_restore_latest))
+            val restore: @Composable (Modifier) -> Unit = { modifier ->
+                JvyOutlinedButton(onRestore, modifier, enabled = enabled) {
+                    Text(stringResource(R.string.drive_restore_latest))
+                }
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (showUpload && allowRestore && maxWidth >= 272.dp && LocalDensity.current.fontScale <= 1.3f) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                        upload(Modifier.weight(1f))
+                        restore(Modifier.weight(1f))
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                        if (showUpload) upload(Modifier.fillMaxWidth())
+                        if (allowRestore) restore(Modifier.fillMaxWidth())
+                    }
+                }
+            }
+            if (!allowRestore) {
+                Text("To restore from Drive, open Jvy in a separate unlinked installation or profile.",
+                    style = JvyTypography.Supporting)
             }
         }
     }

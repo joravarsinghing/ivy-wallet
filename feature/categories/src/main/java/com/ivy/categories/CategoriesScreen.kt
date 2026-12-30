@@ -1,10 +1,15 @@
 package com.ivy.categories
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvyTypography
+
 import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
-import com.ivy.design.system.JvyFloatingAddClearance
-import com.ivy.design.system.JvyFloatingAdd
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +17,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,11 +64,9 @@ import com.ivy.data.model.primitive.IconAsset
 import com.ivy.data.model.primitive.NotBlankTrimmedString
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
-import com.ivy.legacy.ui.SearchInput
 import com.ivy.legacy.utils.balancePrefix
 import com.ivy.legacy.utils.compactBalancePrefix
 import com.ivy.legacy.utils.format
-import com.ivy.legacy.utils.selectEndTextFieldValue
 import com.ivy.navigation.CategoriesScreen
 import com.ivy.navigation.TransactionsScreen
 import com.ivy.navigation.navigation
@@ -134,8 +139,8 @@ private fun BoxWithConstraintsScope.UI(
             onClick = { onEvent(CategoriesScreenEvent.OnSortOrderModalVisible(visible = true)) }, clickAreaPadding = 12.dp)
         Spacer(Modifier.width(8.dp))
         JvyReorderButton({ onEvent(CategoriesScreenEvent.OnReorderModalVisible(true)) })
-    }, floatingAction = {
-        JvyFloatingAdd("Category", stringResource(R.string.add_category), {
+    }, footer = {
+        com.ivy.design.system.JvyPrimaryAction(stringResource(R.string.add_category), {
             onEvent(CategoriesScreenEvent.OnCategoryModalVisible(CategoryModalData(category = null)))
         })
     }) {
@@ -143,7 +148,7 @@ private fun BoxWithConstraintsScope.UI(
         modifier = Modifier
             .fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(bottom = JvyFloatingAddClearance),
+        contentPadding = PaddingValues(bottom = JvySpacing.Section),
     ) {
         item {
             if (state.showCategorySearchBar) {
@@ -246,8 +251,9 @@ private fun DefaultCategoryCard(
         modifier = Modifier
             .padding(horizontal = JvySpacing.Group)
             .fillMaxWidth()
-            .clip(UI.shapes.r4)
-            .border(2.dp, UI.colors.medium, UI.shapes.r4)
+            .clip(JvyShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, JvyShapes.Card)
             .clickable(
                 onClick = onClick
             )
@@ -258,16 +264,36 @@ private fun DefaultCategoryCard(
             contrastColor = findContrastTextColor(categoryData.category.color.value.toComposeColor())
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(JvySpacing.Related))
 
-        // Emitting content
-        AddedSpent(
-            currency = currency,
-            monthlyIncome = categoryData.monthlyIncome,
-            monthlyExpenses = categoryData.monthlyExpenses
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group)) {
+            val expenses = stringResource(R.string.month_expenses)
+            val income = stringResource(R.string.month_income)
+            if (maxWidth < 250.dp || LocalDensity.current.fontScale > 1.3f) {
+                Column(verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                    CategoryMonthlyAmount(expenses, categoryData.monthlyExpenses, currency)
+                    CategoryMonthlyAmount(income, categoryData.monthlyIncome, currency)
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
+                    CategoryMonthlyAmount(expenses, categoryData.monthlyExpenses, currency, Modifier.weight(1f))
+                    CategoryMonthlyAmount(income, categoryData.monthlyIncome, currency, Modifier.weight(1f))
+                }
+            }
+        }
+
+        Spacer(Modifier.height(JvySpacing.Related))
+    }
+}
+
+@Composable
+private fun CategoryMonthlyAmount(label: String, amount: Double, currency: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
+        Text(label, style = JvyTypography.Label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            com.ivy.design.system.financialText("${amount.format(currency)} $currency"),
+            style = JvyTypography.AmountSmall,
         )
-
-        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -287,7 +313,9 @@ internal fun CompactCategoryCard(
     Box(
         modifier = Modifier
             .padding(horizontal = JvySpacing.Group)
-            .border(2.dp, UI.colors.medium, UI.shapes.r4)
+            .fillMaxWidth()
+            .clip(JvyShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(
                 onClick = onClick
             ),
@@ -316,18 +344,13 @@ internal fun CompactCategoryCard(
             ) {
                 Text(
                     text = category.name.value,
-                    style = UI.typo.b2.style(
-                        fontWeight = FontWeight.Bold
-                    )
+                    style = JvyTypography.StrongRow
                 )
 
                 val currencyFormatted = categoryData.monthlyBalance.format(currency).replace(Regex("[+-]"), "")
                 Text(
                     text = com.ivy.design.system.financialText("$balancePrefixValue$currencyFormatted $currency"),
-                    style = UI.typo.nB2.style(
-                        color = UI.colors.pureInverse,
-                        fontWeight = FontWeight.Bold
-                    )
+                    style = JvyTypography.AmountSmall
                 )
             }
         }
@@ -340,8 +363,8 @@ fun AddedSpent(
     monthlyExpenses: Double,
     currency: String,
     modifier: Modifier = Modifier,
-    textColor: Color = UI.colors.pureInverse,
-    dividerColor: Color = UI.colors.medium,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
+    dividerColor: Color = MaterialTheme.colorScheme.outlineVariant,
     center: Boolean = true,
     dividerSpacer: Dp? = null,
 
@@ -413,10 +436,8 @@ private fun LabelAmount(
     ) {
         Text(
             text = label,
-            style = UI.typo.c.style(
-                color = textColor,
-                fontWeight = FontWeight.ExtraBold
-            )
+            color = textColor,
+            style = JvyTypography.Label
         )
 
         Spacer(Modifier.height(4.dp))
@@ -448,43 +469,41 @@ private fun CategoryHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(category.color.value.toComposeColor(), UI.shapes.r4Top)
+            .padding(horizontal = JvySpacing.Group)
     ) {
         Spacer(Modifier.height(16.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Spacer(Modifier.width(20.dp))
-
-            ItemIconSDefaultIcon(
-                iconName = category.icon?.id,
-                defaultIcon = R.drawable.ic_custom_category_s,
-                tint = contrastColor
-            )
+            Box(
+                Modifier.size(30.dp).background(category.color.value.toComposeColor(), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                ItemIconSDefaultIcon(
+                    iconName = category.icon?.id,
+                    defaultIcon = R.drawable.ic_custom_category_s,
+                    tint = contrastColor,
+                )
+            }
 
             Spacer(Modifier.width(8.dp))
 
             Text(
                 text = category.name.value,
-                style = UI.typo.b1.style(
-                    color = contrastColor,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                style = JvyTypography.StrongRow
             )
         }
 
         Spacer(Modifier.height(4.dp))
 
         BalanceRow(
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-
-            textColor = contrastColor,
+            textColor = MaterialTheme.colorScheme.onSurface,
             currency = currency,
             balance = categoryData.monthlyBalance,
 
-            balanceFontSize = 30.sp,
-            currencyFontSize = 30.sp,
+            balanceFontSize = 24.sp,
+            currencyFontSize = 14.sp,
 
             currencyUpfront = false,
             balanceAmountPrefix = balancePrefixValue
@@ -788,19 +807,21 @@ private fun PreviewWithSearchBarEnabled(
 private fun SearchField(
     onSearch: (String) -> Unit,
 ) {
-    var searchQueryTextFieldValue by remember {
-        mutableStateOf(selectEndTextFieldValue(""))
-    }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
-    SearchInput(
-        searchQueryTextFieldValue = searchQueryTextFieldValue,
-        hint = "Search categories",
-        focus = false,
-        showClearIcon = searchQueryTextFieldValue.text.isNotEmpty(),
-        onSetSearchQueryTextField = {
-            searchQueryTextFieldValue = it
-            onSearch(it.text)
-        }
+    androidx.compose.material3.OutlinedTextField(
+        value = query,
+        onValueChange = { query = it; onSearch(it) },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.Group),
+        placeholder = { Text("Search categories") },
+        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+        singleLine = true,
+        shape = JvyShapes.Control,
+        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        ),
     )
 }
 

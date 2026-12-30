@@ -4,6 +4,7 @@ import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,24 +12,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ivy.data.model.IntervalType
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvyTypography
 import com.ivy.legacy.IvyWalletComponentPreview
 import com.ivy.legacy.forDisplay
 import com.ivy.legacy.utils.formatDateOnly
 import com.ivy.legacy.utils.timeNowUTC
-import com.ivy.legacy.utils.uppercaseLocal
 import com.ivy.ui.R
-import com.ivy.wallet.ui.theme.Orange
 import com.ivy.wallet.ui.theme.components.AddPrimaryAttributeButton
 import com.ivy.wallet.ui.theme.components.IvyIcon
 import java.time.LocalDateTime
@@ -88,52 +87,31 @@ private fun RecurringRuleCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = JvySpacing.Group)
-            .clip(UI.shapes.r4)
-            .background(UI.colors.medium, UI.shapes.r4)
+            .padding(horizontal = JvySpacing.PageGutter)
+            .clip(JvyShapes.Control)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)
-            .padding(vertical = 20.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(JvySpacing.Group),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
     ) {
-        Spacer(Modifier.width(16.dp))
-
-        IvyIcon(icon = R.drawable.ic_planned_payments)
-
-        Spacer(Modifier.width(8.dp))
-
-        Column {
+        IvyIcon(icon = R.drawable.ic_planned_payments, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f)) {
             Text(
                 text = if (oneTime) stringResource(R.string.planned_for) else stringResource(R.string.planned_start_at),
-                style = UI.typo.b2.style(
-                    fontWeight = FontWeight.ExtraBold,
-                    color = UI.colors.pureInverse
-                )
+                style = JvyTypography.Label,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-
+            Text(startDate.toLocalDate().formatDateOnly(), style = JvyTypography.Body)
             if (!oneTime && intervalType != null && intervalN != null) {
                 Spacer(Modifier.height(4.dp))
-
-                val intervalTypeLabel = intervalType.forDisplay(intervalN).uppercaseLocal()
                 Text(
-                    text = stringResource(R.string.repeats_every, intervalN, intervalTypeLabel),
-                    style = UI.typo.c.style(
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Orange
-                    )
+                    text = stringResource(R.string.repeats_every, intervalN, intervalType.forDisplay(intervalN)),
+                    style = JvyTypography.Supporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-
-        Spacer(Modifier.weight(1f))
-
-        Text(
-            text = startDate.toLocalDate().formatDateOnly(),
-            style = UI.typo.nB2.style(
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
-        Spacer(Modifier.width(24.dp))
     }
 }
 

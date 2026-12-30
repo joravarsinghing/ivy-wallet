@@ -1,5 +1,6 @@
 <resources>
     <string name="drive_backup_title">Google Drive backup</string>
+    <string name="drive_backup_and_restore_help">Save a dated ZIP to My Drive and restore your latest backup.</string>
     <string name="drive_backup_manual">Save a dated ZIP to My Drive whenever you back up.</string>
     <string name="drive_backup_upload">Back up to Drive</string>
     <string name="drive_backup_none">No verified Drive backup on this device.</string>

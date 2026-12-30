@@ -34,12 +34,12 @@
     <string name="financial_health_guide">Financial guide</string>
     <string name="financial_health_scenario">Scenario Lab</string>
     <string name="financial_health_hidden">Balances and planning figures are hidden. Show balances to view your financial health.</string>
-    <string name="financial_health_loading">Checking your wallet records…</string>
+    <string name="financial_health_loading">Checking your wallet recordsâ€¦</string>
     <string name="financial_health_error">Financial health is unavailable. Try loading your wallet records again.</string>
     <string name="financial_health_retry">Try again</string>
     <string name="financial_health_overview_intro">Check for cash shortages and see what to review next.</string>
     <string name="financial_health_picture">Your financial picture</string>
-    <string name="financial_health_summary_as_of">Based on your wallet on %1$s · %2$s</string>
+    <string name="financial_health_summary_as_of">Based on your wallet on %1$s Â· %2$s</string>
     <string name="financial_health_index_label">Jvy Health Index</string>
     <string name="financial_health_index_withheld">Not available yet</string>
     <string name="financial_health_empty_metrics">Add posted income and categorized spending to see your cash-flow picture.</string>
@@ -59,7 +59,7 @@
     <string name="financial_health_confidence_high">strong coverage</string>
     <string name="financial_health_confidence_medium">partial coverage</string>
     <string name="financial_health_confidence_low">limited coverage</string>
-    <string name="financial_health_confidence_value">%1$d%% · %2$s</string>
+    <string name="financial_health_confidence_value">%1$d%% Â· %2$s</string>
     <string name="financial_health_confidence_more">Plus %1$d more items to review.</string>
     <string name="financial_health_forecast_unavailable">Some forecast inputs are unavailable. Review your scheduled payments and wallet balances.</string>
     <string name="financial_health_confidence">How complete is this picture?</string>
@@ -87,14 +87,14 @@
     <string name="financial_health_debt_increasing">The balance increases in at least one month because a payment does not cover the interest charged.</string>
     <string name="financial_health_debt_chart">Highest-rate-first payment breakdown</string>
     <string name="financial_health_debt_legend">Solid line: principal paid. Dashed line: interest paid.</string>
-    <string name="financial_health_debt_first_principal">First payment · principal</string>
-    <string name="financial_health_debt_first_interest">First payment · interest</string>
+    <string name="financial_health_debt_first_principal">First payment Â· principal</string>
+    <string name="financial_health_debt_first_interest">First payment Â· interest</string>
     <string name="financial_health_essential">Monthly essential outgoings</string>
     <string name="financial_health_reserves">Emergency money actually set aside</string>
     <string name="financial_health_monthly_contribution">Planned monthly contribution</string>
     <string name="financial_health_coverage_target">Target coverage in months</string>
     <string name="financial_health_emergency_input_hint">Enter positive essential outgoings, actual reserves, a contribution and a target from 1 to 24 months.</string>
-    <string name="financial_health_first_milestone">First milestone · one month</string>
+    <string name="financial_health_first_milestone">First milestone Â· one month</string>
     <string name="financial_health_target_amount">Target amount</string>
     <string name="financial_health_amount_left">Still needed</string>
     <string name="financial_health_target_date">Estimated target date</string>
@@ -108,19 +108,19 @@
     <string name="financial_health_inflation">Annual inflation (%)</string>
     <string name="financial_health_drag">Annual impact of fees and taxes (%)</string>
     <string name="financial_health_optional_goal">Investment target (optional)</string>
-    <string name="financial_health_investment_input_hint" formatted="false">Enter a duration from 1 to 1,200 months and rates no higher than 100%. The return after fees must stay above −100%.</string>
+    <string name="financial_health_investment_input_hint" formatted="false">Enter a duration from 1 to 1,200 months and rates no higher than 100%. The return after fees must stay above âˆ’100%.</string>
     <string name="financial_health_projected_value">Projected value</string>
-    <string name="financial_health_real_value">Projected value in today’s money</string>
+    <string name="financial_health_real_value">Projected value in todayâ€™s money</string>
     <string name="financial_health_growth">Illustrative growth or loss</string>
     <string name="financial_health_required_contribution">Monthly contribution needed</string>
     <string name="financial_health_returns_assumptions">These illustrations assume end-of-month contributions and constant rates. Returns can be lower, and you may lose money.</string>
     <string name="financial_health_annual_spending">Annual retirement spending</string>
     <string name="financial_health_annual_income">Reliable annual retirement income</string>
     <string name="financial_health_withdrawal">Annual withdrawal rate (%)</string>
-    <string name="financial_health_fi_assumptions">Enter annual spending and review the withdrawal rate. This target is in today’s money. Investment performance and how long your savings need to last can change the result.</string>
-    <string name="financial_health_independence_input_hint" formatted="false">Enter positive annual spending, non-negative income, assets and contributions, a withdrawal rate up to 100%, and rates no higher than 100%. Returns and inflation must stay above −100%.</string>
+    <string name="financial_health_fi_assumptions">Enter annual spending and review the withdrawal rate. This target is in todayâ€™s money. Investment performance and how long your savings need to last can change the result.</string>
+    <string name="financial_health_independence_input_hint" formatted="false">Enter positive annual spending, non-negative income, assets and contributions, a withdrawal rate up to 100%, and rates no higher than 100%. Returns and inflation must stay above âˆ’100%.</string>
     <string name="financial_health_scenario_intro">Test changes in %1$s without editing the wallet. Start from your recorded position, choose a what-if, and enter only the missing assumptions.</string>
-    <string name="financial_health_preset_heading">What if…</string>
+    <string name="financial_health_preset_heading">What ifâ€¦</string>
     <string name="financial_health_preset_custom">Custom change</string>
     <string name="financial_health_preset_income_stops">Income stops</string>
     <string name="financial_health_preset_income_drops">Income drops</string>
@@ -159,14 +159,14 @@
     <string name="financial_health_horizon">Projection days (e.g. 30, 90, 365)</string>
     <string name="financial_health_simulate">Compare scenarios</string>
     <string name="financial_health_reset">Reset assumptions</string>
-    <string name="financial_health_scenario_input_hint">Enter the three starting values, use 1 to 3,660 projection days, and keep reductions and market losses within 0–100%.</string>
+    <string name="financial_health_scenario_input_hint">Enter the three starting values, use 1 to 3,660 projection days, and keep reductions and market losses within 0â€“100%.</string>
     <string name="financial_health_baseline">Baseline</string>
     <string name="financial_health_alternative">What-if scenario</string>
     <string name="financial_health_reserve_comparison">Cash reserve comparison</string>
     <string name="financial_health_scenario_legend">Solid line: baseline. Dashed line: what-if scenario.</string>
     <string name="financial_health_plot_start">Start</string>
     <string name="financial_health_plot_day">Day %1$d</string>
-    <string name="financial_health_choose_day">Review exact values · Day %1$d</string>
+    <string name="financial_health_choose_day">Review exact values Â· Day %1$d</string>
     <string name="financial_health_monthly_surplus">First cycle: surplus or deficit</string>
     <string name="financial_health_goal_impact">Change in goal funding</string>
     <string name="financial_health_debt_change">Change in debt</string>
@@ -231,4 +231,18 @@
     <string name="financial_health_wellbeing_latest">Latest check-in: %1$s</string>
     <string name="financial_health_wellbeing_invalid">Answer each question from 1 to 5.</string>
     <string name="financial_health_months_value">%1$s months</string>
-</resources>
+    <string name="financial_health_dial_out_of">out of 10</string>
+    <string name="financial_health_dial_good">Good financial health</string>
+    <string name="financial_health_dial_balanced">Balanced financial health</string>
+    <string name="financial_health_dial_attention">Needs attention</string>
+    <string name="financial_health_dial_caption">Automatic baseline from recorded money · not a credit score.</string>
+    <string name="financial_health_dial_emergency">Emergency fund</string>
+    <string name="financial_health_dial_savings_rate">Savings rate</string>
+    <string name="financial_health_dial_debt">Debt management</string>
+    <string name="financial_health_dial_review_repayment">Review repayment</string>
+    <string name="financial_health_dial_cash_flow">Cash flow</string>
+    <string name="financial_health_dial_positive">Positive</string>
+    <string name="financial_health_dial_negative">Negative</string>
+    <string name="financial_health_dial_balance_state">Balanced</string>
+    <string name="financial_health_next_improvement">YOUR NEXT IMPROVEMENT</string>
+    <string name="financial_health_dial_footnote">Uses recorded wallet data and optional planning inputs.</string></resources>

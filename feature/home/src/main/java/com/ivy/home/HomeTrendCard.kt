@@ -116,7 +116,7 @@ fun HomeTrendCard(
             },
             action = {
                 IconButton(onOpenEditor, Modifier.size(JvySpacing.TouchTarget)) {
-                    Icon(Icons.Outlined.Edit, "Edit balance trend", tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Outlined.Edit, "Edit money trends", tint = MaterialTheme.colorScheme.primary)
                 }
             },
         )

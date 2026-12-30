@@ -13,6 +13,10 @@ class TransactionsPaparazziTest(
     private val theme: PaparazziTheme,
 ) : PaparazziScreenshotTest() {
     @Test
+    fun allWalletActivity() = snapshot(theme) {
+        TransactionsUiTest(isDark = theme == PaparazziTheme.Dark, allActivity = true)
+    }
+    @Test
     fun `snapshot Transactions Screen`() {
         snapshot(theme) {
             TransactionsUiTest(theme == PaparazziTheme.Dark)

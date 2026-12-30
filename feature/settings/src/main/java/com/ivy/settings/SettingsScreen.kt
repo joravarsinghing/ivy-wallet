@@ -6,8 +6,8 @@ import com.ivy.ui.R as HelpStrings
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -23,6 +23,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,21 +41,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ivy.base.legacy.Theme
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
+import com.ivy.design.system.JvySwitch
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvyTypography
 import com.ivy.design.l1_buildingBlocks.IconScale
 import com.ivy.design.l1_buildingBlocks.IvyIconScaled
-import com.ivy.design.utils.thenIf
 import com.ivy.legacy.Constants
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.rootScreen
-import com.ivy.legacy.utils.drawColoredShadow
 import com.ivy.navigation.ExchangeRatesScreen
 import com.ivy.navigation.FeaturesScreen
 import com.ivy.navigation.WalletDataScreen
@@ -60,11 +65,6 @@ import com.ivy.navigation.navigation
 import com.ivy.navigation.screenScopedViewModel
 import com.ivy.ui.R
 import com.ivy.wallet.domain.data.IvyCurrency
-import com.ivy.wallet.ui.theme.Gradient
-import com.ivy.wallet.ui.theme.Gray
-import com.ivy.wallet.ui.theme.Red
-import com.ivy.wallet.ui.theme.White
-import com.ivy.wallet.ui.theme.components.IvySwitch
 import com.ivy.wallet.ui.theme.components.IvyToolbar
 import com.ivy.wallet.ui.theme.modal.ChooseStartDateOfMonthModal
 import com.ivy.wallet.ui.theme.modal.CurrencyModal
@@ -90,6 +90,7 @@ fun BoxWithConstraintsScope.SettingsScreen() {
     }
 
     UI(
+        rootActivity = rootScreen,
         currencyCode = uiState.currencyCode,
         theme = uiState.currentTheme,
         onSetAccent = viewModel::setAccentColor,
@@ -145,6 +146,7 @@ fun BoxWithConstraintsScope.SettingsScreen() {
 @Composable
 @Suppress("LongMethod")
 private fun BoxWithConstraintsScope.UI(
+    rootActivity: com.ivy.domain.RootScreen,
     currencyCode: String,
     theme: Theme,
     onSwitchTheme: () -> Unit,
@@ -169,6 +171,7 @@ private fun BoxWithConstraintsScope.UI(
     onDeleteCloudUserData: () -> Unit = {},
     onSwitchLanguage: () -> Unit = {},
     onSetAccent: (String?) -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
 ) {
     var currencyModalVisible by remember { mutableStateOf(false) }
     var nameModalVisible by remember { mutableStateOf(false) }
@@ -177,9 +180,10 @@ private fun BoxWithConstraintsScope.UI(
     var deleteAllDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalFinalVisible by remember { mutableStateOf(false) }
     val nav = navigation()
-    val rootActivity = rootScreen()
+    val showSummarySideBySide = maxWidth >= 320.dp && LocalDensity.current.fontScale <= 1.3f
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
@@ -190,16 +194,13 @@ private fun BoxWithConstraintsScope.UI(
             com.ivy.design.system.JvyScreenHeader(stringResource(R.string.settings),
                 onBack = { nav.onBackPressed() },
             ) {
-                val rootScreen = rootScreen()
                 Text(
                     modifier = Modifier.clickable {
                         nav.navigateTo(ReleasesScreen)
                     },
-                    text = "${rootScreen.buildVersionName} (${rootScreen.buildVersionCode})",
-                    style = UI.typo.nC.style(
-                        color = UI.colors.gray,
-                        fontWeight = FontWeight.Bold
-                    )
+                    text = "${rootActivity.buildVersionName} (${rootActivity.buildVersionCode})",
+                    style = JvyTypography.Label,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
             }
@@ -207,23 +208,32 @@ private fun BoxWithConstraintsScope.UI(
         }
 
         item {
-            Spacer(Modifier.height(JvySpacing.Group))
-
-            CurrencyButton(currency = currencyCode) {
-                currencyModalVisible = true
+            val accountName = nameLocalAccount?.takeIf(String::isNotBlank) ?: stringResource(R.string.anonymous)
+            val currencyCard: @Composable (Modifier) -> Unit = { modifier ->
+                SettingsSummaryCard(stringResource(R.string.set_currency), currencyCode, modifier) {
+                    currencyModalVisible = true
+                }
             }
-
-            Spacer(Modifier.height(JvySpacing.Related))
-
-            AccountCard(
-                nameLocalAccount = nameLocalAccount,
-            ) {
-                nameModalVisible = true
+            val profileCard: @Composable (Modifier) -> Unit = { modifier ->
+                SettingsSummaryCard(stringResource(R.string.account_uppercase), accountName, modifier.testTag("settings_profile_card"),
+                    valueModifier = Modifier.testTag("local_account_name")) { nameModalVisible = true }
+            }
+            val padding = Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related)
+            if (showSummarySideBySide) {
+                Row(padding, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                    currencyCard(Modifier.weight(1f))
+                    profileCard(Modifier.weight(1f))
+                }
+            } else {
+                Column(padding, verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)) {
+                    currencyCard(Modifier.fillMaxWidth())
+                    profileCard(Modifier.fillMaxWidth())
+                }
             }
         }
 
         item {
-            Spacer(Modifier.height(JvySpacing.Section))
+            Spacer(Modifier.height(JvySpacing.Related))
             SettingsDefaultButton(
                 icon = R.drawable.ic_jvy_export,
                 text = stringResource(com.ivy.settings.R.string.wallet_data_title),
@@ -369,12 +379,11 @@ private fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(JvySpacing.Group))
 
-            val rootScreen = rootScreen()
             SettingsDefaultButton(
                 icon = R.drawable.ic_custom_star_m,
                 text = stringResource(R.string.jvy_feedback_support),
             ) {
-                rootScreen.openUrlInBrowser("https://github.com/joravarsinghing/ivy-wallet/issues")
+                rootActivity.openUrlInBrowser("https://github.com/joravarsinghing/ivy-wallet/issues")
             }
 
             Spacer(Modifier.height(JvySpacing.Related))
@@ -383,7 +392,7 @@ private fun BoxWithConstraintsScope.UI(
                 icon = R.drawable.ic_custom_family_m,
                 text = stringResource(R.string.share_ivy_wallet),
             ) {
-                rootScreen.shareIvyWallet()
+                rootActivity.shareIvyWallet()
             }
 
             Spacer(Modifier.height(JvySpacing.Related))
@@ -394,7 +403,7 @@ private fun BoxWithConstraintsScope.UI(
                 text = stringResource(R.string.jvy_wallet_open_source),
                 description = "github.com/joravarsinghing"
             ) {
-                rootScreen.openUrlInBrowser(url = Constants.URL_JVY_WALLET_REPO)
+                rootActivity.openUrlInBrowser(url = Constants.URL_JVY_WALLET_REPO)
             }
         }
 
@@ -427,7 +436,6 @@ private fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(JvySpacing.Related))
 
-            val rootActivity = rootScreen()
             RequestFeature {
                 rootActivity.openUrlInBrowser(Constants.URL_GITHUB_NEW_ISSUE)
             }
@@ -444,7 +452,7 @@ private fun BoxWithConstraintsScope.UI(
         item {
             SettingsSectionDivider(
                 text = stringResource(R.string.danger_zone),
-                color = Red
+                color = MaterialTheme.colorScheme.error
             )
 
             Spacer(Modifier.height(JvySpacing.Group))
@@ -452,7 +460,8 @@ private fun BoxWithConstraintsScope.UI(
             SettingsPrimaryButton(
                 icon = R.drawable.ic_delete,
                 text = stringResource(R.string.delete_all_user_data),
-                backgroundGradient = Gradient.solid(Red)
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                textColor = MaterialTheme.colorScheme.onErrorContainer,
             ) {
                 deleteAllDataModalVisible = true
             }
@@ -545,7 +554,7 @@ private fun StartDateOfMonth(
 
         IvyIconScaled(
             icon = R.drawable.ic_custom_calendar_m,
-            tint = UI.colors.pureInverse,
+            tint = MaterialTheme.colorScheme.onSurface,
             iconScale = IconScale.M,
             padding = 2.dp
         )
@@ -555,20 +564,14 @@ private fun StartDateOfMonth(
         Text(
             modifier = Modifier.padding(vertical = JvySpacing.Group),
             text = stringResource(R.string.start_date_of_month),
-            style = UI.typo.b2.style(
-                color = UI.colors.pureInverse,
-                fontWeight = FontWeight.Bold
-            )
+            style = JvyTypography.StrongRow,
         )
 
         Spacer(Modifier.weight(1f))
 
         Text(
             text = startDateOfMonth.toString(),
-            style = UI.typo.nB2.style(
-                fontWeight = FontWeight.ExtraBold,
-                color = UI.colors.pureInverse
-            )
+            style = JvyTypography.AmountSmall,
         )
 
         Spacer(Modifier.width(32.dp))
@@ -586,7 +589,7 @@ private fun CustomFeatures(
 
         IvyIconScaled(
             icon = R.drawable.ic_custom_programming_m,
-            tint = UI.colors.pureInverse,
+            tint = MaterialTheme.colorScheme.onSurface,
             iconScale = IconScale.M,
             padding = 0.dp
         )
@@ -596,10 +599,7 @@ private fun CustomFeatures(
         Text(
             modifier = Modifier.padding(vertical = JvySpacing.Group),
             text = stringResource(R.string.advanced_features),
-            style = UI.typo.b2.style(
-                color = UI.colors.pureInverse,
-                fontWeight = FontWeight.Bold
-            )
+            style = JvyTypography.StrongRow,
         )
     }
 }
@@ -664,8 +664,6 @@ private fun AppThemeButton(
     SettingsPrimaryButton(
         icon = icon,
         text = label,
-        backgroundGradient = Gradient.solid(UI.colors.medium),
-        textColor = UI.colors.pureInverse,
         iconPadding = 6.dp,
         description = stringResource(R.string.tap_to_switch_theme),
         onClick = onClick
@@ -681,15 +679,15 @@ private fun AppSwitch(
     description: String = "",
 ) {
     SettingsButtonRow(
-        onClick = {
-            onSetLockApp(!lockApp)
-        }
+        onClick = null,
+        toggleState = lockApp,
+        onToggle = onSetLockApp,
     ) {
         Spacer(Modifier.width(12.dp))
 
         IvyIconScaled(
             icon = icon,
-            tint = UI.colors.pureInverse,
+            tint = MaterialTheme.colorScheme.onSurface,
             iconScale = IconScale.M,
             padding = 0.dp
         )
@@ -699,14 +697,11 @@ private fun AppSwitch(
         Column(
             Modifier
                 .weight(1f)
-                .padding(top = JvySpacing.Group, bottom = JvySpacing.Group, end = JvySpacing.Related)
+                .padding(vertical = JvySpacing.Tight).padding(end = JvySpacing.Related)
         ) {
             Text(
                 text = text,
-                style = UI.typo.b2.style(
-                    color = UI.colors.pureInverse,
-                    fontWeight = FontWeight.Bold
-                )
+                style = JvyTypography.StrongRow,
             )
             if (description.isNotEmpty()) {
                 Text(
@@ -720,86 +715,35 @@ private fun AppSwitch(
 
         // Spacer(Modifier.weight(1f))
 
-        IvySwitch(enabled = lockApp) {
-            onSetLockApp(it)
-        }
+        JvySwitch(
+            checked = lockApp,
+            onCheckedChange = null,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
 
         Spacer(Modifier.width(16.dp))
     }
 }
 
 @Composable
-private fun AccountCard(
-    nameLocalAccount: String?,
-    onCardClick: () -> Unit
+private fun SettingsSummaryCard(
+    label: String,
+    value: String,
+    modifier: Modifier,
+    valueModifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = JvySpacing.Group)
-            .fillMaxWidth()
-            .clip(UI.shapes.r2)
-            .background(UI.colors.medium, UI.shapes.r2)
-            .clickable {
-                onCardClick()
-            }
+        modifier = modifier
+            .clip(JvyShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = JvySpacing.TouchTarget)
+            .padding(JvySpacing.ActionInset),
+        verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight),
     ) {
-        Spacer(Modifier.height(JvySpacing.Group))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("settings_profile_card"),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Spacer(Modifier.width(24.dp))
-
-            Text(
-                text = stringResource(R.string.account_uppercase),
-                style = UI.typo.c.style(
-                    fontWeight = FontWeight.Black,
-                    color = UI.colors.gray
-                )
-            )
-        }
-
-        Spacer(Modifier.height(4.dp))
-
-        AccountCardLocalAccount(
-            name = nameLocalAccount,
-        )
-
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun AccountCardLocalAccount(
-    name: String?
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(20.dp))
-        IvyIconScaled(
-            icon = R.drawable.ic_local_account,
-            iconScale = IconScale.M
-        )
-
-        Spacer(Modifier.width(12.dp))
-
-        Text(
-            modifier = Modifier
-                .weight(1f)
-                .testTag("local_account_name"),
-            text = if (!name.isNullOrBlank()) name else stringResource(R.string.anonymous),
-            style = UI.typo.b2.style(
-                fontWeight = FontWeight.Bold
-            )
-        )
-
-        Spacer(Modifier.width(12.dp))
+        Text(label, style = JvyTypography.Label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, valueModifier, style = JvyTypography.StrongRow)
     }
 }
 
@@ -812,16 +756,14 @@ private fun TCAndPrivacyPolicy() {
 private fun SettingsPrimaryButton(
     @DrawableRes icon: Int,
     text: String,
-    hasShadow: Boolean = false,
-    backgroundGradient: Gradient = Gradient.solid(UI.colors.medium),
-    textColor: Color = White,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
     iconPadding: Dp = 0.dp,
     description: String? = null,
     onClick: () -> Unit
 ) {
     SettingsButtonRow(
-        hasShadow = hasShadow,
-        backgroundGradient = backgroundGradient,
+        containerColor = containerColor,
         onClick = onClick
     ) {
         Spacer(Modifier.width(12.dp))
@@ -838,14 +780,12 @@ private fun SettingsPrimaryButton(
         Column(
             Modifier
                 .weight(1f)
-                .padding(top = JvySpacing.Group, bottom = JvySpacing.Group, end = JvySpacing.Related)
+                .padding(vertical = JvySpacing.Tight).padding(end = JvySpacing.Related)
         ) {
             Text(
                 text = text,
-                style = UI.typo.b2.style(
-                    color = textColor,
-                    fontWeight = FontWeight.Bold,
-                )
+                style = JvyTypography.StrongRow,
+                color = textColor,
             )
             if (!description.isNullOrEmpty()) {
                 Text(
@@ -862,24 +802,25 @@ private fun SettingsPrimaryButton(
 @Composable
 private fun SettingsButtonRow(
     onClick: (() -> Unit)?,
-    hasShadow: Boolean = false,
-    backgroundGradient: Gradient = Gradient.solid(UI.colors.medium),
+    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    toggleState: Boolean? = null,
+    onToggle: ((Boolean) -> Unit)? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     Row(
         modifier = Modifier
-            .padding(horizontal = JvySpacing.Group)
-            .thenIf(hasShadow) {
-                drawColoredShadow(color = backgroundGradient.startColor)
-            }
+            .padding(horizontal = JvySpacing.PageGutter)
             .fillMaxWidth()
-            .clip(UI.shapes.r4)
-            .background(backgroundGradient.asHorizontalBrush(), UI.shapes.r4)
-            .thenIf(onClick != null) {
-                clickable {
-                    onClick?.invoke()
-                }
-            },
+            .clip(JvyShapes.Control)
+            .background(containerColor)
+            .then(
+                if (toggleState != null && onToggle != null) {
+                    Modifier.toggleable(value = toggleState, role = Role.Switch, onValueChange = onToggle)
+                } else if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else Modifier
+            )
+            .heightIn(min = JvySpacing.TouchTarget),
         verticalAlignment = Alignment.CenterVertically
     ) {
         content()
@@ -894,8 +835,8 @@ private fun AccountCardButton(
 ) {
     Row(
         modifier = Modifier
-            .clip(UI.shapes.rFull)
-            .background(UI.colors.pure, UI.shapes.rFull)
+            .clip(JvyShapes.Control)
+            .background(MaterialTheme.colorScheme.surface)
             .clickable {
                 onClick()
             },
@@ -914,10 +855,7 @@ private fun AccountCardButton(
             modifier = Modifier
                 .padding(vertical = JvySpacing.Related),
             text = text,
-            style = UI.typo.b2.style(
-                fontWeight = FontWeight.Bold,
-                color = UI.colors.pureInverse
-            )
+            style = JvyTypography.StrongRow,
         )
 
         Spacer(Modifier.width(24.dp))
@@ -933,8 +871,8 @@ private fun CurrencyButton(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = JvySpacing.Group)
-            .clip(UI.shapes.r4)
-            .border(2.dp, UI.colors.medium, UI.shapes.r4)
+            .clip(JvyShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable {
                 onClick()
             },
@@ -953,20 +891,14 @@ private fun CurrencyButton(
         Text(
             modifier = Modifier.padding(vertical = JvySpacing.Group),
             text = stringResource(R.string.set_currency),
-            style = UI.typo.b2.style(
-                color = UI.colors.pureInverse,
-                fontWeight = FontWeight.Bold
-            )
+            style = JvyTypography.StrongRow,
         )
 
         Spacer(Modifier.weight(1f))
 
         Text(
             text = currency,
-            style = UI.typo.b1.style(
-                color = UI.colors.pureInverse,
-                fontWeight = FontWeight.ExtraBold
-            )
+            style = JvyTypography.SectionTitle,
         )
 
         Spacer(Modifier.height(4.dp))
@@ -983,18 +915,16 @@ private fun CurrencyButton(
 @Composable
 private fun SettingsSectionDivider(
     text: String,
-    color: Color = Gray
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     Column {
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(JvySpacing.Group))
 
         Text(
-            modifier = Modifier.padding(start = 32.dp),
+            modifier = Modifier.padding(start = JvySpacing.PageGutter),
             text = text,
-            style = UI.typo.b2.style(
-                color = color,
-                fontWeight = FontWeight.Bold
-            )
+            style = JvyTypography.SectionTitle,
+            color = color,
         )
     }
 }
@@ -1010,8 +940,6 @@ private fun SettingsDefaultButton(
     SettingsPrimaryButton(
         icon = icon,
         text = text,
-        backgroundGradient = Gradient.solid(UI.colors.medium),
-        textColor = UI.colors.pureInverse,
         iconPadding = iconPadding,
         description = description
     ) {
@@ -1022,27 +950,41 @@ private fun SettingsDefaultButton(
 @ExperimentalFoundationApi
 @Preview
 @Composable
-private fun Preview(theme: Theme = Theme.LIGHT) {
+private fun Preview(theme: Theme = Theme.LIGHT, initialSection: Int = 0) {
     IvyWalletPreview(theme) {
         UI(
+            rootActivity = SettingsPreviewRoot,
             nameLocalAccount = null,
             theme = Theme.AUTO,
             onSwitchTheme = {},
             lockApp = false,
             currencyCode = "BGN",
             onSetCurrency = {},
-            languageOptionVisible = true
+            languageOptionVisible = true,
+            listState = rememberLazyListState(initialFirstVisibleItemIndex = initialSection),
         )
     }
+}
+
+private object SettingsPreviewRoot : com.ivy.domain.RootScreen {
+    override val isDebug = false
+    override val buildVersionName = "0.9.8"
+    override val buildVersionCode = 98
+    override fun reviewIvyWallet(dismissReviewCard: Boolean) = Unit
+    override fun shareIvyWallet() = Unit
+    override fun openUrlInBrowser(url: String) = Unit
+    override fun openGooglePlayAppPage(appId: String) = Unit
+    override fun <T> pinWidget(widget: Class<T>) = Unit
 }
 
 /** For screenshot testing */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SettingsUiTest(isDark: Boolean) {
+fun SettingsUiTest(isDark: Boolean, showSupport: Boolean = false) {
     val theme = when (isDark) {
         true -> Theme.DARK
         false -> Theme.LIGHT
     }
-    Preview(theme)
+    // The support section follows the sticky header, wallet, backup, and app settings.
+    Preview(theme, initialSection = if (showSupport) 4 else 0)
 }

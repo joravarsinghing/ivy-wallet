@@ -2,6 +2,8 @@ package com.ivy.search
 
 import com.ivy.base.model.TransactionType
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import com.ivy.design.system.JvyFloatingAddClearance
@@ -75,6 +77,7 @@ fun TransactionBrowser(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SearchUi(
     uiState: SearchState,
@@ -84,7 +87,7 @@ internal fun SearchUi(
     val nav = navigation()
     Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         Column(Modifier.fillMaxSize()) {
-            JvyScreenHeader("Transactions", { nav.back() }, horizontalPadding = com.ivy.design.system.JvySpacing.Group, actions = {
+            JvyScreenHeader(if (focusSearch) "Search" else "Transactions", { nav.back() }, horizontalPadding = com.ivy.design.system.JvySpacing.Group, actions = {
                 com.ivy.design.system.JvySectionHelp(
                     HelpStrings.string.help_transactions_title,
                     HelpStrings.string.help_transactions_body,
@@ -113,6 +116,36 @@ internal fun SearchUi(
             )
 
             Spacer(Modifier.height(com.ivy.design.system.JvySpacing.Related))
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = com.ivy.design.system.JvySpacing.Group),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.ivy.design.system.JvySpacing.Related),
+            ) {
+                listOf(
+                    null to "All",
+                    TransactionType.INCOME to stringResource(R.string.income),
+                    TransactionType.EXPENSE to stringResource(R.string.expenses),
+                    TransactionType.TRANSFER to stringResource(R.string.transfer),
+                ).forEach { (type, label) ->
+                    androidx.compose.material3.FilterChip(
+                        selected = uiState.filters.type == type,
+                        onClick = {
+                            onEvent(SearchEvent.Filter(uiState.filters.copy(type = type)))
+                        },
+                        label = { androidx.compose.material3.Text(label) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        shape = com.ivy.design.system.JvyShapes.Control,
+                    )
+                }
+            }
+            if (searchQueryTextFieldValue.text.isNotBlank() && uiState.resultsMatchQuery && !uiState.loading) {
+                val count = uiState.transactions.count { it is com.ivy.base.legacy.Transaction }
+                androidx.compose.material3.Text(
+                    "$count matches for “${searchQueryTextFieldValue.text}”",
+                    Modifier.padding(horizontal = com.ivy.design.system.JvySpacing.Group, vertical = com.ivy.design.system.JvySpacing.Tight),
+                    style = com.ivy.design.system.JvyTypography.Supporting,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             var filtersOpen by rememberSaveable { mutableStateOf(false) }
             var summaryOpen by rememberSaveable { mutableStateOf(false) }
             androidx.compose.foundation.layout.Row(
@@ -198,7 +231,7 @@ internal fun SearchUi(
 
             }
         }
-        JvyFloatingAddMenu("Transaction", "Add transaction", listOf(
+        if (!focusSearch) JvyFloatingAddMenu("Transaction", "Add transaction", listOf(
             stringResource(R.string.expense) to { nav.navigateTo(com.ivy.navigation.EditTransactionScreen(null, TransactionType.EXPENSE)) },
             stringResource(R.string.income) to { nav.navigateTo(com.ivy.navigation.EditTransactionScreen(null, TransactionType.INCOME)) },
             stringResource(R.string.transfer) to { nav.navigateTo(com.ivy.navigation.EditTransactionScreen(null, TransactionType.TRANSFER)) },
@@ -242,9 +275,42 @@ private fun Preview(isDark: Boolean = false) {
 /** For screenshot testing */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SearchUiTest(isDark: Boolean) {
+fun SearchUiTest(isDark: Boolean, focusSearch: Boolean = false, populated: Boolean = false) {
     val theme = if (isDark) Theme.DARK else Theme.LIGHT
-    IvyComponentPreview(theme = theme) {
-        Preview(isDark)
+    com.ivy.legacy.IvyWalletPreview(theme) {
+        if (!populated) {
+            SearchUi(
+                uiState = SearchState(
+                    searchQuery = "",
+                    transactions = persistentListOf(),
+                    baseCurrency = "",
+                    accounts = persistentListOf(),
+                    categories = persistentListOf(),
+                    shouldShowAccountSpecificColorInTransactions = false
+                ),
+                focusSearch = focusSearch,
+                onEvent = {},
+            )
+        } else {
+            val bank = com.ivy.legacy.datamodel.Account("Checking", 0xff168059.toInt(), currency = "AED")
+            fun tx(title: String, amount: String) = com.ivy.base.legacy.Transaction(
+                bank.id, TransactionType.EXPENSE, java.math.BigDecimal(amount), title = title,
+                dateTime = java.time.Instant.parse("2026-12-26T12:00:00Z"),
+            )
+            SearchUi(
+                uiState = SearchState(
+                    searchQuery = "coffee",
+                    transactions = persistentListOf(
+                        com.ivy.wallet.domain.data.TransactionHistoryDateDivider(java.time.LocalDate.parse("2026-12-26"), 0.0, 96.5),
+                        tx("Coffee Shop", "18.50"), tx("Coffee beans", "42.00"), tx("Café with Sara", "36.00"),
+                    ),
+                    baseCurrency = "AED", accounts = persistentListOf(bank),
+                    categories = persistentListOf(),
+                    shouldShowAccountSpecificColorInTransactions = false,
+                ),
+                focusSearch = true,
+                onEvent = {},
+            )
+        }
     }
 }

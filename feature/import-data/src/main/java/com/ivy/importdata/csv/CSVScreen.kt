@@ -1,7 +1,20 @@
 package com.ivy.importdata.csv
 
+import androidx.compose.material3.MaterialTheme
+import com.ivy.design.system.JvyTypography
+
 import com.ivy.design.system.JvySpacing
 import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import com.ivy.design.system.JvyShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -30,23 +43,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.colorAs
-import com.ivy.design.l0_system.style
 import com.ivy.design.utils.thenIf
 import com.ivy.importdata.csvimport.flow.ImportProcessing
 import com.ivy.importdata.csvimport.flow.ImportResultUI
 import com.ivy.navigation.CSVScreen
 import com.ivy.onboarding.viewmodel.OnboardingViewModel
 import com.ivy.ui.R
+import com.ivy.importdata.R as ImportDataR
 import kotlin.math.abs
 
 @Composable
@@ -58,11 +69,15 @@ fun CSVScreen(
     val onboardingViewModel: OnboardingViewModel = viewModel()
 
     when (val ui = state.uiState) {
-        UIState.Idle -> ImportUI(
-            state = state,
-            launchedFromOnboarding = screen.launchedFromOnboarding,
-            onEvent = viewModel::onEvent
-        )
+        UIState.Idle -> {
+            val nav = com.ivy.navigation.navigation()
+            ImportUI(
+                state = state,
+                launchedFromOnboarding = screen.launchedFromOnboarding,
+                onEvent = viewModel::onEvent,
+                onBack = { nav.onBackPressed() },
+            )
+        }
 
         is UIState.Processing -> ImportProcessing(progressPercent = ui.percent)
         is UIState.Result -> ImportResultUI(
@@ -83,53 +98,52 @@ fun CSVScreen(
 }
 
 @Composable
-private fun ImportUI(
+internal fun ImportUI(
     state: CSVState,
     launchedFromOnboarding: Boolean,
     onEvent: (CSVEvent) -> Unit,
+    onBack: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .systemBarsPadding(),
         contentPadding = PaddingValues(
-            horizontal = 8.dp,
-            vertical = 0.dp,
+            horizontal = JvySpacing.PageGutter,
+            vertical = JvySpacing.Related,
         )
     ) {
         item(key = "navigation_header") {
-            val nav = com.ivy.navigation.navigation()
-            com.ivy.design.system.JvyScreenHeader(stringResource(R.string.manual_csv_import), { nav.onBackPressed() }, horizontalPadding = 16.dp)
+            com.ivy.design.system.JvyScreenHeader(
+                stringResource(R.string.jvy_import_csv_title), onBack,
+                titleStyle = JvyTypography.SectionTitle.copy(
+                    fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold,
+                ),
+            )
+        }
+        item(key = "intro") {
+            Text(
+                stringResource(R.string.jvy_import_csv_intro),
+                Modifier.padding(vertical = JvySpacing.Related),
+                style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         item(key = "import_btn") {
-            Spacer8()
-            Spacer8()
             ImportButton(
+                rowCount = state.csv?.size?.minus(1)?.takeIf { it >= 0 },
                 onFilePick = {
                     onEvent(CSVEvent.FilePicked(it))
                 }
             )
-            if (!launchedFromOnboarding) {
-                Spacer8()
+            if (launchedFromOnboarding) {
                 Text(
-                    text = stringResource(R.string.warning_import_csv_file).trimIndent(),
-                    style = UI.typo.c.colorAs(UI.colors.red),
-                    fontWeight = FontWeight.Bold,
-                )
-            } else {
-                Spacer8()
-                Spacer8()
-                Text(
-                    modifier = Modifier.padding(horizontal = JvySpacing.Related),
+                    modifier = Modifier.padding(top = JvySpacing.Related),
                     text = stringResource(R.string.import_a_csv_file_to_continue),
-                    style = UI.typo.b2,
+                    style = JvyTypography.Body,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-        }
-        if (state.csv != null) {
-            spacer8()
-            csvTable(state.csv)
         }
         if (state.columns != null && state.important != null) {
             importantFields(state.columns, importantFields = state.important, onEvent = onEvent)
@@ -140,33 +154,72 @@ private fun ImportUI(
         if (state.columns != null && state.optional != null) {
             optionalFields(state.columns, state.optional, onEvent = onEvent)
         }
+        if (!launchedFromOnboarding) {
+            item(key = "review-warning") {
+                val warnings = com.ivy.design.system.LocalJvyWarningPalette.current
+                Row(
+                    Modifier.fillMaxWidth().padding(top = JvySpacing.Group)
+                        .clip(JvyShapes.Card).background(warnings.warningContainer)
+                        .padding(JvySpacing.ActionInset),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("!", style = JvyTypography.SectionTitle, color = warnings.onWarningContainer)
+                    Spacer(Modifier.width(JvySpacing.Related))
+                    Text(
+                        stringResource(R.string.jvy_import_csv_review_warning),
+                        style = JvyTypography.Supporting,
+                        color = warnings.onWarningContainer,
+                    )
+                }
+            }
+        }
         continueButton(state.continueEnabled, onEvent)
     }
 }
 
 @Composable
 private fun ImportButton(
+    rowCount: Int?,
     onFilePick: (Uri) -> Unit,
 ) {
     val ivyContext = com.ivy.legacy.ivyWalletCtx()
-    Button(
-        shape = com.ivy.design.system.JvyShapes.Control,
+    val colors = MaterialTheme.colorScheme
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = JvySpacing.TouchTarget),
-        onClick = {
-            ivyContext.openFile {
-                onFilePick(it)
+            .clip(JvyShapes.Card)
+            .background(colors.surface)
+            .border(1.dp, colors.outlineVariant, JvyShapes.Card)
+            .clickable {
+                ivyContext.openFile {
+                    onFilePick(it)
+                }
             }
-        }
+            .heightIn(min = 64.dp)
+            .padding(JvySpacing.ActionInset),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(JvySpacing.ActionInset),
     ) {
-        Text(
-            text = stringResource(R.string.import_csv_file),
-            style = UI.typo.b2.style(
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            ),
+        Icon(
+            Icons.Outlined.UploadFile,
+            contentDescription = null,
+            tint = colors.primary,
+            modifier = Modifier.size(28.dp),
         )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
+            Text(
+                if (rowCount != null) stringResource(R.string.jvy_import_csv_file) else stringResource(R.string.import_csv_file),
+                style = JvyTypography.StrongRow,
+            )
+            Text(
+                if (rowCount != null) stringResource(R.string.jvy_import_csv_file_meta, rowCount)
+                else stringResource(ImportDataR.string.import_data_csv_hint),
+                style = JvyTypography.Supporting,
+                color = colors.onSurfaceVariant,
+            )
+        }
+        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant)
     }
 }
 
@@ -225,17 +278,17 @@ private fun CSVCell(
     header: Boolean,
     even: Boolean,
 ) {
-    val medium = UI.colors.medium
+    val medium = MaterialTheme.colorScheme.surfaceVariant
     Text(
         modifier = Modifier
             .width(140.dp)
-            .border(1.dp, UI.colors.pureInverse)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
             .thenIf(even) {
                 this.background(medium)
             }
             .padding(all = JvySpacing.Tight),
         text = text.ifEmpty { " " },
-        style = UI.typo.nB1,
+        style = JvyTypography.Body,
         fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
         overflow = TextOverflow.Ellipsis,
         maxLines = 1,
@@ -250,60 +303,81 @@ private fun <M> LazyListScope.mappingRow(
     metadataContent: (@Composable (M) -> Unit)? = null,
 ) {
     item {
+        var expanded by remember(mapping.ivyColumn) { mutableStateOf(false) }
+        val colors = MaterialTheme.colorScheme
+        val borderColor = when {
+            mapping.required && !status.success -> colors.error
+            status.success -> colors.secondary
+            else -> colors.outlineVariant
+        }
         Spacer8()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(
-                    width = 2.dp,
-                    color = when {
-                        mapping.required && !status.success -> UI.colors.red
-                        status.success -> UI.colors.green
-                        else -> UI.colors.medium
-                    },
-                    shape = com.ivy.design.system.JvyShapes.Control,
-                )
-                .padding(vertical = JvySpacing.Related, horizontal = JvySpacing.Related)
+                .clip(JvyShapes.Card)
+                .background(colors.surfaceVariant)
+                .border(1.dp, borderColor, JvyShapes.Card)
         ) {
-            Text(
-                text = mapping.ivyColumn,
-                style = UI.typo.b1.colorAs(UI.colors.primary),
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(text = mapping.helpInfo, style = UI.typo.c.colorAs(UI.colors.gray))
-            Spacer8()
-            Text(text = "Choose a matching CSV column:", style = UI.typo.b2)
-            Spacer(modifier = Modifier.height(4.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically
+                    .clickable { expanded = !expanded }
+                    .padding(JvySpacing.ActionInset),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                columns.values.forEachIndexed { index, column ->
-                    EnabledButton(
-                        text = column,
-                        enabled = column == mapping.name
-                    ) {
-                        onMapTo(index, column)
-                    }
-                    Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
+                    Text(
+                        text = mapping.ivyColumn + if (mapping.required) " *" else "",
+                        style = JvyTypography.Label,
+                        color = colors.onSurfaceVariant,
+                    )
+                    Text(text = mapping.name, style = JvyTypography.Body)
                 }
-            }
-
-            if (metadataContent != null) {
-                Spacer8()
-                metadataContent(mapping.metadata)
-            }
-
-            if (status.sampleValues.isNotEmpty()) {
-                Spacer8()
-                CSVRow(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    row = CSVRow(status.sampleValues),
-                    header = false,
-                    even = true
+                Icon(
+                    if (expanded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
                 )
+            }
+            if (expanded) {
+                Column(Modifier.padding(horizontal = JvySpacing.ActionInset).padding(bottom = JvySpacing.ActionInset)) {
+                    Text(text = mapping.helpInfo, style = JvyTypography.Supporting,
+                        color = colors.onSurfaceVariant)
+                    Spacer8()
+                    Text(text = "Choose a matching CSV column:", style = JvyTypography.Body)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        columns.values.forEachIndexed { index, column ->
+                            EnabledButton(
+                                text = column,
+                                enabled = column == mapping.name
+                            ) {
+                                onMapTo(index, column)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                    }
+
+                    if (metadataContent != null) {
+                        Spacer8()
+                        metadataContent(mapping.metadata)
+                    }
+
+                    if (status.sampleValues.isNotEmpty()) {
+                        Spacer8()
+                        CSVRow(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            row = CSVRow(status.sampleValues),
+                            header = false,
+                            even = true
+                        )
+                    }
+                }
             }
         }
     }
@@ -311,17 +385,8 @@ private fun <M> LazyListScope.mappingRow(
 
 fun LazyListScope.sectionDivider(text: String) {
     item {
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(text = text, style = UI.typo.b1)
-        Text(
-            text = """
-                Match the CSV column with the appropriate Ivy type.
-                If the parsing is successful the border will turn green.
-            """.trimIndent(),
-            style = UI.typo.nB2,
-            color = UI.colors.gray
-        )
-        Spacer8()
+        Spacer(modifier = Modifier.height(JvySpacing.Group))
+        Text(text = text, style = JvyTypography.SectionTitle)
     }
 }
 
@@ -331,7 +396,7 @@ fun LazyListScope.importantFields(
     importantFields: ImportantFields,
     onEvent: (CSVEvent) -> Unit,
 ) {
-    sectionDivider("Important")
+    sectionDivider("Column mapping")
     mappingRow(
         columns = columns,
         mapping = importantFields.amount,
@@ -401,7 +466,7 @@ private fun AmountMetadata(
     multiplier: Int,
     onMetaChange: (Int) -> Unit,
 ) {
-    Text(text = "Multiplier", style = UI.typo.nB2)
+    Text(text = "Multiplier", style = JvyTypography.Body)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Button(shape = com.ivy.design.system.JvyShapes.Control, onClick = {
             onMetaChange(
@@ -421,8 +486,8 @@ private fun AmountMetadata(
                 multiplier > 1 -> "*${abs(multiplier)}"
                 else -> "None"
             },
-            style = UI.typo.nB2,
-            color = UI.colors.primary,
+            style = JvyTypography.AmountSmall,
+            color = MaterialTheme.colorScheme.primary,
         )
         Spacer8(horizontal = true)
         Button(shape = com.ivy.design.system.JvyShapes.Control, onClick = {
@@ -466,7 +531,7 @@ private fun TypeMetadata(
         }
     )
     Spacer8()
-    Text(text = "(optional)", style = UI.typo.c)
+    Text(text = "(optional)", style = JvyTypography.Supporting)
     LabelContainsField(
         label = "Transfer",
         value = metadata.transfer ?: "",
@@ -483,8 +548,8 @@ fun LabelContainsField(
     onValueChange: (String) -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(text = label, color = UI.colors.primary, style = UI.typo.nB1)
-        Text(text = " contains ", style = UI.typo.c)
+        Text(text = label, color = MaterialTheme.colorScheme.primary, style = JvyTypography.StrongRow)
+        Text(text = " contains ", style = JvyTypography.Supporting)
         Spacer8(horizontal = true)
         var textField by remember {
             // move the cursor at the end of the text
@@ -660,11 +725,8 @@ private fun LazyListScope.continueButton(
             }
         ) {
             Text(
-                text = stringResource(R.string.import_csv_continue),
-                style = UI.typo.b2.style(
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                ),
+                text = stringResource(R.string.jvy_review_import),
+                style = JvyTypography.Button,
             )
         }
         Spacer8()

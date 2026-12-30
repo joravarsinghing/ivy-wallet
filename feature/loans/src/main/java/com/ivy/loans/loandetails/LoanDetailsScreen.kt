@@ -1,5 +1,9 @@
 package com.ivy.loans.loandetails
 
+import androidx.compose.material3.MaterialTheme
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvyTypography
+
 import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.imePadding
 import com.ivy.design.system.JvyFloatingAddClearance
@@ -39,7 +43,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -50,8 +53,6 @@ import com.ivy.base.model.TransactionType
 import com.ivy.base.model.processByType
 import com.ivy.data.model.LoanType
 import com.ivy.design.api.LocalTimeFormatter
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.datamodel.Account
 import com.ivy.legacy.datamodel.Loan
@@ -139,25 +140,32 @@ internal fun BoxWithConstraintsScope.LoanDetailsScreenContent(
         }
         return@BoxWithConstraints
     }
-    val itemColor = state.loan?.color?.toComposeColor() ?: Gray
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(itemColor)
-    ) {
+    val nav = navigation()
+    com.ivy.design.system.JvySubsectionScaffold("Loan details", onBack = { nav.back() },
+        titleStyle = JvyTypography.SubpageTitle, actions = {
+        androidx.compose.material3.IconButton(onClick = { onEventHandler(LoanDetailsScreenEvent.OnEditLoanClick) }) {
+            androidx.compose.material3.Icon(com.ivy.design.system.JvyIcons.EditPencil, stringResource(R.string.edit))
+        }
+        androidx.compose.material3.IconButton(onClick = {
+            onEventHandler(DeleteLoanModalEvent.OnDismissDeleteLoan(isDeleteModalVisible = true))
+        }) {
+            androidx.compose.material3.Icon(com.ivy.design.system.JvyIcons.Trash, stringResource(R.string.delete),
+                tint = MaterialTheme.colorScheme.error)
+        }
+    }, footer = {
+        com.ivy.design.system.JvyPrimaryAction(
+            stringResource(R.string.add_record),
+            { onEventHandler(LoanDetailsScreenEvent.OnAddRecord) },
+        )
+    }) {
         val listState = rememberLazyListState()
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(top = JvySpacing.Group)
-                .clip(UI.shapes.r1Top)
-                .background(UI.colors.pure),
+                .background(MaterialTheme.colorScheme.background),
             state = listState,
-            contentPadding = PaddingValues(bottom = JvyFloatingAddClearance),
+            contentPadding = PaddingValues(bottom = JvySpacing.Group),
         ) {
             state.operationError?.let { error ->
                 item {
@@ -175,17 +183,9 @@ internal fun BoxWithConstraintsScope.LoanDetailsScreenContent(
                         loanTotalAmount = state.loanTotalAmount,
                         amountPaid = state.amountPaid,
                         loanAmountPaid = state.loanAmountPaid,
-                        itemColor = itemColor,
                         selectedLoanAccount = state.selectedLoanAccount,
                         onAmountClick = {
                             onEventHandler.invoke(LoanDetailsScreenEvent.OnAmountClick)
-                        },
-                        onDeleteLoan = {
-                            onEventHandler.invoke(
-                                DeleteLoanModalEvent.OnDismissDeleteLoan(
-                                    isDeleteModalVisible = true
-                                )
-                            )
                         },
                         onEditLoan = {
                             onEventHandler.invoke(LoanDetailsScreenEvent.OnEditLoanClick)
@@ -194,19 +194,12 @@ internal fun BoxWithConstraintsScope.LoanDetailsScreenContent(
                 }
             }
 
-            item {
-                // Rounded corners top effect
-                Spacer(
-                    Modifier
-                        .height(32.dp)
-                        .fillMaxWidth()
-                        .background(itemColor) // itemColor is displayed below the clip
-                        .background(UI.colors.pure, UI.shapes.r1Top)
-                )
-            }
-
             if (state.loan != null) {
                 item(key = "loan-detail-charts", contentType = "chart") { com.ivy.loans.loan.LoanDetailsCharts(state) }
+                item {
+                    Text("Payment history", Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
+                        style = JvyTypography.SectionTitle)
+                }
                 loanRecords(
                     loan = state.loan,
                     displayLoanRecords = state.displayLoanRecords,
@@ -235,10 +228,6 @@ internal fun BoxWithConstraintsScope.LoanDetailsScreenContent(
 
         }
     }
-
-    if (state.loan != null) JvyFloatingAdd("Record", stringResource(R.string.add_record),
-        { onEventHandler(LoanDetailsScreenEvent.OnAddRecord) },
-        Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding())
 
     LoanModal(
         modal = state.loanModalData, onCreateLoan = { _, complete ->
@@ -306,34 +295,17 @@ private fun Header(
     baseCurrency: String,
     loanTotalAmount: Double,
     amountPaid: Double,
-    itemColor: Color,
     onAmountClick: () -> Unit,
     onEditLoan: () -> Unit,
-    onDeleteLoan: () -> Unit,
     loanAmountPaid: Double = 0.0,
     selectedLoanAccount: Account? = null,
 ) {
-    val contrastColor = findContrastTextColor(itemColor)
-
-    val darkColor = isDarkColor(itemColor)
-    setStatusBarDarkTextCompat(darkText = !darkColor)
-
-    Column(
-        modifier = Modifier.background(itemColor)
-    ) {
-        Spacer(Modifier.height(20.dp))
-
-        ItemStatisticToolbar(
-            contrastColor = contrastColor,
-            onEdit = onEditLoan,
-            onDelete = onDeleteLoan
-        )
-
-        Spacer(Modifier.height(24.dp))
-
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter)
+        .background(colors.primaryContainer, JvyShapes.Card).padding(vertical = JvySpacing.Group)) {
         LoanItem(
             loan = loan,
-            contrastColor = contrastColor,
+            contrastColor = colors.onPrimaryContainer,
         ) {
             onEditLoan()
         }
@@ -345,24 +317,27 @@ private fun Header(
                 .clickableNoIndication(rememberInteractionSource()) {
                     onAmountClick()
                 },
-            textColor = contrastColor,
+            textColor = colors.onPrimaryContainer,
             currency = baseCurrency,
-            balance = loanTotalAmount,
+            balance = loanTotalAmount - amountPaid,
         )
-
-        Spacer(Modifier.height(20.dp))
-
-        LoanInfoCard(
+        Text(
+            com.ivy.design.system.financialText("Original amount · ${loanTotalAmount.format(baseCurrency)} $baseCurrency"),
+            Modifier.padding(horizontal = JvySpacing.PageGutter),
+            style = JvyTypography.Supporting,
+            color = colors.onPrimaryContainer,
+        )
+    }
+    Spacer(Modifier.height(JvySpacing.Related))
+    LoanInfoCard(
             loan = loan,
             baseCurrency = baseCurrency,
             amountPaid = amountPaid,
             loanAmountPaid = loanAmountPaid,
             loanTotalAmount = loanTotalAmount,
             selectedLoanAccount = selectedLoanAccount,
-        )
-
-        Spacer(Modifier.height(20.dp))
-    }
+    )
+    Spacer(Modifier.height(JvySpacing.Group))
 }
 
 @Composable
@@ -380,40 +355,29 @@ private fun LoanItem(
             },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ItemIconMDefaultIcon(
-            iconName = loan.icon,
-            defaultIcon = R.drawable.ic_custom_loan_m,
-            tint = contrastColor
-        )
-
-        Spacer(Modifier.width(8.dp))
-
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
             Text(
                 modifier = Modifier.testTag("loan_name"),
-                text = loan.name,
-                style = UI.typo.b1.style(
-                    color = contrastColor,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-            Text(
-                text = loan.humanReadableType(),
-                style = UI.typo.c.style(
-                    color = contrastColor
-                )
+                text = "${loan.humanReadableType()} · ${loan.name}",
+                style = JvyTypography.Supporting,
+                color = contrastColor,
             )
             loan.dateTime?.let {
                 Text(
                     text = it.formatNicely(
                         noWeekDay = false
                     ).uppercase(),
-                    style = UI.typo.nC.style(
-                        color = contrastColor
-                    )
+                    style = JvyTypography.Label,
+                    color = contrastColor,
                 )
             }
         }
+        Spacer(Modifier.width(JvySpacing.Related))
+        ItemIconMDefaultIcon(
+            iconName = loan.icon,
+            defaultIcon = R.drawable.ic_custom_loan_m,
+            tint = contrastColor,
+        )
     }
 }
 
@@ -429,13 +393,8 @@ private fun LoanInfoCard(
     selectedLoanAccount: Account? = null,
 
 ) {
-    val backgroundColor = if (isDarkColor(loan.color)) {
-        MediumBlack.copy(alpha = 0.9f)
-    } else {
-        MediumWhite.copy(alpha = 0.9f)
-    }
-
-    val contrastColor = findContrastTextColor(backgroundColor)
+    val backgroundColor = MaterialTheme.colorScheme.surfaceVariant
+    val contrastColor = MaterialTheme.colorScheme.onSurface
     val percentPaid = amountPaid / loanTotalAmount
     val loanPercentPaid = loanAmountPaid / loanTotalAmount
     val leftToPay = loanTotalAmount - amountPaid
@@ -449,7 +408,7 @@ private fun LoanInfoCard(
                 color = backgroundColor,
                 alpha = 0.1f
             )
-            .background(backgroundColor, UI.shapes.r2),
+            .background(backgroundColor, JvyShapes.Card),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -459,10 +418,8 @@ private fun LoanInfoCard(
             Text(
                 modifier = Modifier.padding(top = JvySpacing.Related, start = JvySpacing.PageGutter),
                 text = stringResource(R.string.paid),
-                style = UI.typo.c.style(
-                    color = contrastColor,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                style = JvyTypography.Label,
+                color = contrastColor,
             )
             if (selectedLoanAccount != null) {
                 IvyButton(
@@ -475,10 +432,7 @@ private fun LoanInfoCard(
                         iconName = selectedLoanAccount.icon,
                         defaultIcon = R.drawable.ic_custom_account_s
                     ),
-                    textStyle = UI.typo.c.style(
-                        color = contrastColor,
-                        fontWeight = FontWeight.ExtraBold
-                    ),
+                    textStyle = JvyTypography.Label.copy(color = contrastColor),
                     padding = 8.dp,
                     iconEdgePadding = 10.dp
                 ) {
@@ -501,19 +455,9 @@ private fun LoanInfoCard(
             modifier = Modifier
                 .padding(horizontal = JvySpacing.PageGutter)
                 .testTag("amount_paid"),
-            text = com.ivy.design.system.financialText("${amountPaid.format(baseCurrency)} / ${loanTotalAmount.format(baseCurrency)}"),
-            style = UI.typo.nB1.style(
-                color = contrastColor,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-        Text(
-            modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
-            text = IvyCurrency.fromCode(baseCurrency)?.name ?: "",
-            style = UI.typo.b2.style(
-                color = contrastColor,
-                fontWeight = FontWeight.Normal
-            )
+            text = com.ivy.design.system.financialText("${amountPaid.format(baseCurrency)} $baseCurrency"),
+            style = JvyTypography.AmountSmall,
+            color = MaterialTheme.colorScheme.secondary,
         )
 
         Spacer(Modifier.height(12.dp))
@@ -528,10 +472,8 @@ private fun LoanInfoCard(
             Text(
                 modifier = Modifier.testTag("percent_paid"),
                 text = com.ivy.design.system.financialText("${percentPaid.times(100).format(2)}%"),
-                style = UI.typo.nB1.style(
-                    color = contrastColor,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                style = JvyTypography.Label,
+                color = contrastColor,
             )
 
             Text(
@@ -541,22 +483,22 @@ private fun LoanInfoCard(
                     com.ivy.design.system.financialText(leftToPay.format(baseCurrency)),
                     baseCurrency
                 ),
-                style = UI.typo.nB2.style(
-                    color = contrastColor,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                style = JvyTypography.Label,
+                color = contrastColor,
             )
         }
 
         Spacer(Modifier.height(8.dp))
 
-        ProgressBar(
+        if (!com.ivy.design.system.LocalFinancialVisibility.current.hidden) androidx.compose.material3.LinearProgressIndicator(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(24.dp)
-                .padding(horizontal = JvySpacing.PageGutter),
-            notFilledColor = UI.colors.pure,
-            percent = percentPaid
+                .padding(horizontal = JvySpacing.PageGutter)
+                .height(8.dp)
+                .clip(JvyShapes.Control),
+            progress = percentPaid.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0)?.toFloat() ?: 0f,
+            color = MaterialTheme.colorScheme.secondary,
+            trackColor = MaterialTheme.colorScheme.outlineVariant,
         )
 
         if (loanAmountPaid != 0.0) {
@@ -571,10 +513,8 @@ private fun LoanInfoCard(
             Text(
                 modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
                 text = stringResource(R.string.loan_interest),
-                style = UI.typo.c.style(
-                    color = contrastColor,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                style = JvyTypography.Label,
+                color = contrastColor,
             )
 
             Spacer(Modifier.height(8.dp))
@@ -589,10 +529,8 @@ private fun LoanInfoCard(
                 Text(
                     modifier = Modifier.testTag("loan_interest_percent_paid"),
                     text = com.ivy.design.system.financialText("${loanPercentPaid.times(100).format(2)}%"),
-                    style = UI.typo.nB1.style(
-                        color = contrastColor,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    style = JvyTypography.Amount,
+                    color = contrastColor,
                 )
 
                 Text(
@@ -602,10 +540,8 @@ private fun LoanInfoCard(
                         com.ivy.design.system.financialText(loanAmountPaid.format(baseCurrency)),
                         baseCurrency
                     ),
-                    style = UI.typo.nB2.style(
-                        color = contrastColor,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    style = JvyTypography.AmountSmall,
+                    color = contrastColor,
                 )
             }
 
@@ -616,7 +552,7 @@ private fun LoanInfoCard(
                     .fillMaxWidth()
                     .height(24.dp)
                     .padding(horizontal = JvySpacing.PageGutter),
-                notFilledColor = UI.colors.pure,
+                notFilledColor = MaterialTheme.colorScheme.surface,
                 percent = loanPercentPaid
             )
         }
@@ -662,29 +598,26 @@ private fun LoanRecordItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = JvySpacing.Group)
-            .clip(UI.shapes.r4)
+            .clip(JvyShapes.Card)
             .clickable {
                 onClick()
             }
-            .background(UI.colors.medium, UI.shapes.r4)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .testTag("loan_record_item")
     ) {
         if (account != null || loanRecord.interest) {
             Row(Modifier.padding(JvySpacing.Group)) {
                 if (account != null) {
                     IvyButton(
-                        backgroundGradient = Gradient.solid(UI.colors.pure),
+                        backgroundGradient = Gradient.solid(MaterialTheme.colorScheme.surface),
                         hasGlow = false,
-                        iconTint = UI.colors.pureInverse,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         text = account.name,
                         iconStart = getCustomIconIdS(
                             iconName = account.icon,
                             defaultIcon = R.drawable.ic_custom_account_s
                         ),
-                        textStyle = UI.typo.c.style(
-                            color = UI.colors.pureInverse,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
+                        textStyle = JvyTypography.Label.copy(color = MaterialTheme.colorScheme.onSurface),
                         padding = 8.dp,
                         iconEdgePadding = 10.dp
                     ) {
@@ -712,10 +645,7 @@ private fun LoanRecordItem(
                             iconName = "currency",
                             defaultIcon = R.drawable.ic_currency
                         ),
-                        textStyle = UI.typo.c.style(
-                            color = textIconColor,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
+                        textStyle = JvyTypography.Label.copy(color = textIconColor),
                         padding = 8.dp,
                         iconEdgePadding = 10.dp
                     ) {
@@ -735,20 +665,15 @@ private fun LoanRecordItem(
                     TimeFormatter.Style.DateAndTime(includeWeekDay = true)
                 ).uppercase()
             },
-            style = UI.typo.nC.style(
-                color = Gray,
-                fontWeight = FontWeight.Bold
-            )
+            style = JvyTypography.Label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         if (loanRecord.note.isNotNullOrBlank()) {
             Text(
                 modifier = Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
                 text = loanRecord.note!!,
-                style = UI.typo.b1.style(
-                    fontWeight = FontWeight.ExtraBold,
-                    color = UI.colors.pureInverse
-                )
+                style = JvyTypography.SectionTitle,
             )
         }
 
@@ -781,10 +706,8 @@ private fun LoanRecordItem(
             Text(
                 modifier = Modifier.padding(start = 68.dp),
                 text = com.ivy.design.system.financialText(loanRecord.convertedAmount!!.format(baseCurrency) + " $loanBaseCurrency"),
-                style = UI.typo.nB2.style(
-                    color = Gray,
-                    fontWeight = FontWeight.Normal
-                )
+                style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
@@ -802,23 +725,20 @@ private fun InitialRecordItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = JvySpacing.Group)
-            .clip(UI.shapes.r4)
-            .background(UI.colors.medium, UI.shapes.r4)
+            .clip(JvyShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .testTag("loan_record_item")
     ) {
         IvyButton(
             modifier = Modifier.padding(JvySpacing.Group),
-            backgroundGradient = Gradient.solid(UI.colors.pure),
+            backgroundGradient = Gradient.solid(MaterialTheme.colorScheme.surface),
             text = stringResource(id = R.string.initial_loan_record),
-            iconTint = UI.colors.pureInverse,
+            iconTint = MaterialTheme.colorScheme.onSurface,
             iconStart = getCustomIconIdS(
                 iconName = loan.icon,
                 defaultIcon = R.drawable.ic_custom_loan_s
             ),
-            textStyle = UI.typo.c.style(
-                color = UI.colors.pureInverse,
-                fontWeight = FontWeight.ExtraBold
-            ),
+            textStyle = JvyTypography.Label.copy(color = MaterialTheme.colorScheme.onSurface),
             padding = 8.dp,
         ) {}
 
@@ -832,10 +752,8 @@ private fun InitialRecordItem(
                         TimeFormatter.Style.DateAndTime(includeWeekDay = true)
                     ).uppercase()
                 },
-                style = UI.typo.nC.style(
-                    color = Gray,
-                    fontWeight = FontWeight.Bold
-                )
+                style = JvyTypography.Label,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
@@ -843,10 +761,7 @@ private fun InitialRecordItem(
             Text(
                 modifier = Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
                 text = loan.note!!,
-                style = UI.typo.b1.style(
-                    fontWeight = FontWeight.ExtraBold,
-                    color = UI.colors.pureInverse
-                )
+                style = JvyTypography.SectionTitle,
             )
         }
 
@@ -881,10 +796,8 @@ private fun NoLoanRecordsEmptyState() {
 
         Text(
             text = stringResource(R.string.no_records),
-            style = UI.typo.b1.style(
-                color = Gray,
-                fontWeight = FontWeight.ExtraBold
-            )
+            style = JvyTypography.SectionTitle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Spacer(Modifier.height(8.dp))
@@ -892,11 +805,9 @@ private fun NoLoanRecordsEmptyState() {
         Text(
             modifier = Modifier.padding(horizontal = 32.dp),
             text = stringResource(R.string.no_records_for_the_loan),
-            style = UI.typo.b2.style(
-                color = Gray,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center
-            )
+            style = JvyTypography.Supporting,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
     }
 }

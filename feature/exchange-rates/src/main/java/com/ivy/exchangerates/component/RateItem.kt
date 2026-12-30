@@ -24,7 +24,11 @@ import com.ivy.design.l1_buildingBlocks.SpacerWeight
 import com.ivy.exchangerates.data.RateUi
 import com.ivy.legacy.IvyWalletComponentPreview
 import com.ivy.legacy.utils.format
-import com.ivy.wallet.ui.theme.components.DeleteButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.res.stringResource
+import com.ivy.design.system.JvyIcons
 
 @Composable
 fun RateItem(
@@ -70,7 +74,10 @@ fun RateItem(
 
             if (onDelete != null) {
                 SpacerWeight(weight = 1f)
-                DeleteButton(onClick = onDelete)
+                IconButton(onClick = onDelete) {
+                    Icon(JvyIcons.Trash, stringResource(com.ivy.ui.R.string.delete),
+                        tint = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }

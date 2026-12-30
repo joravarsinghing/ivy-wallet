@@ -1,38 +1,31 @@
 package com.ivy.features
 
-import com.ivy.design.system.JvySpacing
-import com.ivy.design.system.JvyTopAppBar
-
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.ivy.design.system.colors.IvyColors.Gray
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvySwitch
+import com.ivy.design.system.JvyTopAppBar
+import com.ivy.design.system.JvyTypography
 import com.ivy.navigation.navigation
 import com.ivy.navigation.screenScopedViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -41,22 +34,23 @@ import kotlinx.collections.immutable.ImmutableList
 fun FeaturesScreenImpl(
     viewModel: FeaturesViewModel = screenScopedViewModel()
 ) {
+    val nav = navigation()
     FeaturesUi(
         uiState = viewModel.uiState(),
-        onEvent = viewModel::onEvent
+        onEvent = viewModel::onEvent,
+        onBack = { nav.back() },
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FeaturesUi(
+internal fun FeaturesUi(
     uiState: FeaturesUiState,
     onEvent: (FeaturesUiEvent) -> Unit,
+    onBack: () -> Unit,
 ) {
-    val nav = navigation()
     Scaffold(
         topBar = {
-            JvyTopAppBar("Features", { nav.back() })
+            JvyTopAppBar("Features", onBack)
         },
         content = { innerPadding ->
             Content(
@@ -71,18 +65,6 @@ private fun FeaturesUi(
 }
 
 @Composable
-private fun Title(
-    modifier: Modifier = Modifier,
-) {
-    Text(
-        modifier = modifier,
-        text = "Features",
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis
-    )
-}
-
-@Composable
 private fun Content(
     items: ImmutableList<FeatureItemViewState>,
     onToggleFeature: (String) -> Unit,
@@ -91,10 +73,10 @@ private fun Content(
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(
-            horizontal = 16.dp,
-            vertical = 12.dp
+            horizontal = JvySpacing.PageGutter,
+            vertical = JvySpacing.Related,
         ),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(JvySpacing.Related)
     ) {
         items(items) { item ->
             when (item) {
@@ -119,49 +101,41 @@ private fun FeatureRow(
     onToggleClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier.fillMaxSize(),
-        onClick = onToggleClick,
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(JvyShapes.Control)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .toggleable(value = feature.enabled, role = Role.Switch, onValueChange = { onToggleClick() })
+            .padding(horizontal = JvySpacing.ActionInset, vertical = JvySpacing.Tight),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = JvySpacing.Group, vertical = JvySpacing.Related),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
+            Text(feature.name, style = JvyTypography.Label)
+            if (feature.description != null) {
                 Text(
-                    text = feature.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.W700
+                    text = feature.description,
+                    style = JvyTypography.Supporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (feature.description != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = feature.description,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Switch(checked = feature.enabled, onCheckedChange = { onToggleClick() })
         }
+        Spacer(Modifier.width(JvySpacing.Related))
+        JvySwitch(checked = feature.enabled, onCheckedChange = null)
     }
 }
 
 @Composable
 private fun FeatureSectionDivider(
     text: String,
-    color: Color = Gray
 ) {
     Column {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(JvySpacing.Related))
 
         Text(
-            modifier = Modifier.padding(start = JvySpacing.Group),
             text = text,
-            style = MaterialTheme.typography.titleMedium.copy(
-                color = color,
-                fontWeight = FontWeight.Bold
-            )
+            style = JvyTypography.Label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

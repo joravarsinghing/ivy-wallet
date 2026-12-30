@@ -1,5 +1,5 @@
 <resources>
-    <string name="home_widget_money_trends">Jvy · Balance trend</string>
+    <string name="home_widget_money_trends">Jvy · Money trends</string>
     <string name="home_widget_spending">Jvy · Spending breakdown</string>
     <string name="home_widget_recent">Jvy · Recent activity</string>
     <string name="home_widget_accounts">Jvy · Account summary</string>
@@ -68,7 +68,7 @@
     <string name="home_widget_theme_amoled">AMOLED</string>
     <string name="home_widget_autosave">Save widget</string>
 
-    <string name="home_widget_preview_balance_trend">Balance trend</string>
+    <string name="home_widget_preview_balance_trend">Money trends</string>
     <string name="home_widget_preview_spending_breakdown">Spending</string>
     <string name="home_widget_preview_recent_activity">Recent activity</string>
     <string name="home_widget_preview_account_summary">Accounts</string>

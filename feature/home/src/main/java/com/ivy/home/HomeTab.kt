@@ -80,6 +80,7 @@ fun BoxWithConstraintsScope.HomeUi(
     uiState: HomeState,
     onEvent: (HomeEvent) -> Unit,
     modifier: Modifier = Modifier,
+    dashboardListState: androidx.compose.foundation.lazy.LazyListState? = null,
 ) {
     val ivyContext = ivyWalletCtx()
 
@@ -106,7 +107,7 @@ fun BoxWithConstraintsScope.HomeUi(
             .fillMaxSize()
             .systemBarsPadding()
     ) {
-        val listState = rememberScrollPositionListState(
+        val listState = dashboardListState ?: rememberScrollPositionListState(
             key = "home_lazy_column",
             initialFirstVisibleItemIndex = ivyContext.transactionsListState
                 ?.firstVisibleItemIndex ?: 0,

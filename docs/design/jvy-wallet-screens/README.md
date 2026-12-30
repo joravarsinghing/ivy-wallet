@@ -45,9 +45,9 @@ Wallet data & backups shows the official Google Drive logo on the Drive backup t
 
 ### Homepage widgets
 
-The **Jvy homepage widgets** band is the source widget design; it applies the in-app Home card visual language (shared Home typography, account squircles with colored icons, category circles, gradient Balance trend chart with selected point, Home financial-summary hierarchy) to the eight `HomeWidgetCatalog` cards in default Home order:
+The **Jvy homepage widgets** band is the source widget design; it applies the in-app Home card visual language (shared Home typography, account squircles with colored icons, category circles, three-series Money trends chart (Balance, Income and Expenses) with selected point, Home financial-summary hierarchy) to the eight `HomeWidgetCatalog` cards in default Home order:
 
-- Balance trend
+- Money trends
 - Spending breakdown
 - Recent activity
 - Account summary

@@ -1,40 +1,40 @@
 package com.ivy.releases
 
-import com.ivy.design.system.JvySpacing
-import com.ivy.design.system.JvyTopAppBar
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyTextButton
+import com.ivy.design.system.JvyTopAppBar
+import com.ivy.design.system.JvyTypography
 import com.ivy.navigation.navigation
 import com.ivy.ui.R
 
@@ -42,53 +42,48 @@ import com.ivy.ui.R
 fun ReleasesScreenImpl() {
     val viewModel: ReleasesViewModel = viewModel()
     val uiState = viewModel.uiState()
+    val nav = navigation()
 
     ReleasesUi(
         uiState = uiState,
         onEvent = {
             viewModel.onEvent(it)
-        }
+        },
+        onBack = { nav.back() },
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReleasesUi(
+internal fun ReleasesUi(
     uiState: ReleasesState,
-    onEvent: (ReleasesEvent) -> Unit
+    onEvent: (ReleasesEvent) -> Unit,
+    onBack: () -> Unit,
 ) {
     val browser = LocalUriHandler.current
-    val nav = navigation()
     Scaffold(
         topBar = {
-            JvyTopAppBar(stringResource(R.string.releases), { nav.back() })
+            JvyTopAppBar(stringResource(R.string.releases), onBack)
         },
-        floatingActionButton = {
-            GitHubButton {
-                browser.openUri("https://github.com/joravarsinghing/ivy-wallet")
-            }
-        }
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.padding(start = JvySpacing.ActionInset, end = JvySpacing.ActionInset, bottom = JvySpacing.ActionInset),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = innerPadding,
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            verticalArrangement = Arrangement.spacedBy(JvySpacing.Group),
+            contentPadding = PaddingValues(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Group),
         ) {
             content(
                 releasesState = uiState,
                 onEvent = onEvent
             )
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    GitHubButton {
+                        browser.openUri("https://github.com/joravarsinghing/ivy-wallet")
+                    }
+                }
+            }
         }
     }
-}
-
-@Composable
-private fun TopAppBarTitle(title: String) {
-    Text(
-        text = title,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis
-    )
 }
 
 private fun LazyListScope.content(
@@ -130,7 +125,9 @@ private fun ReleaseInfoCard(
     val browser = LocalUriHandler.current
 
     OutlinedCard(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
+        shape = JvyShapes.Card,
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         onClick = {
             browser.openUri(releaseInfo.releaseUrl)
         }
@@ -139,56 +136,38 @@ private fun ReleaseInfoCard(
             ReleaseInfoRow(releaseInfo = releaseInfo)
 
             if (releaseInfo.releaseCommits.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(Modifier.height(JvySpacing.Related))
 
                 for (commit in releaseInfo.releaseCommits) {
-                    Text(text = "• $commit")
+                    Text(
+                        text = commit,
+                        style = JvyTypography.Supporting,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReleaseInfoRow(
     releaseInfo: ReleaseInfo,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight),
     ) {
-        ReleaseName(info = releaseInfo.releaseName)
-        Spacer(modifier = Modifier.weight(1f))
-        ReleaseDate(info = releaseInfo.releaseDate)
+        Text(releaseInfo.releaseName, style = JvyTypography.SectionTitle)
+        Text(
+            releaseInfo.releaseDate,
+            style = JvyTypography.Supporting,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
-}
-
-@Composable
-private fun ReleaseName(
-    info: String,
-    modifier: Modifier = Modifier
-) {
-    Text(
-        modifier = modifier,
-        text = info,
-        style = MaterialTheme.typography.bodyLarge,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary
-    )
-}
-
-@Composable
-private fun ReleaseDate(
-    info: String,
-    modifier: Modifier = Modifier
-) {
-    Text(
-        modifier = modifier,
-        text = info,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.Bold
-    )
 }
 
 @Composable
@@ -208,7 +187,7 @@ private fun ReleasesErrorState(
             color = MaterialTheme.colorScheme.error
         )
         ElevatedButton(
-            shape = com.ivy.design.system.JvyShapes.Control,
+            shape = JvyShapes.Control,
             onClick = onClick
         ) {
             Text(text = stringResource(R.string.try_again))
@@ -218,19 +197,14 @@ private fun ReleasesErrorState(
 
 @Composable
 private fun GitHubButton(
-    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    FloatingActionButton(
-        shape = com.ivy.design.system.JvyShapes.Control,
-        modifier = modifier,
-        onClick = onClick,
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary
-    ) {
+    JvyTextButton(onClick = onClick) {
         Icon(
             painter = painterResource(id = R.drawable.github_logo),
-            contentDescription = "GitHub"
+            contentDescription = null,
         )
+        Spacer(Modifier.width(JvySpacing.Related))
+        Text("GitHub")
     }
 }

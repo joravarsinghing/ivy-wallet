@@ -107,7 +107,8 @@ internal fun BoxWithConstraintsScope.UI(
         OnboardingState.SPLASH, OnboardingState.LOGIN -> {
             OnboardingSplashLogin(
                 onboardingState = onboardingState,
-                onSkip = { onEvent(OnboardingEvent.LoginOfflineAccount) }
+                onSkip = { onEvent(OnboardingEvent.StartFresh) },
+                onRestore = { onEvent(OnboardingEvent.StartImport) },
             )
         }
 

@@ -1,5 +1,11 @@
 package com.ivy.transaction
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+
 import com.ivy.design.system.JvySpacing
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -33,7 +39,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.MaterialTheme
+import com.ivy.design.system.JvyTypography
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -44,8 +51,6 @@ import com.ivy.data.model.Tag
 import com.ivy.data.model.TagId
 import com.ivy.design.api.LocalTimeConverter
 import com.ivy.design.l0_system.Orange
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
 import com.ivy.design.utils.hideKeyboard
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.data.EditTransactionDisplayLoan
@@ -55,7 +60,6 @@ import com.ivy.legacy.ui.component.edit.TransactionDateTime
 import com.ivy.legacy.ui.component.edit.core.Description
 import com.ivy.legacy.ui.component.tags.AddTagButton
 import com.ivy.legacy.ui.component.tags.ShowTagModal
-import com.ivy.legacy.utils.onScreenStart
 import com.ivy.navigation.EditPlannedScreen
 import com.ivy.navigation.EditTransactionScreen
 import com.ivy.navigation.IvyPreview
@@ -320,12 +324,16 @@ internal fun BoxWithConstraintsScope.UI(
         transactionType == TransactionType.EXPENSE && dateTime != null && dueDate == null &&
             !loanData.isLoanRecord && !hasChanges && !saving
     }
+    val creating = screen.initialTransactionId == null
+    val showTypeChoices = creating && !loanData.isLoanRecord
     val editorHeader: @Composable () -> Unit = {
         Toolbar(
             type = transactionType,
             allowTypeChange = !loanData.isLoanRecord,
             enabled = !saving,
             initialTransactionId = screen.initialTransactionId,
+            screenTitle = if (creating) stringResource(R.string.jvy_add_transaction_title) else null,
+            showTypeAction = !showTypeChoices,
             onDeleteTrnModal = {
                 deleteTrnModalVisible = true
             },
@@ -344,6 +352,7 @@ internal fun BoxWithConstraintsScope.UI(
                 { transactionNavigation.navigateTo(com.ivy.navigation.SettlementsScreen(purchaseId = id)) }
             },
         )
+        if (showTypeChoices) TransactionTypeChoices(transactionType, !saving, onSetTransactionType)
     }
     val editorContent: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         if (canUndoPayment) {
@@ -386,18 +395,12 @@ internal fun BoxWithConstraintsScope.UI(
             Text(
                 modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
                 text = loanData.loanCaption!!,
-                style = UI.typo.nB2.style(
-                    color = UI.colors.mediumInverse,
-                    fontWeight = FontWeight.Normal
-                )
+                style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        Spacer(Modifier.height(32.dp))
-
-        Category(category = category, onChooseCategory = {
-            chooseCategoryModalVisible = true
-        })
+        Spacer(Modifier.height(JvySpacing.Group))
 
         if (suggestedCategory != null && category == null) {
             Row(
@@ -412,7 +415,8 @@ internal fun BoxWithConstraintsScope.UI(
                         R.string.suggested_category,
                         suggestedCategory.name.value,
                     ),
-                    style = UI.typo.nB2.style(color = UI.colors.mediumInverse),
+                    style = JvyTypography.Supporting,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 TextButton(onClick = { onCategoryChange(suggestedCategory) }) {
                     Text(text = stringResource(R.string.use_suggested_category))
@@ -429,13 +433,7 @@ internal fun BoxWithConstraintsScope.UI(
             )
         }
 
-        Spacer(Modifier.height(16.dp))
-
-        AddTagButton(transactionAssociatedTags = transactionAssociatedTags, onClick = {
-            tagModelVisible = true
-        })
-
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(JvySpacing.Group))
 
         val ivyContext = ivyWalletCtx()
 
@@ -454,18 +452,23 @@ internal fun BoxWithConstraintsScope.UI(
             Spacer(Modifier.height(12.dp))
         }
 
-        Description(
-            description = description,
-            onAddDescription = { descriptionModalVisible = true },
-            onEditDescription = { descriptionModalVisible = true }
-        )
-
         TransactionDateTime(
             dateTime = dateTime,
             dueDateTime = dueDate,
             onEditDate = onSetDate,
             onEditTime = onSetTime,
         )
+
+        Spacer(Modifier.height(JvySpacing.Related))
+        Description(
+            description = description,
+            onAddDescription = { descriptionModalVisible = true },
+            onEditDescription = { descriptionModalVisible = true },
+        )
+        Spacer(Modifier.height(JvySpacing.Related))
+        AddTagButton(transactionAssociatedTags = transactionAssociatedTags, onClick = {
+            tagModelVisible = true
+        })
 
         val moneyEffect = when {
             screen.initialTransactionId != null && dueDate != null && !hasChanges ->
@@ -521,19 +524,12 @@ internal fun BoxWithConstraintsScope.UI(
         }
     }
 
-    var initialFlowStarted by rememberSaveable(screen.initialTransactionId) { mutableStateOf(false) }
-    onScreenStart {
-        if (!initialFlowStarted) {
-        initialFlowStarted = true
-        if (screen.initialTransactionId == null) {
-            amountModalShown = true
-        }
-        }
-    }
-
     EditBottomSheet(
         Header = editorHeader,
         FormContent = editorContent,
+        BeforeAccount = {
+            Category(category = category, onChooseCategory = { chooseCategoryModalVisible = true })
+        },
         formScrollState = scrollState,
         saveError = saveError,
         initialTransactionId = screen.initialTransactionId,
@@ -559,7 +555,7 @@ internal fun BoxWithConstraintsScope.UI(
                     TransactionType.EXPENSE -> HelpStrings.string.help_mark_paid
                     TransactionType.TRANSFER -> HelpStrings.string.help_mark_transferred
                 }
-                screen.initialTransactionId == null -> R.string.add
+                creating -> R.string.jvy_save_transaction
                 else -> R.string.save
             }
             com.ivy.design.system.JvyButton({
@@ -733,6 +729,40 @@ internal fun BoxWithConstraintsScope.UI(
 private fun shouldFocusCategory(
     category: Category?,
 ): Boolean = category == null
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TransactionTypeChoices(
+    selected: TransactionType,
+    enabled: Boolean,
+    onSelect: (TransactionType) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter),
+        horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+    ) {
+        listOf(
+            TransactionType.EXPENSE to R.string.expense,
+            TransactionType.INCOME to R.string.income,
+            TransactionType.TRANSFER to R.string.transfer,
+        ).forEach { (type, label) ->
+            FilterChip(
+                selected = type == selected,
+                onClick = { if (type != selected) onSelect(type) },
+                label = { Text(stringResource(label)) },
+                enabled = enabled,
+                shape = com.ivy.design.system.JvyShapes.Control,
+                border = null,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = colors.surfaceVariant,
+                    selectedContainerColor = colors.primary,
+                    selectedLabelColor = colors.onPrimary,
+                ),
+            )
+        }
+    }
+}
 
 private fun shouldFocusTitle(
     titleTextFieldValue: TextFieldValue,

@@ -1,7 +1,6 @@
 package com.ivy.planned.list
 
 import androidx.compose.foundation.layout.PaddingValues
-import com.ivy.design.system.JvyFloatingAddClearance
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,7 +69,7 @@ fun PlannedPaymentsLazyColumn(
         modifier = Modifier
             .fillMaxSize(),
         state = listState,
-        contentPadding = PaddingValues(bottom = JvyFloatingAddClearance),
+        contentPadding = PaddingValues(bottom = com.ivy.design.system.JvySpacing.Group),
     ) {
         item {
             Header()

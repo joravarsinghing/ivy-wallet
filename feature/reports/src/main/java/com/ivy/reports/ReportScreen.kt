@@ -1,6 +1,8 @@
 package com.ivy.reports
 
 import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyTypography
+import androidx.compose.material3.MaterialTheme
 import com.ivy.design.system.JvyExportIcon
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -34,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -48,8 +49,6 @@ import com.ivy.data.model.CategoryId
 import com.ivy.data.model.primitive.ColorInt
 import com.ivy.data.model.primitive.IconAsset
 import com.ivy.data.model.primitive.NotBlankTrimmedString
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.data.AppBaseData
 import com.ivy.legacy.data.LegacyDueSection
@@ -65,12 +64,10 @@ import com.ivy.navigation.navigation
 import com.ivy.ui.R
 import com.ivy.ui.rememberScrollPositionListState
 import com.ivy.wallet.domain.pure.data.IncomeExpensePair
-import com.ivy.wallet.ui.theme.Gray
 import com.ivy.wallet.ui.theme.Green
 import com.ivy.wallet.ui.theme.GreenDark
 import com.ivy.wallet.ui.theme.GreenLight
 import com.ivy.wallet.ui.theme.IvyDark
-import com.ivy.wallet.ui.theme.Orange
 import com.ivy.wallet.ui.theme.Purple1Dark
 import com.ivy.wallet.ui.theme.Red3Light
 import com.ivy.wallet.ui.theme.components.BackButtonType
@@ -126,6 +123,10 @@ fun BoxWithConstraintsScope.ReportScreen(
 @Composable
 internal fun BoxWithConstraintsScope.UI(
     state: ReportScreenState = ReportScreenState(),
+    initiallyExplore: Boolean = false,
+    loadExplore: @Composable (ReportScreenState, ExploreSection, Int) -> ExploreLoad = { report, section, retry ->
+        rememberExploreLoad(report, section, retry)
+    },
     onEventHandler: (ReportScreenEvent) -> Unit = {}
 ) {
     val legacyTransactions = state.transactions
@@ -134,12 +135,12 @@ internal fun BoxWithConstraintsScope.UI(
 
     val listState = rememberScrollPositionListState(key = "reports")
     var saveDialogVisible by rememberSaveable { mutableStateOf(false) }
-    var explore by rememberSaveable { mutableStateOf(false) }
+    var explore by rememberSaveable { mutableStateOf(initiallyExplore) }
     var exploreSection by rememberSaveable { mutableStateOf(ExploreSection.SPENDING.name) }
     var advanced by rememberSaveable { mutableStateOf(false) }
     var analyticsRetry by remember { mutableStateOf(0) }
     val section = ExploreSection.valueOf(exploreSection)
-    val analytics = if (explore) rememberExploreLoad(state, section, analyticsRetry) else null
+    val analytics = if (explore) loadExplore(state, section, analyticsRetry) else null
 
     if (state.loading && !explore) {
         Box(
@@ -154,10 +155,8 @@ internal fun BoxWithConstraintsScope.UI(
         ) {
             Text(
                 text = stringResource(R.string.generating_report),
-                style = UI.typo.b1.style(
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Orange
-                )
+                style = JvyTypography.SectionTitle,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }
@@ -233,7 +232,7 @@ internal fun BoxWithConstraintsScope.UI(
                 BalanceRow(
                     modifier = Modifier
                         .padding(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter),
-                    textColor = UI.colors.pureInverse,
+                    textColor = MaterialTheme.colorScheme.onSurface,
                     currency = state.baseCurrency,
                     balance = state.balance,
                     balanceAmountPrefix = when {
@@ -250,7 +249,7 @@ internal fun BoxWithConstraintsScope.UI(
                     income = state.income,
                     expenses = state.expenses,
                     hasAddButtons = false,
-                    itemColor = UI.colors.pure,
+                    itemColor = MaterialTheme.colorScheme.surfaceVariant,
                     incomeHeaderCardClicked = {
                         if (state.transactions.isNotEmpty()) {
                             nav.navigateTo(
@@ -281,7 +280,8 @@ internal fun BoxWithConstraintsScope.UI(
                     Text(
                         modifier = Modifier.padding(horizontal = JvySpacing.PageGutter),
                         text = com.ivy.design.system.financialText("Compared with the previous period: income ${comparisonLabel(state.income, state.previousIncome)} · expenses ${comparisonLabel(state.expenses, state.previousExpenses)}"),
-                        style = UI.typo.c.style(color = Gray, fontWeight = FontWeight.Medium),
+                        style = JvyTypography.Supporting,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
@@ -510,7 +510,7 @@ private fun SavedAnalyticsPanel(
     ) {
         Text(
             text = stringResource(R.string.saved_reports),
-            style = UI.typo.b1.style(fontWeight = FontWeight.ExtraBold)
+            style = JvyTypography.SectionTitle
         )
         Spacer(Modifier.height(4.dp))
         savedAnalytics.forEach { saved ->
@@ -521,7 +521,7 @@ private fun SavedAnalyticsPanel(
                 Text(
                     modifier = Modifier.weight(1f),
                     text = saved.name,
-                    style = UI.typo.b2.style()
+                    style = JvyTypography.Body
                 )
                 TextButton(onClick = { onApply(saved.id) }) {
                     Text(stringResource(R.string.apply_filter))

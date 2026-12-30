@@ -13,6 +13,9 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.ivy.design.system.FinancialVisibility
 import com.ivy.design.system.LocalFinancialVisibility
+import com.ivy.base.legacy.Theme
+import com.ivy.legacy.IvyWalletPreview
+import com.ivy.reports.UI
 import com.ivy.ui.testing.JvyAdaptivePreviewTest
 import com.ivy.ui.testing.JvyPreviewWindow
 import org.junit.Assert.*
@@ -34,6 +37,15 @@ class AnalyticsPaparazziTest(@TestParameter window: JvyPreviewWindow) : JvyAdapt
     @Test fun cashFlowBars() = render { AnalyticsChartCard(cards().first()) }
     @Test fun spendingDonut() = render {
         AnalyticsChartCard(AnalyticsEngine.spending(rows, start, start.plusDays(29), "AED").first { it.kind == ChartKind.DONUT })
+    }
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    @Test fun exploreScreen() = render {
+        IvyWalletPreview(if (window.amoled) Theme.AMOLED_DARK else if (window.dark) Theme.DARK else Theme.LIGHT) {
+            val spending = AnalyticsEngine.spending(rows, start, start.plusDays(29), "AED")
+            UI(initiallyExplore = true, loadExplore = { _, _, _ ->
+                ExploreLoad.Ready(AnalyticsBoard("October 2026", spending))
+            })
+        }
     }
     @Test fun cumulativeLine() = render {
         AnalyticsChartCard(AnalyticsEngine.spending(rows, start, start.plusDays(29), "AED").first { it.kind == ChartKind.LINE })

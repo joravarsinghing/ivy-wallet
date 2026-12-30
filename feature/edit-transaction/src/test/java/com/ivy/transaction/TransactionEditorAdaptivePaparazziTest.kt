@@ -26,7 +26,7 @@ import java.util.UUID
 @OptIn(ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
 class TransactionEditorAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) : JvyAdaptivePreviewTest(window) {
-    private fun snapshot(error: Boolean = false, transfer: Boolean = false) = render {
+    private fun snapshot(error: Boolean = false, transfer: Boolean = false, creating: Boolean = false) = render {
         IvyWalletPreview(if (window.amoled) Theme.AMOLED_DARK else if (window.dark) Theme.DARK else Theme.LIGHT) {
             val id = UUID.fromString("00000000-0000-0000-0000-000000000001")
             val account = Account("Everyday household and spending account", 0xff18ba92.toInt(), currency = "AED", id = id)
@@ -34,7 +34,7 @@ class TransactionEditorAdaptivePaparazziTest(@TestParameter window: JvyPreviewWi
             val category = Category(CategoryId(id), NotBlankTrimmedString.from("Household essentials").getOrNull()!!,
                 ColorInt(0xffffcc3d.toInt()), null, 0.0)
             val type = if (transfer) TransactionType.TRANSFER else TransactionType.EXPENSE
-            UI(screen = EditTransactionScreen(id, type), transactionType = type,
+            UI(screen = EditTransactionScreen(id.takeUnless { creating }, type), transactionType = type,
                 baseCurrency = "AED", initialTitle = "Household shopping and essential supplies",
                 titleSuggestions = persistentSetOf(), description = "A longer note kept with this payment.",
                 category = category, suggestedCategory = null, dateTime = Instant.parse("2026-10-28T12:30:00Z"),
@@ -54,6 +54,7 @@ class TransactionEditorAdaptivePaparazziTest(@TestParameter window: JvyPreviewWi
         }
     }
     @Test fun populatedExpense() = snapshot()
+    @Test fun addTransaction() = snapshot(creating = true)
     @Test fun failedSaveKeepsDraft() = snapshot(error = true)
     @Test fun transferWithCurrencyConversion() = snapshot(transfer = true)
 }

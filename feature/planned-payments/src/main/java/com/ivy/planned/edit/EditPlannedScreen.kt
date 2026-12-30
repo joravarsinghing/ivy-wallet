@@ -105,6 +105,7 @@ internal fun BoxWithConstraintsScope.UI(
     val editorHeader: @Composable () -> Unit = {
         Toolbar(
             type = state.transactionType,
+            screenTitle = if (screen.plannedPaymentRuleId == null) stringResource(R.string.add_payment) else null,
             enabled = !state.saving,
             initialTransactionId = screen.plannedPaymentRuleId,
             onDeleteTrnModal = {
@@ -117,7 +118,7 @@ internal fun BoxWithConstraintsScope.UI(
             onDuplicate = {}
         )
     }
-    val editorContent: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+    val editorTitle: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         Title(
             type = state.transactionType,
             titleFocus = titleFocus,
@@ -156,19 +157,10 @@ internal fun BoxWithConstraintsScope.UI(
             }
         )
 
-        if (state.transactionType != TransactionType.TRANSFER) {
-            Spacer(Modifier.height(32.dp))
+    }
 
-            Category(
-                category = state.category,
-                onChooseCategory = {
-                    onEvent(EditPlannedScreenEvent.OnCategoryModalVisible(true))
-                }
-            )
-        }
-
-        Spacer(Modifier.height(32.dp))
-
+    val editorContent: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        Spacer(Modifier.height(com.ivy.design.system.JvySpacing.Related))
         RecurringRule(
             startDate = state.startDate,
             intervalN = state.intervalN,
@@ -188,7 +180,7 @@ internal fun BoxWithConstraintsScope.UI(
             }
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(com.ivy.design.system.JvySpacing.Related))
 
         Description(
             description = state.description,
@@ -200,11 +192,8 @@ internal fun BoxWithConstraintsScope.UI(
     var initialFlowStarted by rememberSaveable(screen.plannedPaymentRuleId) { mutableStateOf(false) }
     onScreenStart {
         if (!initialFlowStarted) {
-        initialFlowStarted = true
-        if (screen.plannedPaymentRuleId == null) {
-            // Create mode
-            if (screen.mandatoryFilled()) {
-                // Flow Convert (Amount, Account, Category)
+            initialFlowStarted = true
+            if (screen.plannedPaymentRuleId == null && screen.mandatoryFilled()) {
                 onEvent(
                     EditPlannedScreenEvent.OnRecurringRuleModalDataChanged(
                         RecurringRuleModalData(
@@ -215,17 +204,29 @@ internal fun BoxWithConstraintsScope.UI(
                         )
                     )
                 )
-            } else {
-                // Flow Empty
-                onEvent(EditPlannedScreenEvent.OnTransactionTypeModalVisible(true))
             }
-        }
         }
     }
 
+    val paymentType = stringResource(when (state.transactionType) {
+        TransactionType.EXPENSE -> R.string.expense
+        TransactionType.INCOME -> R.string.income
+        TransactionType.TRANSFER -> R.string.transfer
+    })
+    val paymentTitle = titleTextFieldValue.text.trim()
     EditBottomSheet(
+        amountSubtitle = if (paymentTitle.isEmpty()) paymentType else "$paymentType · $paymentTitle",
         Header = editorHeader,
         FormContent = editorContent,
+        BeforeAccount = {
+            editorTitle()
+            Spacer(Modifier.height(com.ivy.design.system.JvySpacing.Related))
+            if (state.transactionType != TransactionType.TRANSFER) {
+                Category(state.category) {
+                    onEvent(EditPlannedScreenEvent.OnCategoryModalVisible(true))
+                }
+            }
+        },
         saveError = state.saveError,
         initialTransactionId = screen.plannedPaymentRuleId,
         type = state.transactionType,

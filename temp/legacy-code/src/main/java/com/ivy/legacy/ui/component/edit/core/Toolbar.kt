@@ -39,11 +39,13 @@ fun Toolbar(
     onBreakDownDeposit: (() -> Unit)? = null,
     onTrackSharedCost: (() -> Unit)? = null,
     onReturnToUpcoming: (() -> Unit)? = null,
+    screenTitle: String? = null,
+    showTypeAction: Boolean = true,
 ) {
     val nav = navigation()
     var menuOpen by remember { mutableStateOf(false) }
-    val canChangeType = allowTypeChange && type != TransactionType.TRANSFER
-    val title = stringResource(when (type) {
+    val canChangeType = showTypeAction && allowTypeChange && type != TransactionType.TRANSFER
+    val title = screenTitle ?: stringResource(when (type) {
         TransactionType.INCOME -> R.string.income
         TransactionType.EXPENSE -> R.string.expense
         TransactionType.TRANSFER -> R.string.transfer

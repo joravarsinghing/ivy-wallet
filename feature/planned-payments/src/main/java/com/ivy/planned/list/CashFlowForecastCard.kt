@@ -19,23 +19,31 @@ import androidx.compose.ui.unit.dp
 import com.ivy.legacy.utils.format
 
 @Composable
-fun CashFlowForecastCard(forecast: CashFlowForecast, currency: String, modifier: Modifier = Modifier) {
+fun CashFlowForecastCard(
+    forecast: CashFlowForecast,
+    currency: String,
+    modifier: Modifier = Modifier,
+    expanded: Boolean = true,
+) {
     val values = listOf(
         "Recurring income minus spending" to forecast.recurringNet.format(currency),
         "Next period change" to forecast.nextPeriodNet.format(currency),
         "Current balance" to forecast.currentBalance.format(currency),
-        "Projected balance" to forecast.projectedBalance.format(currency),
     )
     Surface(
         modifier = modifier
             .padding(horizontal = JvySpacing.PageGutter)
             .fillMaxWidth(),
         shape = JvyShapes.Card,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
         Column(Modifier.padding(JvySpacing.Group), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Cash-flow forecast · $currency", style = JvyTypography.SectionTitle)
+            Text("Projected balance", style = JvyTypography.Label)
+            Text(com.ivy.design.system.financialText("${forecast.projectedBalance.format(currency)} $currency"),
+                style = JvyTypography.Amount)
+            Text("After recurring and upcoming planned payments.", style = JvyTypography.Supporting)
+            if (!expanded) return@Column
             val largeText = LocalDensity.current.fontScale > 1.3f
             BoxWithConstraints {
                 if (largeText || maxWidth < 320.dp) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -48,8 +56,6 @@ fun CashFlowForecastCard(forecast: CashFlowForecast, currency: String, modifier:
                     }
                 }
             }
-            Text("Uses your current balance plus recurring and upcoming planned payments.",
-                style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -57,7 +63,7 @@ fun CashFlowForecastCard(forecast: CashFlowForecast, currency: String, modifier:
 @Composable
 private fun ForecastValue(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        Text(label, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(com.ivy.design.system.financialText(value), style = JvyTypography.AmountSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, style = JvyTypography.Supporting)
+        Text(com.ivy.design.system.financialText(value), style = JvyTypography.AmountSmall)
     }
 }

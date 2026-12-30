@@ -1,5 +1,9 @@
 package com.ivy.piechart
 
+import androidx.compose.material3.MaterialTheme
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvyTypography
+
 import com.ivy.design.system.JvySpacing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -48,7 +52,6 @@ import com.ivy.design.api.LocalTimeConverter
 import com.ivy.design.api.LocalTimeFormatter
 import com.ivy.design.api.LocalTimeProvider
 import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
 import com.ivy.design.utils.thenIf
 import com.ivy.legacy.ivyWalletCtx
 import com.ivy.legacy.utils.drawColoredShadow
@@ -170,9 +173,7 @@ private fun BoxWithConstraintsScope.UI(
                 } else {
                     stringResource(R.string.income)
                 },
-                style = UI.typo.b1.style(
-                    fontWeight = FontWeight.ExtraBold
-                )
+                style = JvyTypography.SectionTitle
             )
 
             BalanceRow(
@@ -371,7 +372,7 @@ private fun CategoryAmountCard(
 
         else -> false
     }
-    val backgroundColor = if (selectedState) categoryColor else UI.colors.medium
+    val backgroundColor = if (selectedState) categoryColor else MaterialTheme.colorScheme.surfaceVariant
 
     val textColor = findContrastTextColor(
         backgroundColor = backgroundColor
@@ -384,8 +385,8 @@ private fun CategoryAmountCard(
             .thenIf(selectedState) {
                 drawColoredShadow(backgroundColor)
             }
-            .clip(UI.shapes.r3)
-            .background(backgroundColor, UI.shapes.r3)
+            .clip(JvyShapes.Control)
+            .background(backgroundColor)
             .clickable {
                 onClick()
             }
@@ -423,11 +424,9 @@ private fun CategoryAmountCard(
                         .weight(1f)
                         .padding(end = JvySpacing.Group),
                     text = category?.name?.value ?: stringResource(R.string.unspecified),
-                    style = UI.typo.b2.style(
-                        color = textColor,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Start
-                    )
+                    style = JvyTypography.StrongRow,
+                    color = textColor,
+                    textAlign = TextAlign.Start,
                 )
 
                 PercentText(
@@ -466,10 +465,8 @@ private fun PercentText(
         } else {
             stringResource(R.string.percent, "0")
         },
-        style = UI.typo.nB2.style(
-            color = if (selectedState) contrastColor else UI.colors.pureInverse,
-            fontWeight = FontWeight.Normal
-        )
+        style = JvyTypography.AmountSmall,
+        color = if (selectedState) contrastColor else MaterialTheme.colorScheme.onSurface,
     )
 }
 
@@ -477,7 +474,13 @@ private fun PercentText(
 @Preview
 @Composable
 private fun Preview_Expense() {
-    com.ivy.legacy.IvyWalletPreview {
+    SpendingBreakdownPreview(com.ivy.base.legacy.Theme.LIGHT)
+}
+
+@ExperimentalFoundationApi
+@Composable
+internal fun SpendingBreakdownPreview(theme: com.ivy.base.legacy.Theme) {
+    com.ivy.legacy.IvyWalletPreview(theme) {
         val state = PieChartStatisticState(
             transactionType = TransactionType.EXPENSE,
             period = com.ivy.legacy.data.model.TimePeriod.currentMonth(

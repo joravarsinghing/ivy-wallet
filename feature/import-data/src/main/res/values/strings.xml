@@ -1,4 +1,13 @@
 <resources>
+    <string name="import_data_title">Import data</string>
+    <string name="import_data_intro">Bring your records into Jvy. Check the file and its contents before importing.</string>
+    <string name="import_data_backup_hint">Restore a Jvy Wallet ZIP or JSON backup</string>
+    <string name="import_data_csv_hint">Choose a CSV file and map its columns</string>
+    <string name="import_data_ai_hint">Review the converted records before saving</string>
+    <string name="import_data_drive_hint">Restore a backup saved to your Drive</string>
+    <string name="import_data_other_apps">Import from a specific app</string>
+    <string name="import_data_review_title">Review before replacing</string>
+    <string name="import_data_review_body">Imports can update existing transactions. Keep a backup until you confirm the result.</string>
     <string name="import_jvy_wallet_backup">Restore Jvy Wallet backup (ZIP or JSON)</string>
     <string name="jvy_wallet_backup">Jvy Wallet backup</string>
     <string name="restoring_jvy_wallet_backup">Restoring your backup…</string>

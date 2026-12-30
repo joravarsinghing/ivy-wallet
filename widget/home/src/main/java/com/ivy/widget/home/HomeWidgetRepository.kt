@@ -149,9 +149,10 @@ internal class HomeWidgetRepository @Inject constructor(
                     val balance = calcAccBalanceAct(CalcAccBalanceAct.Input(account)).balance
                     WidgetAccountRow(
                         name = account.name.value,
-                        balance = toBase(balance, account.asset.code).setScale(2, RoundingMode.HALF_UP),
+                        balance = balance,
                         currency = account.asset.code,
                         color = account.color.value,
+                        iconName = account.icon?.id,
                     )
                 }
             }

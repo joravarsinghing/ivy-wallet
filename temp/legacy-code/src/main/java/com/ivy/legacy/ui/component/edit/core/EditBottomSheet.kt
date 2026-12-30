@@ -37,6 +37,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyTypography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -133,8 +139,10 @@ fun BoxWithConstraintsScope.EditBottomSheet(
     convertedAmountCurrencyCode: String? = null,
     Header: @Composable () -> Unit = {},
     FormContent: @Composable ColumnScope.() -> Unit = {},
+    BeforeAccount: @Composable ColumnScope.() -> Unit = {},
     formScrollState: ScrollState = rememberScrollState(),
     saveError: String? = null,
+    amountSubtitle: String? = null,
 ) {
     val label = when (type) {
         TransactionType.INCOME -> stringResource(R.string.add_money_to)
@@ -145,20 +153,33 @@ fun BoxWithConstraintsScope.EditBottomSheet(
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
             Header()
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(formScrollState)) {
-                Text(label, Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                    style = com.ivy.design.system.JvyTypography.SectionTitle)
-                AccountsRow(accounts, selectedAccount, onSelectedAccountChanged,
-                    childrenTestTag = "from_account", onAddNewAccount = onAddNewAccount)
-                if (type == TransactionType.TRANSFER) {
-                    Text(stringResource(R.string.to), Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                        style = com.ivy.design.system.JvyTypography.SectionTitle)
-                    AccountsRow(accounts, toAccount, onToAccountChanged,
-                        childrenTestTag = "to_account", onAddNewAccount = onAddNewAccount)
+                val colors = MaterialTheme.colorScheme
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related)
+                         .clip(JvyShapes.Card)
+                         .background(if (amountSubtitle == null) colors.surfaceVariant else colors.primaryContainer)
+                        .clickable(role = Role.Button) { setAmountModalShown(true) }
+                        .padding(JvySpacing.Group),
+                    verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+                ) {
+                     if (amountSubtitle == null) {
+                         Text("Amount", style = JvyTypography.Label, color = colors.onSurfaceVariant)
+                     }
+                     Text(if (amount.isFinite()) com.ivy.ui.money.formatDecimalMoney(amount.toBigDecimal(), currency) else "Enter a valid amount.",
+                         style = JvyTypography.AmountLarge,
+                         color = if (amountSubtitle == null) colors.onSurface else colors.onPrimaryContainer)
+                     if (amountSubtitle != null) {
+                         Text(amountSubtitle, style = JvyTypography.Supporting, color = colors.onPrimaryContainer)
+                     }
                 }
-                com.ivy.design.system.JvyOutlinedButton({ setAmountModalShown(true) },
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
-                    Text(if (amount.isFinite()) com.ivy.ui.money.formatDecimalMoney(amount.toBigDecimal(), currency) else "Enter a valid amount.",
-                        style = com.ivy.design.system.JvyTypography.Amount)
+                BeforeAccount()
+                EditorAccountField(
+                    label, accounts, selectedAccount, onSelectedAccountChanged, onAddNewAccount, "from_account",
+                )
+                if (type == TransactionType.TRANSFER) {
+                    EditorAccountField(
+                        stringResource(R.string.to), accounts, toAccount, onToAccountChanged, onAddNewAccount, "to_account",
+                    )
                 }
                 if (type == TransactionType.TRANSFER && convertedAmount != null && convertedAmount.isFinite() && convertedAmountCurrencyCode != null) {
                     Text(com.ivy.ui.money.formatDecimalMoney(convertedAmount.toBigDecimal(), convertedAmountCurrencyCode),
@@ -188,6 +209,52 @@ fun BoxWithConstraintsScope.EditBottomSheet(
         amountSpacerTop = 24.dp, dismiss = { setAmountModalShown(false) },
         onAmountChanged = onAmountChanged)
 }
+
+@Composable
+private fun EditorAccountField(
+    label: String,
+    accounts: List<Account>,
+    selected: Account?,
+    onSelect: (Account) -> Unit,
+    onAdd: () -> Unit,
+    tag: String,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related)) {
+        Row(
+            Modifier.fillMaxWidth().clip(JvyShapes.Control).background(colors.surfaceVariant)
+                .clickable(role = Role.Button) { expanded = true }.testTag(tag)
+                .heightIn(min = JvySpacing.TouchTarget).padding(JvySpacing.ActionInset),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+        ) {
+            ItemIconSDefaultIcon(
+                modifier = Modifier.size(24.dp),
+                iconName = selected?.icon,
+                defaultIcon = R.drawable.ic_custom_account_s,
+                tint = colors.primary,
+            )
+            Column(Modifier.weight(1f)) {
+                Text(label, style = JvyTypography.Label, color = colors.onSurfaceVariant)
+                Text(selected?.name ?: stringResource(R.string.account), style = JvyTypography.Body)
+            }
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            accounts.forEach { account ->
+                DropdownMenuItem(
+                    text = { Text(account.name, style = JvyTypography.Body) },
+                    onClick = { expanded = false; onSelect(account) },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.add_account)) },
+                onClick = { expanded = false; onAdd() },
+            )
+        }
+    }
+}
+
 @Composable
 @Suppress("ParameterNaming")
 private fun AccountsRow(

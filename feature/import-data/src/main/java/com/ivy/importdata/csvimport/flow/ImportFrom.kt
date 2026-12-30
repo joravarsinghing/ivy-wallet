@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,18 +38,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
+import com.ivy.design.system.JvyIcons
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvyTypography
 import com.ivy.legacy.domain.deprecated.logic.csv.model.ImportType
 import com.ivy.importdata.R as ImportDataR
 import com.ivy.design.system.JvyTextButton
 import com.ivy.navigation.CSVScreen
 import com.ivy.navigation.navigation
 import com.ivy.ui.R
-import com.ivy.wallet.ui.theme.components.GradientCutBottom
 import com.ivy.wallet.ui.theme.components.IvyIcon
 
 @ExperimentalFoundationApi
@@ -95,7 +95,7 @@ fun BoxWithConstraintsScope.ImportFrom(
     ) {
         stickyHeader {
             val nav = navigation()
-            com.ivy.design.system.JvyScreenHeader(stringResource(R.string.import_from), { nav.onBackPressed() }) {
+            com.ivy.design.system.JvyScreenHeader(stringResource(ImportDataR.string.import_data_title), { nav.onBackPressed() }) {
                 com.ivy.design.system.JvySectionHelp(
                     HelpStrings.string.help_import_title,
                     HelpStrings.string.help_import_body,
@@ -106,18 +106,59 @@ fun BoxWithConstraintsScope.ImportFrom(
             }
         }
 
+        item(key = "import-intro") {
+            Text(
+                stringResource(ImportDataR.string.import_data_intro),
+                Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
+                style = JvyTypography.Supporting,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         item(key = "jvy-wallet-backup") {
-            ImportOption("Jvy Wallet", { showBackupPickerInstructions = true }) {
+            ImportOption(
+                stringResource(ImportDataR.string.backup_review_confirm),
+                { showBackupPickerInstructions = true },
+                stringResource(ImportDataR.string.import_data_backup_hint),
+            ) {
                 com.ivy.design.system.JvyLogo(Modifier.size(32.dp))
+            }
+        }
+        item(key = "manual-csv") {
+            val nav = navigation()
+            ImportOption(
+                stringResource(R.string.jvy_import_csv_title),
+                { nav.navigateTo(CSVScreen(launchedFromOnboarding)) },
+                stringResource(ImportDataR.string.import_data_csv_hint),
+            ) {
+                Icon(JvyIcons.Upload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        item(key = "ai-conversion") {
+            ImportOption(
+                stringResource(ImportDataR.string.ai_import_open),
+                onAiGuide,
+                stringResource(ImportDataR.string.import_data_ai_hint),
+            ) {
+                Icon(JvyIcons.EditPencil, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
         }
         onGoogleDrive?.let { openDrive ->
             item(key = "google-drive") {
-                ImportOption(stringResource(ImportDataR.string.import_google_drive), openDrive) {
+                ImportOption(
+                    stringResource(ImportDataR.string.import_google_drive), openDrive,
+                    stringResource(ImportDataR.string.import_data_drive_hint),
+                ) {
                     Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(32.dp),
                         tint = MaterialTheme.colorScheme.primary)
                 }
             }
+        }
+        item(key = "external-imports-heading") {
+            Text(
+                stringResource(ImportDataR.string.import_data_other_apps),
+                Modifier.padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
+                style = JvyTypography.SectionTitle,
+            )
         }
         items(importTypes) { type ->
             ImportOption(type.listName(), { onImportFrom(type) }) {
@@ -125,77 +166,58 @@ fun BoxWithConstraintsScope.ImportFrom(
                     icon = type.logo(), tint = Color.Unspecified)
             }
         }
-
-        item(key = "ai-conversion") {
-            com.ivy.importdata.csvimport.AiImportEntryCard(onAiGuide)
-        }
-
-        item {
-            Spacer(Modifier.height(8.dp))
-            val nav = navigation()
-            Button(
-                shape = com.ivy.design.system.JvyShapes.Control,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = JvySpacing.TouchTarget)
-                    .padding(horizontal = JvySpacing.Group),
-                onClick = {
-                    nav.navigateTo(CSVScreen(launchedFromOnboarding))
-                }
+        item(key = "review-warning") {
+            val warnings = com.ivy.design.system.LocalJvyWarningPalette.current
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter)
+                    .clip(JvyShapes.Card).background(warnings.warningContainer)
+                    .padding(JvySpacing.ActionInset),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(JvySpacing.Related),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(id = R.string.manual_csv_import),
-                    style = UI.typo.b2.style(
-                        fontWeight = FontWeight.Bold,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
-                    )
-                )
+                Text("!", style = JvyTypography.SectionTitle, color = warnings.onWarningContainer)
+                Column {
+                    Text(stringResource(ImportDataR.string.import_data_review_title),
+                        style = JvyTypography.Label, color = warnings.onWarningContainer)
+                    Text(stringResource(ImportDataR.string.import_data_review_body),
+                        style = JvyTypography.Supporting, color = warnings.onWarningContainer)
+                }
             }
-            Spacer(Modifier.height(16.dp))
-        }
-
-        item {
-            // last spacer
-            Spacer(Modifier.height(96.dp))
+            Spacer(Modifier.height(JvySpacing.Section))
         }
     }
-
-    GradientCutBottom(
-        height = 96.dp
-    )
 }
 
 @Composable
 private fun ImportOption(
     label: String,
     onClick: () -> Unit,
+    description: String? = null,
     logo: @Composable () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = JvySpacing.Group)
-            .clip(UI.shapes.r3)
-            .background(UI.colors.medium, UI.shapes.r3)
-            .clickable(onClick = onClick)
-            .padding(vertical = JvySpacing.Section),
+            .padding(horizontal = JvySpacing.PageGutter)
+            .clip(JvyShapes.Card)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = JvySpacing.TouchTarget)
+            .padding(JvySpacing.ActionInset),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.width(20.dp))
-
         logo()
 
-        Text(
-            modifier = Modifier.padding(start = JvySpacing.Group, end = 32.dp),
-            text = label,
-            style = UI.typo.b2.style(
-                fontWeight = FontWeight.Bold,
-                color = UI.colors.pureInverse
-            )
-        )
+        Spacer(Modifier.width(JvySpacing.ActionInset))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = JvyTypography.Label)
+            if (description != null) {
+                Text(description, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(JvySpacing.Related))
 }
 
 @ExperimentalFoundationApi

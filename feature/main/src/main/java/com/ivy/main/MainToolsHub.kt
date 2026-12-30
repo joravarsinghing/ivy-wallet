@@ -3,7 +3,9 @@ package com.ivy.main
 import com.ivy.design.system.LocalJvyBottomOverlay
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.*
@@ -18,6 +20,8 @@ import com.ivy.legacy.data.model.MainTab
 import com.ivy.design.system.JvyIcons
 import com.ivy.design.system.JvyOutlinedButton
 import com.ivy.design.system.JvySpacing
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvyTypography
 
 internal data class ToolDestination(val title: String, val description: String, val icon: ImageVector, val screen: Screen?)
 internal val planningDestinations = listOf(
@@ -55,6 +59,7 @@ internal fun MainToolsHub(planning: Boolean, onEditNavigation: () -> Unit = {}, 
 internal fun MainToolsHubContent(
     planning: Boolean, open: (Screen) -> Unit, onEditNavigation: () -> Unit = {},
     onAccounts: () -> Unit = {}, tabs: List<MainTab> = defaultMainTabs,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
         val wide = maxWidth >= 840.dp
@@ -63,7 +68,15 @@ internal fun MainToolsHubContent(
             "Planning" to planningDestinations,
             "App settings" to appDestinations,
         )
-        LazyColumn(Modifier.widthIn(max = 1200.dp).fillMaxSize().align(Alignment.TopCenter), contentPadding = PaddingValues(start = JvySpacing.PageGutter, end = JvySpacing.PageGutter, top = JvySpacing.PageGutter, bottom = JvySpacing.Section + LocalJvyBottomOverlay.current), verticalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
+        LazyColumn(
+            Modifier.widthIn(max = 1200.dp).fillMaxSize().align(Alignment.TopCenter),
+            state = listState,
+            contentPadding = PaddingValues(
+                start = JvySpacing.PageGutter, end = JvySpacing.PageGutter, top = JvySpacing.PageGutter,
+                bottom = JvySpacing.Section + LocalJvyBottomOverlay.current,
+            ),
+            verticalArrangement = Arrangement.spacedBy(JvySpacing.Related),
+        ) {
             item(key = "heading", contentType = "heading") {
                 Text(if (planning) "Make a plan" else "More", style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(JvySpacing.Related))
@@ -77,16 +90,29 @@ internal fun MainToolsHubContent(
                 }
             }
             groups.forEach { (heading, entries) ->
-                item(key = heading, contentType = "section") { Text(heading, style = MaterialTheme.typography.titleLarge) }
+                item(key = heading, contentType = "section") {
+                    Text(heading, Modifier.padding(top = JvySpacing.Related), style = JvyTypography.SectionTitle)
+                }
                 items(entries.chunked(if (wide) 2 else 1), key = { it.first().title }, contentType = { "tool-row" }) { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
                         row.forEach { item ->
-                            OutlinedCard(onClick = { if (item.screen == null) onAccounts() else open(item.screen) }, modifier = Modifier.weight(1f)) {
-                                Row(Modifier.padding(JvySpacing.Group).heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JvySpacing.Group)) {
+                            Card(
+                                onClick = { if (item.screen == null) onAccounts() else open(item.screen) },
+                                modifier = Modifier.weight(1f),
+                                shape = JvyShapes.Card,
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            ) {
+                                Row(
+                                    Modifier.heightIn(min = JvySpacing.TouchTarget).padding(
+                                        horizontal = JvySpacing.ActionInset, vertical = JvySpacing.Related,
+                                    ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(JvySpacing.ActionInset),
+                                ) {
                                     Icon(item.icon, null, tint = MaterialTheme.colorScheme.primary)
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight)) {
-                                        Text(item.title, style = MaterialTheme.typography.titleMedium)
-                                        Text(item.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(item.title, style = JvyTypography.StrongRow)
+                                        Text(item.description, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         val pinned = when (item.screen) {
                                             null -> MainTab.ACCOUNTS in tabs
                                             NetWorthScreen -> MainTab.NET_WORTH in tabs

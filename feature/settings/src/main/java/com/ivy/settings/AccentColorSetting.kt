@@ -118,7 +118,7 @@ internal fun AccentColorEditor(current: Color?, close: () -> Unit, save: (String
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text(stringResource(R.string.accent_custom)) },
-            placeholder = { Text("#487CCC") },
+            placeholder = { Text("#315C88") },
             shape = JvyShapes.Control,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrect = false),
             isError = invalid && draft.length >= 6,

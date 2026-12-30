@@ -1,7 +1,7 @@
 package com.ivy.planned.list
 
 import com.ivy.design.system.JvySpacing
-import com.ivy.design.system.JvyFloatingAdd
+import com.ivy.design.system.JvyPrimaryAction
 import com.ivy.ui.R as HelpStrings
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
@@ -78,11 +78,17 @@ internal fun BoxWithConstraintsScope.UI(
             HelpStrings.string.help_upcoming_example,
             HelpStrings.string.help_upcoming_why,
         )
-    }, floatingAction = {
-        JvyFloatingAdd("Payment", stringResource(R.string.add_payment), add)
+    }, footer = {
+        if (!empty) JvyPrimaryAction(stringResource(R.string.add_payment), add)
     }) {
       PlannedPaymentsLazyColumn(
         Header = {
+          if (!empty) {
+            CashFlowForecastCard(state.forecast, state.currency, expanded = showForecastDetails)
+            com.ivy.design.system.JvyTextButton({ showForecastDetails = !showForecastDetails }, Modifier.padding(horizontal = JvySpacing.PageGutter)) {
+                androidx.compose.material3.Text(if (showForecastDetails) "Hide forecast details" else "Forecast details")
+            }
+          }
           if (state.scheduledTransfers.isNotEmpty()) {
             val timeProvider = com.ivy.design.api.LocalTimeProvider.current
             val formatter = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
@@ -130,22 +136,12 @@ internal fun BoxWithConstraintsScope.UI(
                 }
             }
           }
-          if (!empty) {
+          if (!empty && showForecastDetails) {
             Spacer(Modifier.height(12.dp))
             val chart = remember(state.forecast, state.currency) { ContextCharts.bridge("planned-forecast", "How scheduled payments change your balance",
                 "Uses the existing forecast: current balance plus recurring and upcoming planned net change. This is a projection, not recorded history or guaranteed money.", state.currency,
                 ContextCharts.amount(state.forecast.currentBalance), ContextCharts.amount(state.forecast.nextPeriodNet), ContextCharts.amount(state.forecast.projectedBalance)) }
             JvyAnalyticsCard(chart, compact = true)
-            com.ivy.design.system.JvyTextButton({ showForecastDetails = !showForecastDetails }, Modifier.padding(horizontal = JvySpacing.PageGutter)) {
-                androidx.compose.material3.Text(if (showForecastDetails) "Hide forecast details" else "Forecast details")
-            }
-            if (showForecastDetails) {
-                CashFlowForecastCard(
-                    forecast = state.forecast,
-                    currency = state.currency,
-                )
-            }
-
             Spacer(Modifier.height(16.dp))
           }
         },

@@ -16,6 +16,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -51,25 +53,35 @@ object JvyFonts {
 }
 
 object JvyTypography {
-    private fun text(size: Int, line: Int, weight: FontWeight) = TextStyle(
+    private fun heading(size: Int, line: Int, weight: FontWeight) = TextStyle(
         fontFamily = JvyFonts.Interface, fontWeight = weight,
         fontSize = size.sp, lineHeight = line.sp, letterSpacing = 0.sp,
     )
-    val PageTitle = text(28, 36, FontWeight.ExtraBold)
-    val SectionTitle = text(20, 28, FontWeight.Bold)
-    val Body = text(16, 24, FontWeight.Medium)
-    val Supporting = text(14, 20, FontWeight.Medium)
-    val Label = text(12, 16, FontWeight.SemiBold)
+    private fun body(size: Int, line: Int, weight: FontWeight) = TextStyle(
+        fontFamily = JvyFonts.Numbers, fontWeight = weight,
+        fontSize = size.sp, lineHeight = line.sp, letterSpacing = 0.sp,
+    )
+    val PageTitle = heading(28, 36, FontWeight.ExtraBold)
+    val SubpageTitle = heading(24, 32, FontWeight.Bold)
+    val SectionTitle = heading(20, 28, FontWeight.Bold)
+    val CardTitle = heading(18, 24, FontWeight.Bold)
+    val StrongRow = body(16, 24, FontWeight.SemiBold)
+    val Body = body(16, 24, FontWeight.Normal)
+    val Supporting = body(14, 20, FontWeight.Normal)
+    val Button = body(14, 20, FontWeight.SemiBold)
+    val Caption = body(12, 16, FontWeight.SemiBold)
+    /** Legacy alias for short metadata; the same 12/16 caption role. */
+    val Label = Caption
     val Amount = TextStyle(fontFamily = JvyFonts.Numbers, fontSize = 24.sp, lineHeight = 32.sp,
         fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum", letterSpacing = 0.sp)
     val AmountLarge = Amount.copy(fontSize = 32.sp, lineHeight = 40.sp)
     val AmountSmall = Amount.copy(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
     val Material = Typography(
         displayLarge = PageTitle, displayMedium = PageTitle, displaySmall = PageTitle,
-        headlineLarge = PageTitle, headlineMedium = PageTitle, headlineSmall = text(24, 32, FontWeight.Bold),
-        titleLarge = SectionTitle, titleMedium = text(18, 24, FontWeight.Bold), titleSmall = text(16, 24, FontWeight.SemiBold),
+        headlineLarge = PageTitle, headlineMedium = SubpageTitle, headlineSmall = SubpageTitle,
+        titleLarge = SectionTitle, titleMedium = CardTitle, titleSmall = StrongRow,
         bodyLarge = Body, bodyMedium = Body, bodySmall = Supporting,
-        labelLarge = text(14, 20, FontWeight.Bold), labelMedium = Label, labelSmall = Label,
+        labelLarge = Button, labelMedium = Caption, labelSmall = Caption,
     )
 }
 
@@ -109,6 +121,14 @@ object JvyFinanceColors {
     @Composable fun debtSurface(): Color = MaterialTheme.colorScheme.tertiaryContainer
 }
 
+/** Warning role for genuine warning states; never used for debt or errors. */
+object JvyWarningColors {
+    @Composable fun warning(): Color = LocalJvyWarningPalette.current.warning
+    @Composable fun onWarning(): Color = LocalJvyWarningPalette.current.onWarning
+    @Composable fun container(): Color = LocalJvyWarningPalette.current.warningContainer
+    @Composable fun onContainer(): Color = LocalJvyWarningPalette.current.onWarningContainer
+}
+
 /** Unchanged transparent artwork on white, with a shared proportional runtime corner mask. */
 @Composable
 fun JvyLogo(modifier: Modifier = Modifier) {
@@ -133,6 +153,38 @@ fun JvyOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enable
 fun JvyTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
                   content: @Composable RowScope.() -> Unit) {
     androidx.compose.material3.TextButton(onClick, modifier.heightIn(min = JvySpacing.TouchTarget), enabled, shape = JvyShapes.Control, content = content)
+}
+
+/** Shared Material3 switch: primary/onPrimary checked, outlined unchecked, 48dp touch target. */
+@Composable
+fun JvySwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier.heightIn(min = JvySpacing.TouchTarget),
+        enabled = enabled,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+            checkedTrackColor = MaterialTheme.colorScheme.primary,
+            checkedBorderColor = MaterialTheme.colorScheme.primary,
+            checkedIconColor = MaterialTheme.colorScheme.primary,
+            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+            uncheckedTrackColor = MaterialTheme.colorScheme.surface,
+            uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+            uncheckedIconColor = MaterialTheme.colorScheme.outline,
+            disabledCheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            disabledCheckedTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+            disabledCheckedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+            disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            disabledUncheckedTrackColor = MaterialTheme.colorScheme.surface,
+            disabledUncheckedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+        ),
+    )
 }
 
 /** Icon-only square control matching the neutral outlined/chip surface used by adjacent controls. */

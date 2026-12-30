@@ -49,12 +49,13 @@ fun JvySubsectionScaffold(title: String, onBack: () -> Unit, modifier: Modifier 
                           footer: @Composable () -> Unit = {},
                           showBackAtRoot: Boolean = false,
                           floatingAction: (@Composable () -> Unit)? = null,
+                          titleStyle: androidx.compose.ui.text.TextStyle = JvyTypography.PageTitle,
                           content: @Composable BoxWithConstraintsScope.() -> Unit) {
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().systemBarsPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 960.dp).fillMaxSize()) {
                 JvyScreenHeader(title, onBack, subtitle, backEnabled = backEnabled,
-                    showBackAtRoot = showBackAtRoot, actions = actions)
+                    showBackAtRoot = showBackAtRoot, titleStyle = titleStyle, actions = actions)
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     content()
                     if (floatingAction != null) Box(Modifier.align(Alignment.BottomEnd)) { floatingAction() }

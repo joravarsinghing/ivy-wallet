@@ -14,10 +14,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceModifier
+import androidx.glance.ColorFilter
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
@@ -52,6 +54,8 @@ import com.ivy.design.system.JvyTypography
 import com.ivy.design.system.JvyWidgetDesign
 import com.ivy.design.system.ivyDarkColorScheme
 import com.ivy.design.system.ivyLightColorScheme
+import com.ivy.design.system.readableAccent
+import com.ivy.wallet.ui.theme.components.getCustomIconId
 import com.ivy.domain.AppStarter
 import com.ivy.ui.money.formatDecimalMoney
 import dagger.hilt.EntryPoint
@@ -231,10 +235,10 @@ private fun WidgetReadyContent(
         else -> settings.layout
     }
     when (state.card) {
-        HomeWidgetCardId.MONEY_TRENDS -> TrendsWidget(state, layout, palette, size, context)
+        HomeWidgetCardId.MONEY_TRENDS -> TrendsWidget(state, settings.layout, palette, size, context)
         HomeWidgetCardId.SPENDING_BREAKDOWN -> SpendingWidget(state, layout, palette, size, context)
         HomeWidgetCardId.RECENT_ACTIVITY -> RecentWidget(state, layout, palette, size, context)
-        HomeWidgetCardId.ACCOUNT_SUMMARY -> AccountsWidget(state, layout, palette, size, context)
+        HomeWidgetCardId.ACCOUNT_SUMMARY -> AccountsWidget(state, settings.layout, palette, size, context)
         HomeWidgetCardId.SAFE_TO_SPEND -> SafeToSpendWidget(state, layout, palette, size, context)
         HomeWidgetCardId.MONEY_COMING_UP -> MoneyComingUpWidget(state, layout, palette, size, context)
         HomeWidgetCardId.SAVED_REPORTS -> SavedReportsWidget(state, layout, palette, size, context)
@@ -269,6 +273,28 @@ private fun TrendsWidget(
         size.height >= 130.dp -> 46.dp
         else -> 32.dp
     }
+    if (layout == HomeWidgetLayout.AUTO && size.width >= 140.dp && size.height >= 84.dp) {
+        val bitmap = HomeWidgetCharts.trend(
+            points, state.trendMetrics, palette,
+            widthPx = widthPx(context, size, 24), heightPx = heightPx(context, chartHeight),
+        )
+        if (bitmap != null) {
+            Row(GlanceModifier.fillMaxWidth()) {
+                listOf(
+                    Triple("BALANCE", R.string.home_widget_balance, palette.balance),
+                    Triple("INCOME", R.string.home_widget_income, palette.income),
+                    Triple("EXPENSES", R.string.home_widget_spent, palette.expense),
+                ).filter { it.first in state.trendMetrics }.forEach { (_, label, color) ->
+                    Text(context.getString(label), modifier = GlanceModifier.defaultWeight(),
+                        style = TextStyle(color = widgetColor(color), fontSize = JvyWidgetDesign.Meta.fontSize),
+                        maxLines = 1)
+                }
+            }
+            Spacer(GlanceModifier.height(3.dp))
+            Image(ImageProvider(bitmap), "Money trends chart", GlanceModifier.fillMaxWidth().height(chartHeight))
+            return
+        }
+    }
     if (chartFirst && showChart) {
         val bitmap = HomeWidgetCharts.trend(
             points, state.trendMetrics, palette,
@@ -276,7 +302,7 @@ private fun TrendsWidget(
         )
         if (bitmap != null) Image(
             provider = ImageProvider(bitmap),
-            contentDescription = "Balance trend chart",
+            contentDescription = "Money trends chart",
             modifier = GlanceModifier.fillMaxWidth().height(chartHeight),
         )
         Spacer(GlanceModifier.height(3.dp))
@@ -321,7 +347,7 @@ private fun TrendsWidget(
         )
         if (bitmap != null) Image(
             provider = ImageProvider(bitmap),
-            contentDescription = "Balance trend chart",
+            contentDescription = "Money trends chart",
             modifier = GlanceModifier.fillMaxWidth().height(chartHeight),
         )
     }
@@ -532,7 +558,7 @@ private fun AccountsWidget(
 ) {
     val foreground = widgetColor(palette.onSurface)
     val secondary = widgetColor(palette.onSurfaceVariant)
-    if (layout == HomeWidgetLayout.COMPACT || denseSize(size)) {
+    if (layout == HomeWidgetLayout.COMPACT || (layout != HomeWidgetLayout.AUTO && denseSize(size))) {
         Text(
             context.getString(R.string.home_widget_balance),
             style = TextStyle(color = secondary, fontSize = JvyWidgetDesign.Meta.fontSize),
@@ -545,7 +571,7 @@ private fun AccountsWidget(
         )
         return
     }
-    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+    if (layout != HomeWidgetLayout.AUTO) Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
                 context.getString(R.string.home_widget_balance),
@@ -573,7 +599,7 @@ private fun AccountsWidget(
     Spacer(GlanceModifier.height(5.dp))
     val maxRows = when {
         size.height >= 200.dp -> 5
-        size.height >= 150.dp -> 4
+        size.height >= 150.dp -> 3
         size.height >= 115.dp -> 2
         else -> 1
     }
@@ -583,7 +609,18 @@ private fun AccountsWidget(
             modifier = GlanceModifier.fillMaxWidth().padding(vertical = if (size.height >= 150.dp) 4.dp else 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            WidgetBadge(account.name, account.color, size = if (denseSize(size)) 20.dp else 24.dp)
+            val badgeSize = if (denseSize(size)) 24.dp else 28.dp
+            val accent = Color(account.color).takeIf { it.alpha > 0f } ?: Color(palette.primary)
+            val badge = accent.copy(alpha = accent.alpha * 0.18f).compositeOver(Color(palette.card))
+            val icon = getCustomIconId(context, account.iconName, "s")?.iconId
+                ?: com.ivy.ui.R.drawable.ic_custom_account_s
+            Box(GlanceModifier.size(badgeSize).background(badge).cornerRadius(9.dp),
+                contentAlignment = Alignment.Center) {
+                Image(
+                    ImageProvider(icon), null, GlanceModifier.size(16.dp),
+                    colorFilter = ColorFilter.tint(androidx.glance.unit.ColorProvider(readableAccent(accent, badge))),
+                )
+            }
             Spacer(GlanceModifier.width(7.dp))
             Text(
                 account.name,

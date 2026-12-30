@@ -1,7 +1,14 @@
 package com.ivy.transactions
 
+import androidx.compose.material3.MaterialTheme
+import com.ivy.design.system.JvyShapes
+import com.ivy.design.system.JvyTypography
+
 import com.ivy.design.system.JvySpacing
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import com.ivy.design.system.JvyFloatingAddClearance
@@ -22,11 +29,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +49,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ivy.base.legacy.Theme
@@ -48,8 +60,6 @@ import com.ivy.data.model.Category
 import com.ivy.design.api.LocalTimeConverter
 import com.ivy.design.api.LocalTimeFormatter
 import com.ivy.design.api.LocalTimeProvider
-import com.ivy.design.l0_system.UI
-import com.ivy.design.l0_system.style
 import com.ivy.design.utils.thenIf
 import com.ivy.legacy.Constants
 import com.ivy.legacy.IvyWalletPreview
@@ -281,7 +291,7 @@ private fun BoxWithConstraintsScope.UI(
     onChoosePeriodModal: (ChoosePeriodModalData?) -> Unit,
 ) {
     val ivyContext = ivyWalletCtx()
-    val itemColor = if (allTransactions) UI.colors.pure else {
+    val itemColor = if (allTransactions) MaterialTheme.colorScheme.surface else {
         (account?.color ?: category?.color?.value)?.toComposeColor() ?: Gray
     }
 
@@ -313,6 +323,7 @@ private fun BoxWithConstraintsScope.UI(
         val timeConverter = LocalTimeConverter.current
         val timeFormatter = LocalTimeFormatter.current
         val chartToday = LocalTimeProvider.current.localDateNow()
+        var showActivityTrend by rememberSaveable { mutableStateOf(false) }
         val chartPeriod = period.toRange(ivyWalletCtx().startDayOfMonth, timeConverter, LocalTimeProvider.current)
         val chartFrom = if (account != null && !initWithTransactions) with(timeConverter) { chartPeriod.from?.toLocalDate() } else null
         val chartThrough = if (account != null && !initWithTransactions) with(timeConverter) {
@@ -324,13 +335,16 @@ private fun BoxWithConstraintsScope.UI(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(top = JvySpacing.Related)
-                .clip(UI.shapes.r1Top)
-                .background(UI.colors.pure)
+                .clip(JvyShapes.Card)
+                .background(MaterialTheme.colorScheme.surface)
                 .testTag("item_stats_lazy_column"),
             state = listState,
             contentPadding = PaddingValues(bottom = JvyFloatingAddClearance),
         ) {
             item {
+                if (allTransactions) {
+                    ActivityHeader(showActivityTrend, { showActivityTrend = !showActivityTrend })
+                } else {
                 Header(
                     screen = screen,
                     allTransactions = allTransactions,
@@ -398,6 +412,7 @@ private fun BoxWithConstraintsScope.UI(
                         )
                     }
                 )
+                }
             }
 
             choosePeriodModal(
@@ -409,10 +424,15 @@ private fun BoxWithConstraintsScope.UI(
                 onChoosePeriodModal = onChoosePeriodModal
             )
 
-            item(key = "scoped-activity-chart", contentType = "chart") {
-                com.ivy.legacy.ui.chart.ContextualActivityChart("transaction-activity", history, accounts, baseCurrency,
-                    accountId = account?.id, includeTransfers = treatTransfersAsIncomeExpense,
-                    windowFrom = chartFrom, windowThrough = chartThrough)
+            if (allTransactions) {
+                item(key = "activity-totals") { ActivityTotals(income, expenses, currency) }
+            }
+            if (!allTransactions || showActivityTrend) {
+                item(key = "scoped-activity-chart", contentType = "chart") {
+                    com.ivy.legacy.ui.chart.ContextualActivityChart("transaction-activity", history, accounts, baseCurrency,
+                        accountId = account?.id, includeTransfers = treatTransfersAsIncomeExpense,
+                        windowFrom = chartFrom, windowThrough = chartThrough)
+                }
             }
             transactions(
                 baseData = AppBaseData(
@@ -529,7 +549,7 @@ private fun LazyListScope.choosePeriodModal(
                     .height(32.dp)
                     .fillMaxWidth()
                     .background(itemColor) // itemColor is displayed below the clip
-                    .background(UI.colors.pure, UI.shapes.r1Top)
+                    .background(MaterialTheme.colorScheme.surface, JvyShapes.Card)
             )
 
             PeriodSelector(
@@ -617,6 +637,42 @@ private fun BoxWithConstraintsScope.DeleteModals(
     ) {
         onSkipAllTransactions(overdue)
         onSkipAllModalVisible(false)
+    }
+}
+
+@Composable
+private fun ActivityHeader(showTrend: Boolean, onToggleTrend: () -> Unit) {
+    val nav = navigation()
+    com.ivy.design.system.JvyScreenHeader(
+        stringResource(R.string.jvy_activity_title),
+        onBack = { nav.onBackPressed() },
+    ) {
+        IconButton(onClick = onToggleTrend) {
+            val label = if (showTrend) R.string.jvy_hide_activity_trend else R.string.jvy_show_activity_trend
+            Icon(Icons.Outlined.BarChart, contentDescription = stringResource(label))
+        }
+        IconButton(onClick = { nav.navigateTo(com.ivy.navigation.SearchScreen) }) {
+            Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.jvy_search_activity))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ActivityTotals(income: Double, expenses: Double, currency: String) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = JvySpacing.PageGutter, vertical = JvySpacing.Related),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(JvySpacing.Tight),
+    ) {
+        listOf(R.string.income to income, R.string.expenses to expenses).forEach { (label, amount) ->
+            val value = if (amount.isFinite()) com.ivy.ui.money.formatDecimalMoney(amount.toBigDecimal(), currency) else "—"
+            Text(
+                "${stringResource(label)} ${com.ivy.design.system.financialText(value)}",
+                style = JvyTypography.Label,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -805,10 +861,8 @@ private fun Item(
 
                 Text(
                     text = account.name,
-                    style = UI.typo.b1.style(
-                        color = contrastColor,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    style = JvyTypography.SectionTitle,
+                    color = contrastColor,
                 )
 
                 if (!account.includeInBalance) {
@@ -816,9 +870,8 @@ private fun Item(
 
                     Text(
                         text = stringRes(R.string.excluded),
-                        style = UI.typo.c.style(
-                            color = account.color.toComposeColor().dynamicContrast()
-                        )
+                        style = JvyTypography.Label,
+                        color = contrastColor,
                     )
                 }
             }
@@ -834,10 +887,8 @@ private fun Item(
 
                 Text(
                     text = category.name.value,
-                    style = UI.typo.b1.style(
-                        color = contrastColor,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    style = JvyTypography.SectionTitle,
+                    color = contrastColor,
                 )
             }
 
@@ -852,10 +903,8 @@ private fun Item(
 
                 Text(
                     text = "All transactions",
-                    style = UI.typo.b1.style(
-                        color = contrastColor,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    style = JvyTypography.SectionTitle,
+                    color = contrastColor,
                 )
             }
 
@@ -871,10 +920,8 @@ private fun Item(
 
                 Text(
                     text = Constants.CATEGORY_UNSPECIFIED_NAME,
-                    style = UI.typo.b1.style(
-                        color = contrastColor,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    style = JvyTypography.SectionTitle,
+                    color = contrastColor,
                 )
             }
         }
@@ -972,31 +1019,44 @@ private fun BoxWithConstraintsScope.Preview_crypto() {
 
 @Preview
 @Composable
-private fun BoxWithConstraintsScope.Preview_empty_upcoming() {
+private fun BoxWithConstraintsScope.Preview_empty_upcoming(allActivity: Boolean = false) {
     IvyPreview {
+        val sampleAccount = Account("Checking", color = GreenDark.toArgb(), currency = "AED")
+        val activity = persistentListOf(
+            Transaction(
+                accountId = sampleAccount.id, type = TransactionType.EXPENSE, amount = BigDecimal("125.00"),
+                title = "Groceries", dateTime = java.time.Instant.parse("2026-12-28T12:00:00Z"),
+            ),
+            Transaction(
+                accountId = sampleAccount.id, type = TransactionType.INCOME, amount = BigDecimal("5000.00"),
+                title = "Salary", dateTime = java.time.Instant.parse("2026-12-27T12:00:00Z"),
+            ),
+        )
         UI(
-            period = TimePeriod(month = Month.monthsList().first(), year = 2023),
-            baseCurrency = "BGN",
-            currency = "BGN",
+            period = if (allActivity) TimePeriod(month = Month.monthsList().last(), year = 2026)
+                else TimePeriod(month = Month.monthsList().first(), year = 2023),
+            baseCurrency = if (allActivity) "AED" else "BGN",
+            currency = if (allActivity) "AED" else "BGN",
 
             categories = persistentListOf(),
-            accounts = persistentListOf(),
+            accounts = if (allActivity) persistentListOf(sampleAccount) else persistentListOf(),
 
             balance = 1314.578,
             balanceBaseCurrency = null,
-            income = 8000.0,
-            expenses = 6000.0,
+            income = if (allActivity) 5000.0 else 8000.0,
+            expenses = if (allActivity) 125.0 else 6000.0,
 
-            history = persistentListOf(),
+            history = if (allActivity) activity else persistentListOf(),
             category = null,
-            account = Account("DSK", color = GreenDark.toArgb(), icon = "pet"),
+            account = if (allActivity) null else Account("DSK", color = GreenDark.toArgb(), icon = "pet"),
+            allTransactions = allActivity,
             onSetPeriod = { },
             onPreviousMonth = {},
             onNextMonth = {},
             onDelete = {},
             onEditAccount = { _, _, complete -> complete(Result.failure(IllegalStateException("Editing is unavailable in this create-only context."))) },
             onEditCategory = { _, _ -> },
-            upcoming = persistentListOf(
+            upcoming = if (allActivity) persistentListOf() else persistentListOf(
                 Transaction(
                     UUID(1L, 2L),
                     TransactionType.EXPENSE,
@@ -1011,7 +1071,7 @@ private fun BoxWithConstraintsScope.Preview_empty_upcoming() {
             onSkipAllModalVisible = {},
             onChoosePeriodModal = {},
             choosePeriodModal = null,
-            screen = TransactionsScreen(),
+            screen = TransactionsScreen(allTransactions = allActivity),
             shouldShowAccountSpecificColorInTransactions = false
         )
     }
@@ -1020,12 +1080,12 @@ private fun BoxWithConstraintsScope.Preview_empty_upcoming() {
 /** For screenshot testing */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun TransactionsUiTest(isDark: Boolean) {
+fun TransactionsUiTest(isDark: Boolean, allActivity: Boolean = false) {
     val theme = when (isDark) {
         true -> Theme.DARK
         false -> Theme.LIGHT
     }
     IvyWalletPreview(theme) {
-        Preview_empty_upcoming()
+        Preview_empty_upcoming(allActivity)
     }
 }

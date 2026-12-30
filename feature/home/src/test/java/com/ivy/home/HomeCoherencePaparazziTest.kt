@@ -2,9 +2,14 @@ package com.ivy.home
 
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.ivy.base.legacy.Theme
+import com.ivy.base.legacy.Transaction
+import com.ivy.base.model.TransactionType
+import com.ivy.data.db.entity.SavedAnalyticsEntity
+import com.ivy.legacy.datamodel.Account
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.data.*
 import com.ivy.legacy.data.model.TimePeriod
@@ -17,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.Instant
 
 @OptIn(ExperimentalAnimationApi::class, ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
@@ -76,6 +82,44 @@ class HomeCoherencePaparazziTest(@TestParameter window: JvyPreviewWindow) : JvyA
                 dashboardOrder = listOf(HomeDashboardCardId.SAFE_TO_SPEND, HomeDashboardCardId.MONEY_COMING_UP),
                 visibleDashboardCards = setOf(HomeDashboardCardId.SAFE_TO_SPEND, HomeDashboardCardId.MONEY_COMING_UP),
             ), {})
+        }
+    }
+
+    @Test fun lowerDashboardCards() = render {
+        val dashboard = state()
+        val account = Account(name = "Checking", currency = "AED", color = 0xff168059.toInt())
+        val cards = listOf(
+            HomeDashboardCardId.MONEY_COMING_UP, HomeDashboardCardId.RECENT_ACTIVITY,
+            HomeDashboardCardId.SAVED_REPORTS, HomeDashboardCardId.SPENDING_BREAKDOWN,
+            HomeDashboardCardId.FINANCIAL_HEALTH,
+        )
+        IvyWalletPreview(if (window.amoled) Theme.AMOLED_DARK else if (window.dark) Theme.DARK else Theme.LIGHT) {
+            HomeUi(
+                dashboard.copy(
+                    baseData = dashboard.baseData.copy(accounts = persistentListOf(account)),
+                    history = persistentListOf(
+                        Transaction(
+                            accountId = account.id, type = TransactionType.EXPENSE,
+                            amount = BigDecimal("24.50"), title = "Groceries",
+                            dateTime = Instant.parse("2026-10-20T12:00:00Z"),
+                        ),
+                    ),
+                    moneyComingUp = MoneyComingUpState(
+                        status = MoneyComingUpStatus.CONTENT,
+                        upcomingExpenses = BigDecimal("500"),
+                    ),
+                    savedAnalytics = persistentListOf(
+                        SavedAnalyticsEntity(name = "October report", kind = SavedAnalyticsEntity.KIND_REPORT, definition = "{}"),
+                    ),
+                    spendingBreakdown = buildHomeSpendingBreakdown(
+                        listOf(HomeSpendingBreakdownRow(null, "Groceries", 0xff168059.toInt(), BigDecimal("24.50"), BigDecimal.ZERO)),
+                    ),
+                    dashboardOrder = cards,
+                    visibleDashboardCards = cards.toSet(),
+                ),
+                onEvent = {},
+                dashboardListState = rememberLazyListState(initialFirstVisibleItemIndex = 3),
+            )
         }
     }
 }

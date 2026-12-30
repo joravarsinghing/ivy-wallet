@@ -16,6 +16,7 @@ data class WidgetAccountRow(
     val balance: BigDecimal,
     val currency: String,
     val color: Int,
+    val iconName: String? = null,
 )
 
 data class WidgetSpendingRow(

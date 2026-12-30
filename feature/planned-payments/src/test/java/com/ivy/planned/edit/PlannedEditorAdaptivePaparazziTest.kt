@@ -20,11 +20,11 @@ import java.util.UUID
 @OptIn(ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
 class PlannedEditorAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow) : JvyAdaptivePreviewTest(window) {
-    private fun snapshot(error: Boolean) = render {
+    private fun snapshot(error: Boolean, creating: Boolean = false) = render {
         IvyWalletPreview(if (window.amoled) Theme.AMOLED_DARK else if (window.dark) Theme.DARK else Theme.LIGHT) {
             val id = UUID.fromString("00000000-0000-0000-0000-000000000001")
             val account = Account("Everyday account with a longer name", color = 0xff18ba92.toInt(), currency = "AED", id = id)
-            UI(EditPlannedScreen(id, TransactionType.EXPENSE), EditPlannedScreenState(
+            UI(EditPlannedScreen(id.takeUnless { creating }, TransactionType.EXPENSE), EditPlannedScreenState(
                 currency = "AED", transactionType = TransactionType.EXPENSE,
                 startDate = LocalDateTime.of(2026, 11, 1, 12, 0), intervalN = 1,
                 intervalType = IntervalType.MONTH, oneTime = false,
@@ -39,6 +39,7 @@ class PlannedEditorAdaptivePaparazziTest(@TestParameter window: JvyPreviewWindow
         }
     }
     @Test fun populated() = snapshot(false)
+    @Test fun addPayment() = snapshot(false, creating = true)
     @Test fun failedSaveKeepsTheEditor() = snapshot(true)
     @Test fun openingEntryHasOneBackAndNoActiveFields() = render {
         com.ivy.design.system.JvyEditorLoading("Planned payment", false, {}, {})

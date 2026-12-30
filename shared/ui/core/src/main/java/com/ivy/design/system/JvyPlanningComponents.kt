@@ -29,6 +29,7 @@ fun JvyScreenHeader(title: String, onBack: (() -> Unit)?, subtitle: String? = nu
                     horizontalPadding: Dp = JvySpacing.PageGutter,
                     backEnabled: Boolean = true,
                     showBackAtRoot: Boolean = false,
+                    titleStyle: androidx.compose.ui.text.TextStyle = JvyTypography.PageTitle,
                     actions: @Composable RowScope.() -> Unit = {}) {
     val back = onBack.takeUnless { LocalJvyRootDestination.current && !showBackAtRoot }
     val largeText = LocalDensity.current.fontScale > 1.3f && back != null
@@ -41,7 +42,7 @@ fun JvyScreenHeader(title: String, onBack: (() -> Unit)?, subtitle: String? = nu
             if (largeText) Spacer(Modifier.weight(1f)) else {
                 if (back != null) Spacer(Modifier.width(JvySpacing.Related))
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = JvyTypography.PageTitle, color = MaterialTheme.colorScheme.onBackground,
+                    Text(title, style = titleStyle, color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.semantics { heading() })
                     subtitle?.let { Text(it, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
@@ -50,7 +51,7 @@ fun JvyScreenHeader(title: String, onBack: (() -> Unit)?, subtitle: String? = nu
         }
         if (largeText) {
             Spacer(Modifier.height(JvySpacing.Related))
-            Text(title, style = JvyTypography.PageTitle, color = MaterialTheme.colorScheme.onBackground,
+            Text(title, style = titleStyle, color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.semantics { heading() })
             subtitle?.let { Text(it, style = JvyTypography.Supporting, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }

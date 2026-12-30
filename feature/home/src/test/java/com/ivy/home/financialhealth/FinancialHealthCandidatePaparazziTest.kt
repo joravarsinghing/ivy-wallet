@@ -13,7 +13,9 @@ import com.ivy.domain.usecase.cashflow.CashflowForecastRequest
 import com.ivy.domain.usecase.cashflow.PlannedCashflowEntry
 import com.ivy.domain.usecase.cashflow.PlannedCashflowType
 import com.ivy.domain.usecase.cashflow.calculateCashflowForecast
+import com.ivy.domain.usecase.financialhealth.FinancialAccountSnapshot
 import com.ivy.domain.usecase.financialhealth.FinancialHealthInput
+import com.ivy.domain.usecase.financialhealth.MonthlyFinancialSnapshot
 import com.ivy.domain.usecase.financialhealth.calculateFinancialHealthReport
 import com.ivy.domain.usecase.financialhealth.ScenarioInput
 import com.ivy.domain.usecase.financialhealth.ScenarioLabCalculator
@@ -42,9 +44,28 @@ class FinancialHealthCandidatePaparazziTest(
         calculateFinancialHealthReport(FinancialHealthInput(date, "AED"), forecast),
         forecastUnavailable = false,
     )
+    private val dialState = FinancialHealthState.Ready(
+        date, "AED", BigDecimal("28700"),
+        calculateFinancialHealthReport(
+            FinancialHealthInput(
+                date, "AED",
+                accounts = listOf(FinancialAccountSnapshot("checking", "Checking", "AED", BigDecimal("28700"))),
+                months = listOf(
+                    java.time.YearMonth.of(2026, 7), java.time.YearMonth.of(2026, 8), java.time.YearMonth.of(2026, 9),
+                ).map { month ->
+                    MonthlyFinancialSnapshot(
+                        month, income = BigDecimal("10000"), essentialExpenses = BigDecimal("7000"),
+                        discretionaryExpenses = BigDecimal("2200"),
+                    )
+                },
+            ),
+            calculateCashflowForecast(CashflowForecastRequest(date, BigDecimal("28700"))),
+        ),
+        forecastUnavailable = false,
+    )
 
     @Test fun overview() = render {
-        FinancialHealthContent(FinancialHealthPage.OVERVIEW, state, {}, {}, {})
+        FinancialHealthContent(FinancialHealthPage.OVERVIEW, dialState, {}, {}, {})
     }
 
     @Test fun guide() = render {

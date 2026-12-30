@@ -2,7 +2,7 @@ package com.ivy.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.layout.*
@@ -58,7 +58,10 @@ internal fun HomeAccountSummary(accounts: List<CalcAccBalanceAct.Output>, hidden
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(JvySpacing.Related),
                 ) {
-                    Box(Modifier.size(JvyWidgetDesign.BadgeSize).background(badge, CircleShape), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(JvyWidgetDesign.BadgeSize).background(badge, RoundedCornerShape(9.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         ItemIconSDefaultIcon(iconName = account.icon?.id, defaultIcon = R.drawable.ic_custom_account_s,
                             tint = readableAccent(accent, badge))
                     }

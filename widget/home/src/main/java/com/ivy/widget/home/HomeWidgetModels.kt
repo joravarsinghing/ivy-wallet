@@ -16,7 +16,7 @@ import com.ivy.wallet.io.persistence.datastore.IvyDataStore
 
 /** Shared by Jvy Home customization and Android widgets; neither surface owns a separate card list. */
 enum class HomeWidgetCardId(val stableId: String, val title: String, val shortTitle: String) {
-    MONEY_TRENDS("money_trends", "Balance trend", "Balance trend"),
+    MONEY_TRENDS("money_trends", "Money trends", "Money trends"),
     SPENDING_BREAKDOWN("spending_breakdown", "Spending breakdown", "Spending"),
     RECENT_ACTIVITY("recent_activity", "Recent activity", "Activity"),
     ACCOUNT_SUMMARY("account_summary", "Account summary", "Accounts"),
